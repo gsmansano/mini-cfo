@@ -1,13 +1,12 @@
 {
-  "name": "personal-cfo",
-  "version": "1.0.0",
+  "name": "personal-cfo-root",
   "private": true,
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
-    "dev:backend": "npm run dev --prefix backend",
-    "dev:frontend": "npm run dev --prefix frontend",
-    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\""
-  },
-  "devDependencies": {
-    "concurrently": "^8.2.2"
+    "dev": "docker compose --profile dev up --build",
+    "db:reset": "docker compose --profile dev down -v && docker compose --profile dev up -d db && sleep 3 && .venv/bin/python3 scripts/seed_historical_data.py && docker compose --profile dev down"
   }
 }
