@@ -1,3 +1,4 @@
+import { calculateProductiveAverage, ProductiveTransaction } from './finance/productive_average';
 import {
   calculateDailyAverage,
   calculateFixedBurnRate,
@@ -39,4 +40,25 @@ const dailyBurnRate = fixedBurn / 30;
 const runwayDays = calculateCashFlowRunway(currentLiquidity, dailyBurnRate);
 console.log(`Cash Flow Runway (Days): ${runwayDays.toFixed(2)}`);
 
+const mockProductiveTransactions: ProductiveTransaction[] = [
+  { date: '2026-06-01', revenue: 1500.50 },
+  { date: '2026-06-02', revenue: 2000.00 },
+  { date: '2026-06-03', revenue: 500.00 },
+  { date: '2026-06-04', revenue: 3000.75 },
+  { date: '2026-06-05', revenue: 1000.25 },
+  { date: '2026-06-06', revenue: 1500.00 },
+  { date: '2026-06-07', revenue: 800.00 },
+];
+
+const mockClosedDates: string[] = ['2026-06-03', '2026-06-10'];
+
+const productiveAvg = calculateProductiveAverage(
+  mockProductiveTransactions,
+  '2026-06-01',
+  '2026-06-07',
+  mockClosedDates
+);
+
+console.log('--- Productive Average ---');
+console.log(`Productive Daily Average: ${productiveAvg.toFixed(2)}`);
 console.log('--- Tests Complete ---');
