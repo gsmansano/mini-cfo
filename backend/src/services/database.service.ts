@@ -1,0 +1,65 @@
+import { Pool } from 'pg';
+
+export const pool = new Pool({
+  user: process.env.DB_USER,
+  host: process.env.DB_HOST,
+  database: process.env.DB_NAME,
+  password: process.env.DB_PASSWORD,
+  port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 54322,
+});
+
+export type LedgerEntry = {
+  id: string;
+  business_id: string;
+  category_id: string;
+  description: string;
+  amount: number;
+  entry_type: 'inflow' | 'outflow';
+  payment_method: string;
+  competence_date: Date;
+  payment_date: Date | null;
+  source: string;
+  external_id: string | null;
+  approval_status: 'pending' | 'approved' | 'rejected';
+  approved_by_user_id: string | null;
+  approved_at: Date | null;
+  created_at: Date;
+  created_by_user_id: string;
+  updated_at: Date;
+  updated_by_user_id: string | null;
+  deleted_at: Date | null;
+  deleted_by_user_id: string | null;
+};
+
+export type CalendarException = {
+  id: string;
+  business_id: string;
+  context_date: Date;
+  status: string;
+  notes: string | null;
+  created_at: Date;
+  created_by_user_id: string;
+  updated_at: Date;
+  updated_by_user_id: string | null;
+};
+
+export async function fetchLedgerEntries(startDate: string, endDate: string): Promise<LedgerEntry[]> {
+  const result = await pool.query<LedgerEntry>(
+    `SELECT * FROM ledger_entries 
+     WHERE competence_date >= $1 AND competence_date <= $2
+     AND deleted_at IS NULL
+     ORDER BY competence_date ASC`,
+    [startDate, endDate]
+  );
+  return result.rows;
+}
+
+export async function fetchCalendarExceptions(startDate: string, endDate: string): Promise<CalendarException[]> {
+  const result = await pool.query<CalendarException>(
+    `SELECT * FROM business_calendar_context 
+     WHERE context_date >= $1 AND context_date <= $2
+     ORDER BY context_date ASC`,
+    [startDate, endDate]
+  );
+  return result.rows;
+}
