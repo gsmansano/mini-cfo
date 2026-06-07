@@ -13,4 +13,11 @@ No significant challenges encountered. Data transformations were handled strictl
 
 ## 🏁 Current State & Next Steps
 - **Current State:** The backend is now capable of computing the fundamental financial metrics directly from the database entries via the `/metrics` API route endpoint.
+  Additionally, the Dual-Layer Action Engine is implemented via `/ledgers`. Staff entries default to pending status, and only owners can review and approve them via `/ledgers/:id/review`. The metrics engine correctly filters for only approved realized cash flow.
 - **Pending Instructions:** Await manual confirmation from the user to verify the implemented logic and decide on the next steps for integration or frontend alignment.
+
+### Update 2: Staging Verification Loop
+- `backend/src/core/finance/permissions.ts`: Created pure logic boundary rules for determining entry initial approval state and review authority.
+- `backend/src/db/client.ts`: Added `insertLedgerEntry` and `updateLedgerApproval` database queries. Modified `fetchLedgerEntries` to strictly enforce `approval_status = 'approved'` filtering.
+- `backend/src/routes/ledgers.ts`: Created the `POST /ledgers` and `PATCH /ledgers/:id/review` endpoints applying the mocked `X-User-Role` verification.
+- `backend/src/index.ts`: Registered the new ledgers route to the app server.

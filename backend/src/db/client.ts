@@ -48,6 +48,7 @@ export async function fetchLedgerEntries(startDate: string, endDate: string): Pr
     `SELECT * FROM ledger_entries 
      WHERE competence_date >= $1 AND competence_date <= $2
      AND deleted_at IS NULL
+     AND approval_status = 'approved'
      ORDER BY competence_date ASC`,
     [startDate, endDate]
   );
@@ -62,4 +63,29 @@ export async function fetchCalendarExceptions(startDate: string, endDate: string
     [startDate, endDate]
   );
   return result.rows;
+}
+
+export async function insertLedgerEntry(entry: Partial<LedgerEntry>): Promise<LedgerEntry> {
+  const columns = Object.keys(entry);
+  const values = Object.values(entry);
+  const placeholders = values.map((_, i) => `$${i + 1}`).join(', ');
+  
+  const result = await pool.query<LedgerEntry>(
+    `INSERT INTO ledger_entries (${columns.join(', ')})
+     VALUES (${placeholders})
+     RETURNING *`,
+    values
+  );
+  return result.rows[0];
+}
+
+export async function updateLedgerApproval(id: string, status: 'approved' | 'rejected', userId: string): Promise<LedgerEntry> {
+  const result = await pool.query<LedgerEntry>(
+    `UPDATE ledger_entries 
+     SET approval_status = $1, approved_by_user_id = $2, approved_at = NOW(), updated_at = NOW()
+     WHERE id = $3
+     RETURNING *`,
+    [status, userId, id]
+  );
+  return result.rows[0];
 }
