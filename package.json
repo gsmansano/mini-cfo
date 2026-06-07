@@ -7,6 +7,10 @@
   ],
   "scripts": {
     "dev": "docker compose --profile dev up --build",
-    "db:reset": "docker compose --profile dev down -v && docker compose --profile dev up -d db && sleep 3 && .venv/bin/python3 scripts/seed_historical_data.py && docker compose --profile dev down"
+    "dev:db": "docker compose --profile dev up -d db",
+    "dev:app": "docker compose --profile dev up api web",
+    "dev:api": "docker compose --profile dev up api",
+    "dev:web": "docker compose --profile dev up web",
+    "db:reset": "docker compose --profile dev rm -f -s -v db && docker compose --profile dev up -d db && sleep 3 && .venv/bin/python3 scripts/seed_historical_data.py"
   }
 }
