@@ -60,6 +60,28 @@ export async function fetchLedgerEntries(startDate: string, endDate: string): Pr
   return result.rows;
 }
 
+export type FinancialCategory = {
+  id: string;
+  business_id: string;
+  name: string;
+  direction: string;
+  macro_group: string;
+  created_at: Date;
+  created_by_user_id: string;
+  updated_at: Date;
+  updated_by_user_id: string | null;
+};
+
+export async function fetchCategories(businessId: string): Promise<FinancialCategory[]> {
+  const result = await pool.query<FinancialCategory>(
+    `SELECT * FROM financial_categories 
+     WHERE business_id = $1
+     ORDER BY name ASC`,
+    [businessId]
+  );
+  return result.rows;
+}
+
 export async function fetchCalendarExceptions(startDate: string, endDate: string): Promise<CalendarException[]> {
   const result = await pool.query<CalendarException>(
     `SELECT * FROM business_calendar_context 

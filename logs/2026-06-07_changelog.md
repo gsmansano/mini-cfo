@@ -42,3 +42,9 @@ No significant challenges encountered. Data transformations were handled strictl
 - `scripts/seed_historical_data.py`: Refactored database seeding to dynamically generate three absolute, explicit user identities mapping to `admin`, `owner`, and `staff` roles.
 - `backend/src/middleware/auth.ts`: Implemented a type-safe `authMiddleware` that resolves an immutable `session` context parameter containing `{ userId, role, businessId }`. This securely translates the mock frontend headers via our environment configuration without the underlying route layer knowing.
 - `backend/src/routes/ledgers.ts`: Refactored all endpoints to discard generic header parsing in favor of extracting the `c.get('user')` session context object, pushing the `userId` directly into our database mutations to strictly satisfy `created_by_user_id` auditing.
+
+### Update 8: Payload Decoupling & Category Dropdown UI
+- `backend/src/routes/ledgers.ts`: Decoupled `business_id` from the incoming client payload. The backend now securely forces the `business_id` parameter directly from the resolved `user` session to satisfy database referential integrity, ignoring arbitrary client values.
+- `backend/src/routes/categories.ts`: Created a new endpoint to serve financial categories attached to the user's business context.
+- `frontend/src/hooks/useCategories.ts`: Implemented a React hook to synchronously pull category configurations from the backend.
+- `frontend/src/app/page.tsx`: Upgraded the manual text input for Category ID into a dynamic `<select>` dropdown menu, populated natively via `useCategories()`. The dropdown intelligently filters categories based on whether the transaction is an `inflow` or `outflow`.

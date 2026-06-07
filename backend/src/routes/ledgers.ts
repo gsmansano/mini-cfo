@@ -24,7 +24,8 @@ ledgersRoute.post('/', async (c) => {
     approval_status,
     created_at: new Date(),
     updated_at: new Date(),
-    created_by_user_id: user.userId
+    created_by_user_id: user.userId,
+    business_id: user.businessId
   };
 
   const newEntry = await insertLedgerEntry(entryToInsert);

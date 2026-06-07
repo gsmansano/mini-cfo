@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import { useStagingQueue } from '../hooks/useStagingQueue';
+import { useCategories } from '../hooks/useCategories';
 
 export default function Dashboard() {
   const [activeRole, setActiveRole] = useState<'owner' | 'staff' | 'admin'>('owner');
@@ -15,6 +16,7 @@ export default function Dashboard() {
 
   const { metrics, isLoading: metricsLoading, refetch: refetchMetrics } = useFinancialMetrics(activeRole);
   const { pendingEntries, isLoading: queueLoading, submitEntry, reviewEntry } = useStagingQueue(activeRole);
+  const { categories, isLoading: categoriesLoading } = useCategories(activeRole);
 
   const handleReview = async (id: string, status: 'approved' | 'rejected') => {
     const success = await reviewEntry(id, status);
@@ -40,8 +42,7 @@ export default function Dashboard() {
       category_id: categoryId,
       entry_type: entryType,
       payment_method: 'Pix',
-      source: 'manual',
-      business_id: '123e4567-e89b-12d3-a456-426614174000',
+      source: 'manual'
     };
 
     console.log("Parsed payload for submission:", payload);
@@ -107,7 +108,16 @@ export default function Dashboard() {
                   <option value="outflow">Saída</option>
                   <option value="inflow">Entrada</option>
                 </select>
-                <input type="text" value={categoryId} onChange={e => setCategoryId(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white flex-1" placeholder="Cat ID" />
+                <select 
+                  value={categoryId} 
+                  onChange={e => setCategoryId(e.target.value)} 
+                  className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white flex-1"
+                >
+                  <option value="" disabled>{categoriesLoading ? "Carregando..." : "Selecione a categoria"}</option>
+                  {categories.filter(c => c.direction === entryType).map(c => (
+                    <option key={c.id} value={c.id}>{c.name} ({c.macro_group})</option>
+                  ))}
+                </select>
               </div>
             </div>
             <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-md transition-colors h-10">
