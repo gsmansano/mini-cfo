@@ -26,3 +26,7 @@ No significant challenges encountered. Data transformations were handled strictl
 - `frontend/src/hooks/useFinancialMetrics.ts`: Built a strictly typed hook to fetch the core metrics (`mediaDiaria`, `burnRate`, etc.) from the Hono API, passing the mock `X-User-Role` header.
 - `frontend/src/hooks/useStagingQueue.ts`: Built a stateful hook to manage fetching pending ledgers, submitting new entries, and reviewing entries via PATCH.
 - `frontend/src/app/page.tsx`: Implemented a clean, dark-mode Tailwind UI layout featuring a dual-section split: The Metrics Grid and The Owner Review Panel. Included a role toggle dropdown to mock the tenancy session instantly. The state reactively refetches metrics whenever an owner approves an item.
+
+### Update 4: Integration Hotfixes
+- `backend/src/db/client.ts`: Normalized the database connection to dynamically detect the Docker environment via `fs.existsSync('/.dockerenv')`. It falls back to `127.0.0.1:54322` for host scripts (like the Python ETL tool) but natively routes to the `db` hostname on port `5432` when operating inside the Docker Compose cluster.
+- `frontend/src/app/page.tsx`: Added a "Novo Lançamento" form UI to supply the required interactive inputs (Description, Amount, Date, Category, and Type) to invoke the `submitEntry` hook function.

@@ -7,14 +7,41 @@ import { useStagingQueue } from '../hooks/useStagingQueue';
 export default function Dashboard() {
   const [role, setRole] = useState<'owner' | 'staff' | 'admin'>('owner');
   
+  const [desc, setDesc] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [entryType, setEntryType] = useState<'inflow' | 'outflow'>('outflow');
+
   const { metrics, isLoading: metricsLoading, refetch: refetchMetrics } = useFinancialMetrics(role);
-  const { pendingEntries, isLoading: queueLoading, reviewEntry } = useStagingQueue(role);
+  const { pendingEntries, isLoading: queueLoading, submitEntry, reviewEntry } = useStagingQueue(role);
 
   const handleReview = async (id: string, status: 'approved' | 'rejected') => {
     const success = await reviewEntry(id, status);
     if (success && status === 'approved') {
       refetchMetrics();
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!desc || !amount || !date || !categoryId) return;
+    
+    await submitEntry({
+      description: desc,
+      amount: parseFloat(amount),
+      competence_date: new Date(date).toISOString(),
+      category_id: categoryId,
+      entry_type: entryType,
+      payment_method: 'Pix',
+      source: 'manual',
+      business_id: '123e4567-e89b-12d3-a456-426614174000',
+    });
+
+    setDesc('');
+    setAmount('');
+    setDate('');
+    setCategoryId('');
   };
 
   return (
@@ -43,10 +70,41 @@ export default function Dashboard() {
           </div>
         </section>
 
+        <section className="pt-6">
+          <h2 className="text-xl font-semibold mb-4 text-neutral-300">Novo Lançamento</h2>
+          <form onSubmit={handleSubmit} className="bg-neutral-800 border border-neutral-700 rounded-xl p-6 grid grid-cols-1 md:grid-cols-5 gap-4 items-end shadow-sm">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-neutral-400">Descrição</label>
+              <input type="text" value={desc} onChange={e => setDesc(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white" placeholder="Ex: Conta de Luz" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-neutral-400">Valor (R$)</label>
+              <input type="number" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white" placeholder="0.00" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-neutral-400">Data</label>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white" />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm text-neutral-400">Tipo & Categoria</label>
+              <div className="flex gap-2">
+                <select value={entryType} onChange={e => setEntryType(e.target.value as any)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white flex-1">
+                  <option value="outflow">Saída</option>
+                  <option value="inflow">Entrada</option>
+                </select>
+                <input type="text" value={categoryId} onChange={e => setCategoryId(e.target.value)} className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-2 outline-none focus:border-blue-500 text-white flex-1" placeholder="Cat ID" />
+              </div>
+            </div>
+            <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-md transition-colors h-10">
+              Registrar
+            </button>
+          </form>
+        </section>
+
         {(role === 'owner' || role === 'admin') && (
           <section className="pt-6">
             <h2 className="text-xl font-semibold mb-4 text-neutral-300">Aprovações Pendentes</h2>
-            <div className="bg-neutral-800 border border-neutral-700 rounded-xl overflow-hidden">
+            <div className="bg-neutral-800 border border-neutral-700 rounded-xl overflow-hidden shadow-sm">
               {queueLoading ? (
                 <div className="p-8 text-center text-neutral-400">Carregando fila...</div>
               ) : pendingEntries.length === 0 ? (
@@ -67,7 +125,7 @@ export default function Dashboard() {
                         <td className="p-4 text-sm">{entry.competence_date?.split('T')[0] || '-'}</td>
                         <td className="p-4 text-sm font-medium">{entry.description}</td>
                         <td className={`p-4 text-sm font-medium ${entry.entry_type === 'inflow' ? 'text-emerald-400' : 'text-red-400'}`}>
-                          {entry.entry_type === 'inflow' ? '+' : '-'} R$ {Math.abs(entry.amount).toFixed(2)}
+                          {entry.entry_type === 'inflow' ? '+' : '-'} R$ {Math.abs(Number(entry.amount)).toFixed(2)}
                         </td>
                         <td className="p-4 flex justify-end gap-2">
                           <button 
