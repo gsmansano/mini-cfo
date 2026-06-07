@@ -6,10 +6,10 @@ const defaultHost = isDocker ? 'db' : '127.0.0.1';
 const defaultPort = isDocker ? 5432 : 54322;
 
 export const pool = new Pool({
-  user: process.env.DB_USER,
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD || 'postgres',
+  database: process.env.DB_NAME || 'postgres',
   host: process.env.DB_HOST || defaultHost,
-  database: process.env.DB_NAME,
-  password: process.env.DB_PASSWORD,
   port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : defaultPort,
 });
 

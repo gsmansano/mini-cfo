@@ -30,3 +30,7 @@ No significant challenges encountered. Data transformations were handled strictl
 ### Update 4: Integration Hotfixes
 - `backend/src/db/client.ts`: Normalized the database connection to dynamically detect the Docker environment via `fs.existsSync('/.dockerenv')`. It falls back to `127.0.0.1:54322` for host scripts (like the Python ETL tool) but natively routes to the `db` hostname on port `5432` when operating inside the Docker Compose cluster.
 - `frontend/src/app/page.tsx`: Added a "Novo Lançamento" form UI to supply the required interactive inputs (Description, Amount, Date, Category, and Type) to invoke the `submitEntry` hook function.
+
+### Update 5: Unified Integration Baseline
+- `backend/src/db/client.ts`: Hardened the `Pool` configuration by retaining explicit `user`, `password`, and `database` payload credentials (alongside the dynamic host/port bindings), successfully preventing `pg` from pushing blank packets to the cluster.
+- `frontend/src/app/page.tsx`: Refactored the dashboard root to securely coordinate the `activeRole` React state. Mapped the form submission handler to not only push data to the backend via `submitEntry()`, but to automatically execute `refetchMetrics()` if the role implies an automatic approval (owner/admin), providing instant UI feedback without needing manual reloads.

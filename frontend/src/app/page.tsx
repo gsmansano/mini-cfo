@@ -5,7 +5,7 @@ import { useFinancialMetrics } from '../hooks/useFinancialMetrics';
 import { useStagingQueue } from '../hooks/useStagingQueue';
 
 export default function Dashboard() {
-  const [role, setRole] = useState<'owner' | 'staff' | 'admin'>('owner');
+  const [activeRole, setActiveRole] = useState<'owner' | 'staff' | 'admin'>('owner');
   
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
@@ -13,8 +13,8 @@ export default function Dashboard() {
   const [categoryId, setCategoryId] = useState('');
   const [entryType, setEntryType] = useState<'inflow' | 'outflow'>('outflow');
 
-  const { metrics, isLoading: metricsLoading, refetch: refetchMetrics } = useFinancialMetrics(role);
-  const { pendingEntries, isLoading: queueLoading, submitEntry, reviewEntry } = useStagingQueue(role);
+  const { metrics, isLoading: metricsLoading, refetch: refetchMetrics } = useFinancialMetrics(activeRole);
+  const { pendingEntries, isLoading: queueLoading, submitEntry, reviewEntry } = useStagingQueue(activeRole);
 
   const handleReview = async (id: string, status: 'approved' | 'rejected') => {
     const success = await reviewEntry(id, status);
@@ -27,7 +27,7 @@ export default function Dashboard() {
     e.preventDefault();
     if (!desc || !amount || !date || !categoryId) return;
     
-    await submitEntry({
+    const result = await submitEntry({
       description: desc,
       amount: parseFloat(amount),
       competence_date: new Date(date).toISOString(),
@@ -38,10 +38,15 @@ export default function Dashboard() {
       business_id: '123e4567-e89b-12d3-a456-426614174000',
     });
 
-    setDesc('');
-    setAmount('');
-    setDate('');
-    setCategoryId('');
+    if (result) {
+      if (activeRole === 'owner' || activeRole === 'admin') {
+        refetchMetrics();
+      }
+      setDesc('');
+      setAmount('');
+      setDate('');
+      setCategoryId('');
+    }
   };
 
   return (
@@ -50,8 +55,8 @@ export default function Dashboard() {
         <header className="flex justify-between items-center pb-6 border-b border-neutral-800">
           <h1 className="text-3xl font-bold text-white">Visão Geral</h1>
           <select 
-            value={role} 
-            onChange={(e) => setRole(e.target.value as any)}
+            value={activeRole} 
+            onChange={(e) => setActiveRole(e.target.value as any)}
             className="bg-neutral-800 border border-neutral-700 text-white rounded-md px-4 py-2 outline-none focus:border-blue-500 transition-colors"
           >
             <option value="owner">Owner</option>
@@ -101,7 +106,7 @@ export default function Dashboard() {
           </form>
         </section>
 
-        {(role === 'owner' || role === 'admin') && (
+        {(activeRole === 'owner' || activeRole === 'admin') && (
           <section className="pt-6">
             <h2 className="text-xl font-semibold mb-4 text-neutral-300">Aprovações Pendentes</h2>
             <div className="bg-neutral-800 border border-neutral-700 rounded-xl overflow-hidden shadow-sm">
