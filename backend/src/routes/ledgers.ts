@@ -5,8 +5,8 @@ import { determineInitialApprovalStatus, canReviewEntries } from '../core/financ
 export const ledgersRoute = new Hono();
 
 ledgersRoute.get('/', async (c) => {
-  const role = c.req.header('X-User-Role');
-  if (!canReviewEntries(role)) {
+  const user = c.get('user');
+  if (!canReviewEntries(user.role)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
   const pendingEntries = await fetchPendingLedgers();
@@ -14,16 +14,17 @@ ledgersRoute.get('/', async (c) => {
 });
 
 ledgersRoute.post('/', async (c) => {
-  const role = c.req.header('X-User-Role');
+  const user = c.get('user');
   const body = await c.req.json();
   
-  const approval_status = determineInitialApprovalStatus(role);
+  const approval_status = determineInitialApprovalStatus(user.role);
   
   const entryToInsert = {
     ...body,
     approval_status,
     created_at: new Date(),
-    updated_at: new Date()
+    updated_at: new Date(),
+    created_by_user_id: user.userId
   };
 
   const newEntry = await insertLedgerEntry(entryToInsert);
@@ -32,12 +33,11 @@ ledgersRoute.post('/', async (c) => {
 });
 
 ledgersRoute.patch('/:id/review', async (c) => {
-  const role = c.req.header('X-User-Role');
-  const userId = c.req.header('X-User-Id') || 'system';
+  const user = c.get('user');
   const id = c.req.param('id');
   const body = await c.req.json();
 
-  if (!canReviewEntries(role)) {
+  if (!canReviewEntries(user.role)) {
     return c.json({ error: 'Forbidden: Insufficient privileges' }, 403);
   }
 
@@ -46,7 +46,7 @@ ledgersRoute.patch('/:id/review', async (c) => {
     return c.json({ error: 'Invalid status' }, 400);
   }
 
-  const updatedEntry = await updateLedgerApproval(id, status, userId);
+  const updatedEntry = await updateLedgerApproval(id, status, user.userId);
 
   return c.json(updatedEntry);
 });

@@ -3,10 +3,12 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { metricsRoute } from './routes/metrics';
 import { ledgersRoute } from './routes/ledgers';
+import { authMiddleware } from './middleware/auth';
 
 const app = new Hono();
 
 app.use('*', cors());
+app.use('*', authMiddleware);
 
 app.get('/', (c) => c.text('Personal CFO API Running'));
 app.route('/metrics', metricsRoute);

@@ -25,17 +25,24 @@ def main():
         ON CONFLICT DO NOTHING;
     """)
     
-    cursor.execute("""
-        INSERT INTO users (id, email, full_name) 
-        VALUES ('00000000-0000-0000-0000-000000000002', 'admin@vetclinic.com', 'Admin User')
-        ON CONFLICT (email) DO NOTHING;
-    """)
+    users = [
+        ('11111111-aaaa-1111-aaaa-111111111111', 'geovane@email.com', 'Geovane (Admin)', 'admin'),
+        ('22222222-bbbb-2222-bbbb-222222222222', 'manager@vetclinic.com', 'Manager (Owner)', 'owner'),
+        ('33333333-cccc-3333-cccc-333333333333', 'staff@vetclinic.com', 'Staff Member', 'staff')
+    ]
 
-    cursor.execute("""
-        INSERT INTO memberships (user_id, business_id, role)
-        VALUES ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'owner')
-        ON CONFLICT DO NOTHING;
-    """)
+    for uid, email, name, role in users:
+        cursor.execute("""
+            INSERT INTO users (id, email, full_name) 
+            VALUES (%s, %s, %s)
+            ON CONFLICT (email) DO NOTHING;
+        """, (uid, email, name))
+
+        cursor.execute("""
+            INSERT INTO memberships (user_id, business_id, role)
+            VALUES (%s, '00000000-0000-0000-0000-000000000001', %s)
+            ON CONFLICT DO NOTHING;
+        """, (uid, role))
 
     categories = [
         ('11111111-1111-1111-1111-111111111111', 'Vacinas', 'inflow', 'Faturamento'),
@@ -47,7 +54,7 @@ def main():
     for cat_id, name, direction, macro_group in categories:
         cursor.execute("""
             INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id)
-            VALUES (%s, '00000000-0000-0000-0000-000000000001', %s, %s, %s, '00000000-0000-0000-0000-000000000002')
+            VALUES (%s, '00000000-0000-0000-0000-000000000001', %s, %s, %s, '11111111-aaaa-1111-aaaa-111111111111')
             ON CONFLICT DO NOTHING;
         """, (cat_id, name, direction, macro_group))
 
@@ -64,7 +71,7 @@ def main():
                 business_id, category_id, description, amount, entry_type, payment_method, 
                 competence_date, payment_date, approval_status, created_by_user_id
             ) VALUES (
-                '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '00000000-0000-0000-0000-000000000002'
+                '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '22222222-bbbb-2222-bbbb-222222222222'
             )
         """, (cat_id, desc, amount, entry_type, method, comp_date, pay_date))
 
