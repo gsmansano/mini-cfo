@@ -34,3 +34,6 @@ No significant challenges encountered. Data transformations were handled strictl
 ### Update 5: Unified Integration Baseline
 - `backend/src/db/client.ts`: Hardened the `Pool` configuration by retaining explicit `user`, `password`, and `database` payload credentials (alongside the dynamic host/port bindings), successfully preventing `pg` from pushing blank packets to the cluster.
 - `frontend/src/app/page.tsx`: Refactored the dashboard root to securely coordinate the `activeRole` React state. Mapped the form submission handler to not only push data to the backend via `submitEntry()`, but to automatically execute `refetchMetrics()` if the role implies an automatic approval (owner/admin), providing instant UI feedback without needing manual reloads.
+
+### Update 6: UI Form Interaction Fix
+- `frontend/src/app/page.tsx`: Resolved a silent interaction bug in `handleSubmit` where attempting to construct an ISO date string from an empty field threw an unhandled Javascript `RangeError`, terminating execution before the network request could fire. Reordered validation checks, safely extracted React state parameters, and temporarily injected visual `console.log()` statements to aid client-side debugging.

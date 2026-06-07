@@ -25,9 +25,15 @@ export default function Dashboard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!desc || !amount || !date || !categoryId) return;
+
+    console.log("Form submission triggered with inputs:", { desc, amount, date, categoryId, entryType });
+
+    if (!desc || !amount || !date || !categoryId) {
+      console.log("Validation failed: Required fields missing.");
+      return;
+    }
     
-    const result = await submitEntry({
+    const payload = {
       description: desc,
       amount: parseFloat(amount),
       competence_date: new Date(date).toISOString(),
@@ -36,7 +42,11 @@ export default function Dashboard() {
       payment_method: 'Pix',
       source: 'manual',
       business_id: '123e4567-e89b-12d3-a456-426614174000',
-    });
+    };
+
+    console.log("Parsed payload for submission:", payload);
+
+    const result = await submitEntry(payload);
 
     if (result) {
       if (activeRole === 'owner' || activeRole === 'admin') {
