@@ -1,8 +1,17 @@
 import { Hono } from 'hono';
-import { insertLedgerEntry, updateLedgerApproval } from '../db/client';
+import { insertLedgerEntry, updateLedgerApproval, fetchPendingLedgers } from '../db/client';
 import { determineInitialApprovalStatus, canReviewEntries } from '../core/finance/permissions';
 
 export const ledgersRoute = new Hono();
+
+ledgersRoute.get('/', async (c) => {
+  const role = c.req.header('X-User-Role');
+  if (!canReviewEntries(role)) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+  const pendingEntries = await fetchPendingLedgers();
+  return c.json(pendingEntries);
+});
 
 ledgersRoute.post('/', async (c) => {
   const role = c.req.header('X-User-Role');

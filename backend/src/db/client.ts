@@ -89,3 +89,12 @@ export async function updateLedgerApproval(id: string, status: 'approved' | 'rej
   );
   return result.rows[0];
 }
+
+export async function fetchPendingLedgers(): Promise<LedgerEntry[]> {
+  const result = await pool.query<LedgerEntry>(
+    `SELECT * FROM ledger_entries 
+     WHERE approval_status = 'pending' AND deleted_at IS NULL
+     ORDER BY created_at DESC`
+  );
+  return result.rows;
+}

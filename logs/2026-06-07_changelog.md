@@ -18,6 +18,11 @@ No significant challenges encountered. Data transformations were handled strictl
 
 ### Update 2: Staging Verification Loop
 - `backend/src/core/finance/permissions.ts`: Created pure logic boundary rules for determining entry initial approval state and review authority.
-- `backend/src/db/client.ts`: Added `insertLedgerEntry` and `updateLedgerApproval` database queries. Modified `fetchLedgerEntries` to strictly enforce `approval_status = 'approved'` filtering.
-- `backend/src/routes/ledgers.ts`: Created the `POST /ledgers` and `PATCH /ledgers/:id/review` endpoints applying the mocked `X-User-Role` verification.
-- `backend/src/index.ts`: Registered the new ledgers route to the app server.
+- `backend/src/db/client.ts`: Added `insertLedgerEntry`, `updateLedgerApproval`, and `fetchPendingLedgers` queries. Modified `fetchLedgerEntries` to strictly enforce `approval_status = 'approved'` filtering.
+- `backend/src/routes/ledgers.ts`: Created the `POST /ledgers` and `PATCH /ledgers/:id/review` endpoints applying the mocked `X-User-Role` verification. Added `GET /ledgers` for fetching pending entries.
+- `backend/src/index.ts`: Registered the new ledgers route to the app server and enabled CORS.
+
+### Update 3: Frontend Data Hooks & Dashboard Integration
+- `frontend/src/hooks/useFinancialMetrics.ts`: Built a strictly typed hook to fetch the core metrics (`mediaDiaria`, `burnRate`, etc.) from the Hono API, passing the mock `X-User-Role` header.
+- `frontend/src/hooks/useStagingQueue.ts`: Built a stateful hook to manage fetching pending ledgers, submitting new entries, and reviewing entries via PATCH.
+- `frontend/src/app/page.tsx`: Implemented a clean, dark-mode Tailwind UI layout featuring a dual-section split: The Metrics Grid and The Owner Review Panel. Included a role toggle dropdown to mock the tenancy session instantly. The state reactively refetches metrics whenever an owner approves an item.
