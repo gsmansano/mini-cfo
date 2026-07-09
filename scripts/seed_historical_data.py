@@ -100,10 +100,21 @@ def main():
             INSERT INTO ledger_entries (
                 business_id, category_id, description, amount, entry_type, payment_method, 
                 competence_date, payment_date, approval_status, created_by_user_id
-            ) VALUES (
-                '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '22222222-bbbb-2222-bbbb-222222222222'
-            )
-        """, (cat_id, desc, amount, entry_type, method, comp_date, pay_date))
+            ) 
+            SELECT '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '22222222-bbbb-2222-bbbb-222222222222'
+            WHERE NOT EXISTS (
+                SELECT 1 FROM ledger_entries
+                WHERE business_id = '00000000-0000-0000-0000-000000000001'
+                  AND category_id = %s
+                  AND description = %s
+                  AND amount = %s
+                  AND entry_type = %s
+                  AND competence_date = %s
+            );
+        """, (
+            cat_id, desc, amount, entry_type, method, comp_date, pay_date,
+            cat_id, desc, amount, entry_type, comp_date
+        ))
 
     print("Historical mock data successfully seeded!")
 
