@@ -36,5 +36,5 @@ down-api: ## Stop and remove only the API container
 down-web: ## Stop and remove only the Web container
 	docker compose --profile dev rm -s -f web
 
-logs: ## Tail logs for all containers
-	docker compose --profile dev logs -f
+logs: ## Tail logs for only db, api, and web containers
+	docker compose --profile dev logs -f db api web

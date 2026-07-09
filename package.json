@@ -6,7 +6,7 @@
     "frontend"
   ],
   "scripts": {
-    "dev": "docker compose --profile dev up --build",
+    "dev": "docker compose --profile dev up -d pgadmin && docker compose --profile dev up --build db api web",
     "dev:db": "docker compose --profile dev up -d db",
     "dev:app": "docker compose --profile dev up api web",
     "dev:api": "docker compose --profile dev up api",
