@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from 'react';
+import { Card } from '@/design-system/Card';
+import { Button } from '@/design-system/Button';
+import { TOKENS } from '@/design-system/tokens';
 
 type PendingEntry = {
   id: string;
@@ -30,40 +33,41 @@ export default function RevisaoPage() {
   };
 
   return (
-    <div className="space-y-12">
-      <header className="flex justify-between items-center border-b border-slate-200 pb-6">
+    <div className={TOKENS.spacing.gapLarge}>
+      <header className={`flex justify-between items-center border-b ${TOKENS.colors.borderMuted} pb-6`}>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Fila de Revisão</h1>
-          <p className="text-slate-500 text-sm mt-1">Aprovação de lançamentos financeiros submetidos pela equipe</p>
+          <h1 className={`${TOKENS.typography.title} ${TOKENS.colors.text}`}>Fila de Revisão</h1>
+          <p className={`${TOKENS.typography.body} ${TOKENS.colors.textMuted} mt-1`}>Aprovação de lançamentos financeiros submetidos pela equipe</p>
         </div>
         {pending.length < initialPending.length && (
-          <button 
+          <Button 
             onClick={handleReset}
-            className="text-xs font-medium px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg text-slate-900 transition-colors"
+            variant="outline"
+            size="sm"
           >
             Resetar Fila
-          </button>
+          </Button>
         )}
       </header>
 
-      <div className="border border-slate-200 bg-white rounded-xl overflow-hidden">
+      <Card className="!p-0 overflow-hidden">
         {pending.length === 0 ? (
-          <div className="p-16 text-center text-slate-400">
-            <p className="text-sm font-medium">Nenhum lançamento pendente de revisão.</p>
-            <p className="text-xs mt-1">Bom trabalho! Todo o fluxo de caixa está atualizado.</p>
+          <div className={`p-16 text-center ${TOKENS.colors.textMuted}`}>
+            <p className={TOKENS.typography.body}>Nenhum lançamento pendente de revisão.</p>
+            <p className={`${TOKENS.typography.caption} mt-1`}>Bom trabalho! Todo o fluxo de caixa está atualizado.</p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className={`divide-y ${TOKENS.colors.borderMuted} border-transparent`}>
             {pending.map((item) => (
-              <div key={item.id} className="p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 transition-colors gap-4">
+              <div key={item.id} className={`p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between ${TOKENS.colors.interactiveHover} gap-4`}>
                 <div className="space-y-1">
                   <div className="flex items-center space-x-2">
-                    <h4 className="text-sm font-semibold text-slate-900">{item.description}</h4>
-                    <span className="text-xs px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-600 rounded">
+                    <h4 className={`${TOKENS.typography.body} ${TOKENS.colors.text}`}>{item.description}</h4>
+                    <span className={`text-xs px-2 py-0.5 border ${TOKENS.colors.warning} rounded`}>
                       ID: {item.id}
                     </span>
                   </div>
-                  <div className="flex items-center space-x-4 text-xs text-slate-400">
+                  <div className={`flex items-center space-x-4 ${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>
                     <span>Data: {item.date}</span>
                     <span>•</span>
                     <span>Criado por: {item.user}</span>
@@ -71,29 +75,31 @@ export default function RevisaoPage() {
                 </div>
 
                 <div className="flex items-center justify-between sm:justify-end gap-6">
-                  <span className={`text-base font-bold ${item.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  <span className={`text-base font-bold px-3 py-1 rounded-lg ${item.type === 'inflow' ? TOKENS.colors.inflow : TOKENS.colors.outflow}`}>
                     {item.type === 'inflow' ? '+' : '-'} R$ {item.amount.toFixed(2)}
                   </span>
                   <div className="flex items-center gap-2">
-                    <button 
+                    <Button 
                       onClick={() => handleAction(item.id)}
-                      className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-lg transition-colors"
+                      variant="primary"
+                      size="sm"
                     >
                       Aprovar
-                    </button>
-                    <button 
+                    </Button>
+                    <Button 
                       onClick={() => handleAction(item.id)}
-                      className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold rounded-lg transition-colors"
+                      variant="danger"
+                      size="sm"
                     >
                       Rejeitar
-                    </button>
+                    </Button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

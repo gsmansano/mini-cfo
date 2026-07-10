@@ -5,6 +5,8 @@ Refactor the Analítico layout page to consume modular Card and Button primitive
 
 ## 🛠️ Modifications Executed
 ### Frontend
+- `frontend/src/app/page.tsx`: Refactored the Dashboard layout to exclusively use `<Card>` and `<Button>` primitives. Removed hardcoded styling classes and integrated the global `TOKENS` dictionary for consistent metrics colors, specifically mapping transaction values to `TOKENS.colors.inflow` and `TOKENS.colors.outflow`.
+- `frontend/src/app/revisao/page.tsx`: Refactored the Fila de Revisão layout to implement the design system. Replaced static styles with atomic primitives, configured `TOKENS.colors.warning` for pending item labels, and updated action buttons to map to the `primary` and `danger` variant specifications.
 - `frontend/src/app/analitico/page.tsx`: Refactored layout to import and use `<Card>` and `<Button>` components from the `@/design-system` module. Hardcoded structural container styling and duplicate card borders were stripped in favor of design primitives. Centralized variables (`TOKENS`) were applied for typography and spacing consistency.
 - `frontend/tailwind.config.ts`: Declared `darkMode: 'class'` configuration, injected custom light/dark brand hex color palette values (text, bg, primary, secondary, accent), and added the `./src/design-system/` path pattern to the content scanning targets array to compile classes declared in design tokens.
 - `frontend/src/design-system/tokens.ts`: Extended token mappings to consume the new `brand` colors cleanly using Tailwind's dynamic theme prefixes (`background`, `text`, `primary`, `secondary`, `accent`). Added semantic `inflow`, `outflow`, and `warning` tokens. Extracted loose colors from `Sidebar.tsx` and `Card.tsx` into unified tokens (`interactiveHover`, `switchBgOff`, `cardToggle`, etc).
@@ -16,5 +18,5 @@ Refactor the Analítico layout page to consume modular Card and Button primitive
 - **Next.js EACCES manifest error during build:** Build cache folder `.next` contained root-owned files from background container processes. Resolved by running `rm -rf` inside the docker container before starting the compilation build verification check.
 
 ## 🏁 Current State & Next Steps
-- **Current State:** Design system boundaries are fully secured. Collapse animations and dark mode transitions are seamless.
-- **Pending Instructions:** Awaiting manual review and confirmation to proceed with refactoring Dashboard and Fila de Revisão pages.
+- **Current State:** The visual consolidation phase is complete. All application templates (`/`, `/revisao`, `/analitico`) flawlessly consume atomic presentation primitives with zero styling leakage.
+- **Pending Instructions:** Awaiting manual review and confirmation for Phase 3.

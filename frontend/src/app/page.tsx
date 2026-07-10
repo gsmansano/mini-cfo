@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from 'react';
+import { Card } from '@/design-system/Card';
+import { Button } from '@/design-system/Button';
+import { TOKENS } from '@/design-system/tokens';
 
 export default function Dashboard() {
   const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({
@@ -25,139 +28,112 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="space-y-12">
-      <header className="flex justify-between items-center border-b border-slate-200 pb-6">
+    <div className={TOKENS.spacing.gapLarge}>
+      <header className={`flex justify-between items-center border-b ${TOKENS.colors.borderMuted} pb-6`}>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Visão Geral</h1>
-          <p className="text-slate-500 text-sm mt-1">Status operacional da empresa em tempo real</p>
+          <h1 className={`${TOKENS.typography.title} ${TOKENS.colors.text}`}>Visão Geral</h1>
+          <p className={`${TOKENS.typography.body} ${TOKENS.colors.textMuted} mt-1`}>Status operacional da empresa em tempo real</p>
         </div>
-        <div className="flex items-center space-x-2 bg-slate-100 rounded-lg p-1 text-xs font-medium text-slate-600">
-          <span className="px-3 py-1 bg-white rounded-md shadow-sm text-slate-900">Modo Demonstrativo</span>
+        <div className={`flex items-center space-x-2 ${TOKENS.colors.interactiveBg} rounded-lg p-1 text-xs font-medium ${TOKENS.colors.textMuted}`}>
+          <span className={`px-3 py-1 ${TOKENS.colors.surface} rounded-md shadow-sm ${TOKENS.colors.text}`}>Modo Demonstrativo</span>
         </div>
       </header>
 
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-        <div className="border border-slate-200 bg-white rounded-xl p-6 transition-all duration-200 hover:border-slate-300">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Caixa Disponível</span>
-            <button 
-              onClick={() => toggleCollapse('caixa')}
-              className="text-xs font-mono px-2 py-1 bg-slate-50 text-slate-600 border border-slate-200 rounded hover:bg-slate-100 transition-colors"
-            >
-              {collapsedCards.caixa ? '[▼]' : '[▲]'}
-            </button>
-          </div>
-          <div className={`overflow-hidden transition-all duration-200 ${collapsedCards.caixa ? 'h-0 opacity-0' : 'h-8 opacity-100'}`}>
-            <span className="text-2xl font-bold tracking-tight text-slate-900">R$ 45.230,00</span>
-          </div>
-        </div>
+        <Card
+          title="Caixa Disponível"
+          isCollapsible
+          isCollapsed={collapsedCards.caixa}
+          onToggleCollapse={() => toggleCollapse('caixa')}
+        >
+          <span className={`text-2xl font-bold tracking-tight ${TOKENS.colors.text}`}>R$ 45.230,00</span>
+        </Card>
 
-        <div className="border border-slate-200 bg-white rounded-xl p-6 transition-all duration-200 hover:border-slate-300">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Média Produtiva</span>
-            <button 
-              onClick={() => toggleCollapse('media')}
-              className="text-xs font-mono px-2 py-1 bg-slate-50 text-slate-600 border border-slate-200 rounded hover:bg-slate-100 transition-colors"
-            >
-              {collapsedCards.media ? '[▼]' : '[▲]'}
-            </button>
-          </div>
-          <div className={`overflow-hidden transition-all duration-200 ${collapsedCards.media ? 'h-0 opacity-0' : 'h-8 opacity-100'}`}>
-            <span className="text-2xl font-bold tracking-tight text-slate-900">R$ 2.450,00</span>
-          </div>
-        </div>
+        <Card
+          title="Média Produtiva"
+          isCollapsible
+          isCollapsed={collapsedCards.media}
+          onToggleCollapse={() => toggleCollapse('media')}
+        >
+          <span className={`text-2xl font-bold tracking-tight ${TOKENS.colors.text}`}>R$ 2.450,00</span>
+        </Card>
 
-        <div className="border border-slate-200 bg-white rounded-xl p-6 transition-all duration-200 hover:border-slate-300">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Contas da Semana</span>
-            <button 
-              onClick={() => toggleCollapse('contas')}
-              className="text-xs font-mono px-2 py-1 bg-slate-50 text-slate-600 border border-slate-200 rounded hover:bg-slate-100 transition-colors"
-            >
-              {collapsedCards.contas ? '[▼]' : '[▲]'}
-            </button>
-          </div>
-          <div className={`overflow-hidden transition-all duration-200 ${collapsedCards.contas ? 'h-0 opacity-0' : 'h-8 opacity-100'}`}>
-            <span className="text-2xl font-bold tracking-tight text-slate-900">R$ 8.900,00</span>
-          </div>
-        </div>
+        <Card
+          title="Contas da Semana"
+          isCollapsible
+          isCollapsed={collapsedCards.contas}
+          onToggleCollapse={() => toggleCollapse('contas')}
+        >
+          <span className={`text-2xl font-bold tracking-tight ${TOKENS.colors.text}`}>R$ 8.900,00</span>
+        </Card>
 
-        <div className="border border-slate-200 bg-white rounded-xl p-6 transition-all duration-200 hover:border-slate-300">
-          <div className="flex justify-between items-center mb-4">
-            <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Runway</span>
-            <button 
-              onClick={() => toggleCollapse('runway')}
-              className="text-xs font-mono px-2 py-1 bg-slate-50 text-slate-600 border border-slate-200 rounded hover:bg-slate-100 transition-colors"
-            >
-              {collapsedCards.runway ? '[▼]' : '[▲]'}
-            </button>
-          </div>
-          <div className={`overflow-hidden transition-all duration-200 ${collapsedCards.runway ? 'h-0 opacity-0' : 'h-8 opacity-100'}`}>
-            <span className="text-2xl font-bold tracking-tight text-slate-900">45 dias</span>
-          </div>
-        </div>
+        <Card
+          title="Runway"
+          isCollapsible
+          isCollapsed={collapsedCards.runway}
+          onToggleCollapse={() => toggleCollapse('runway')}
+        >
+          <span className={`text-2xl font-bold tracking-tight ${TOKENS.colors.text}`}>45 dias</span>
+        </Card>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <section className="lg:col-span-2 border border-slate-200 bg-white rounded-xl p-8 space-y-6">
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Atividades Recentes</h2>
+        <Card className="lg:col-span-2">
+          <h2 className={`${TOKENS.typography.subtitle} ${TOKENS.colors.text} mb-6`}>Atividades Recentes</h2>
           <div className="space-y-4">
             {mockTransactions.map((tx) => (
-              <div key={tx.id} className="flex justify-between items-center py-3 border-b border-slate-100 last:border-0">
+              <div key={tx.id} className={`flex justify-between items-center py-3 border-b ${TOKENS.colors.borderMuted} last:border-0`}>
                 <div>
-                  <h4 className="text-sm font-medium text-slate-900">{tx.desc}</h4>
-                  <span className="text-xs text-slate-400">{tx.date}</span>
+                  <h4 className={`${TOKENS.typography.body} ${TOKENS.colors.text}`}>{tx.desc}</h4>
+                  <span className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>{tx.date}</span>
                 </div>
-                <span className={`text-sm font-semibold ${tx.type === 'inflow' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                <span className={`${TOKENS.typography.body} px-3 py-1 rounded-lg ${tx.type === 'inflow' ? TOKENS.colors.inflow : TOKENS.colors.outflow}`}>
                   {tx.type === 'inflow' ? '+' : '-'} R$ {tx.amount.toFixed(2)}
                 </span>
               </div>
             ))}
           </div>
-        </section>
+        </Card>
 
-        <section className="border border-slate-200 bg-white rounded-xl p-8 space-y-6">
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight">Simular Lançamento</h2>
+        <Card>
+          <h2 className={`${TOKENS.typography.subtitle} ${TOKENS.colors.text} mb-6`}>Simular Lançamento</h2>
           <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
             <div className="flex flex-col space-y-1">
-              <label className="text-xs font-medium text-slate-500">Descrição</label>
+              <label className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Descrição</label>
               <input 
                 type="text" 
                 defaultValue="Consulta Diagnóstico" 
-                className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400 text-slate-900"
+                className={`border ${TOKENS.colors.border} rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-primary-light dark:focus:border-brand-primary-dark ${TOKENS.colors.text} bg-transparent`}
               />
             </div>
             <div className="flex flex-col space-y-1">
-              <label className="text-xs font-medium text-slate-500">Valor (R$)</label>
+              <label className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Valor (R$)</label>
               <input 
                 type="number" 
                 defaultValue="250.00" 
-                className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400 text-slate-900"
+                className={`border ${TOKENS.colors.border} rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-primary-light dark:focus:border-brand-primary-dark ${TOKENS.colors.text} bg-transparent`}
               />
             </div>
             <div className="flex flex-col space-y-1">
-              <label className="text-xs font-medium text-slate-500">Data de Competência</label>
+              <label className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Data de Competência</label>
               <input 
                 type="date" 
                 defaultValue="2026-07-09" 
-                className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-slate-400 text-slate-900"
+                className={`border ${TOKENS.colors.border} rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-primary-light dark:focus:border-brand-primary-dark ${TOKENS.colors.text} bg-transparent`}
               />
             </div>
             <div className="flex flex-col space-y-1">
-              <label className="text-xs font-medium text-slate-500">Tipo</label>
-              <select className="border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:border-slate-400 text-slate-900">
+              <label className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Tipo</label>
+              <select className={`border ${TOKENS.colors.border} rounded-lg px-3 py-2 text-sm outline-none focus:border-brand-primary-light dark:focus:border-brand-primary-dark ${TOKENS.colors.text} bg-transparent`}>
                 <option value="inflow">Entrada</option>
                 <option value="outflow">Saída</option>
               </select>
             </div>
-            <button 
-              type="button" 
-              className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg text-sm transition-colors"
-            >
+            <Button type="button" className="w-full mt-2">
               Simular Entrada
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       </div>
     </div>
   );
