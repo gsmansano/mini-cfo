@@ -50,7 +50,7 @@ export default function RevisaoPage() {
         )}
       </header>
 
-      <Card className="!p-0 overflow-hidden">
+      <Card noPadding className="overflow-hidden">
         {pending.length === 0 ? (
           <div className={`p-16 text-center ${TOKENS.colors.textMuted}`}>
             <p className={TOKENS.typography.body}>Nenhum lançamento pendente de revisão.</p>

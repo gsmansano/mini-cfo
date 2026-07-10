@@ -32,19 +32,19 @@ export function Sidebar() {
       </div>
       <nav className="flex-1 space-y-2">
         <Link 
-          href="/" 
+          href="/mockpages/dashboard" 
           className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Dashboard
         </Link>
         <Link 
-          href="/revisao" 
+          href="/mockpages/revisao" 
           className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Fila de Revisão
         </Link>
         <Link 
-          href="/analitico" 
+          href="/mockpages/analitico" 
           className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Analítico
