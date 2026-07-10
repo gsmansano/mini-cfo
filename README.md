@@ -45,6 +45,12 @@ npm run db:reset
 - **Session Middleware:** Role-based access control protecting API routes securely resolving tenancy sessions.
 - **Dynamic Dashboard:** A dark-mode frontend featuring a Metrics Grid and an Owner Review Panel, with reactive data polling upon entry approvals.
 
+## 🎨 Styling System
+
+- **Design System Isolation:** All styles are strictly governed by a centralized `TOKENS` dictionary mapped to custom dynamic hex configurations (`tailwind.config.ts`). Raw Tailwind strings are prohibited in view layouts.
+- **Atomic Primitives:** UI layouts exclusively consume strictly-typed `<Card>` and `<Button>` components located in `frontend/src/design-system/`.
+- **Hydration Safety:** Zero FOUC (Flash of Unstyled Content) guarantee via an injected blocking local storage theme-resolution script before React hydration.
+
 ## 📚 Documentation
 
 Full architectural rules and project scope are maintained in the `docs/` directory (ignored by git).
