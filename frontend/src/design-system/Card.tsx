@@ -17,7 +17,7 @@ export const Card: React.FC<CardProps> = ({
   className = '',
   ...props
 }) => {
-  const cardClasses = `${TOKENS.borders.thin} ${TOKENS.colors.border} ${TOKENS.colors.surface} ${TOKENS.borders.rounded} ${TOKENS.spacing.paddingCard} transition-all duration-200 hover:border-slate-300 ${className}`;
+  const cardClasses = `${TOKENS.borders.thin} ${TOKENS.colors.border} ${TOKENS.colors.surface} ${TOKENS.borders.rounded} ${TOKENS.spacing.paddingCard} transition-all duration-200 ${TOKENS.colors.cardHover} ${className}`;
 
   return (
     <div className={cardClasses} {...props}>
@@ -29,15 +29,17 @@ export const Card: React.FC<CardProps> = ({
           {isCollapsible && onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
-              className="text-xs font-mono px-2 py-1 bg-slate-50 text-slate-600 border border-slate-200 rounded hover:bg-slate-100 transition-colors"
+              className={`text-xs font-mono px-2 py-1 rounded transition-colors ${TOKENS.colors.cardToggle}`}
             >
               {isCollapsed ? '[▼]' : '[▲]'}
             </button>
           )}
         </div>
       )}
-      <div className={`overflow-hidden transition-all duration-200 ${isCollapsed ? 'h-0 opacity-0' : 'opacity-100'}`}>
-        {children}
+      <div className={`grid transition-[grid-template-rows,opacity] duration-200 ${isCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}>
+        <div className="overflow-hidden">
+          {children}
+        </div>
       </div>
     </div>
   );

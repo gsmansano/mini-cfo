@@ -16,9 +16,11 @@ export function Sidebar() {
     const root = document.documentElement;
     if (root.classList.contains('dark')) {
       root.classList.remove('dark');
+      localStorage.setItem('theme', 'light');
       setIsDark(false);
     } else {
       root.classList.add('dark');
+      localStorage.setItem('theme', 'dark');
       setIsDark(true);
     }
   };
@@ -31,19 +33,19 @@ export function Sidebar() {
       <nav className="flex-1 space-y-2">
         <Link 
           href="/" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors`}
+          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Dashboard
         </Link>
         <Link 
           href="/revisao" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors`}
+          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Fila de Revisão
         </Link>
         <Link 
           href="/analitico" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors`}
+          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
         >
           Analítico
         </Link>
@@ -58,7 +60,7 @@ export function Sidebar() {
               onChange={toggleTheme} 
               className="sr-only peer" 
             />
-            <div className="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-slate-900 dark:peer-checked:bg-slate-100"></div>
+            <div className={`w-9 h-5 ${TOKENS.colors.switchBgOff} peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] ${TOKENS.colors.switchHandle} after:border after:rounded-full after:h-4 after:w-4 after:transition-all ${TOKENS.colors.switchBgOn}`}></div>
           </label>
         </div>
         <div className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>
