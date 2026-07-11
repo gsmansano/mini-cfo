@@ -28,6 +28,7 @@
 - [ ] **FOUC Prevention:** Implement the inline synchronous `<head>` script to prevent light/dark theme flickering on page reload.
 - [ ] **Navigation & Layout:** Finalize the global `layout.tsx` behavior, ensuring the sticky `Sidebar.tsx` functions correctly across all routes.
 - [ ] **Role Masking Utilities:** Build the logic that conditionally hides routes and components based on the user's role (e.g., blocking `Visão Geral` for staff).
+- [ ] **Temporary Role Switcher:** Build the development-only navbar toggle allowing the user to seamlessly swap between `admin`, `owner`, and `staff` contexts to test the dynamic interface masking and API responses.
 - [ ] **API Client Hooks:** Build reusable React hooks (e.g., `useLedgers`, `useMetrics`) to cleanly fetch data from the Hono API.
 
 ## Milestone 3: The Dashboard Module (Visão Geral)

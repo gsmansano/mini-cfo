@@ -40,6 +40,7 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 ## 2. Dynamic Interface Role Masking
 
 - When the authenticated user payload role resolves to `'staff'`, the frontend router must completely strip the `Visão Geral` options out of visibility frameworks and actively block dashboard endpoint access.
+- **Development/Testing Tooling:** To quickly validate interface masking during the core stage, the navigation bar must include a temporary **Role Switcher** toggle (functioning similarly to a light/dark mode switch). This switch must seamlessly inject mock roles (`admin`, `owner`, `staff`) into the global state and API headers for rapid UX validation.
 
 ## 3. Strategic Visual Interface Components
 
