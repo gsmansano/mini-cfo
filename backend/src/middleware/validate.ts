@@ -1,5 +1,5 @@
 import { Context, Next } from 'hono';
-import { AnyZodObject, ZodError, ZodTypeAny } from 'zod';
+import { ZodError, ZodTypeAny } from 'zod';
 import { createError } from '../utils/errors';
 
 export const validateBody = (schema: ZodTypeAny) => {

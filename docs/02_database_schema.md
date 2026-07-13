@@ -94,8 +94,24 @@ Table financial_categories {
   created_by_user_id uuid [not null, ref: > users.id]
   updated_at timestamptz [default: `now()`]
   updated_by_user_id uuid [ref: > users.id]
+  
+  // Staging & Lifecycle Validation
+  approval_status varchar [not null, default: 'pending', note: 'pending, approved, rejected']
+  approved_by_user_id uuid [ref: > users.id]
+  approved_at timestamptz
+  
+  // Soft Delete
+  deleted_at timestamptz // Supports pending_deletion for staff or soft-delete for owners
+  deleted_by_user_id uuid [ref: > users.id]
 }
 
+// =====================================================
+// 4. FUTURE SCHEMA IMPROVEMENTS (Roadmap)
+// =====================================================
+// - Global Tenant Soft Delete: Add `deleted_at` to `businesses` to gracefully soft-delete a tenant.
+// - Multi-Currency: Add `base_currency` (default 'BRL') to `businesses`.
+// - Normalization: Extract `payment_method` from `ledger_entries` into its own dimension table (`payment_methods`).
+// - Webhooks/Integrations: Table for tracking Open Finance sync statuses and tokens.
 // =====================================================
 // 3. CONTEXTUAL INTELLIGENCE (The CFO Brain)
 // =====================================================
