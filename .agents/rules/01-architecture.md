@@ -11,13 +11,9 @@
 - **In-Code Commentary:** Strict NO commentary policy inside the source code files. Explain code changes and technical structures strictly within terminal outputs or summary messages.
 
 ## 3. Dev Rules & Guardrails (STRICT)
-- **Autonomous Logging Requirement:** Before ending any response or holding for user approval, the agent MUST write or update a markdown ledger entry inside the `logs/` folder using the filename convention `logs/YYYY-MM-DD_changelog.md`.
-- **Log Constraints:** If a log file for the current day already exists, append the new technical modifications to the bottom of that file. If no file exists, initialize it using the layout specified in `logs/template_log.md`.
 - **Component Design:** Keep all functional modules, UI blocks, and route controllers small, decoupled, and highly reusable.
 - **Domain Independence:** The stack must remain entirely agnostic of industry-specific jargon. Do not hardcode vertical business definitions (such as "vet", "clinic", "consultation") into the core database engines, schema layouts, or generalized API structures.
 - **Local Session Isolation:** Use a hardcoded fake user and business UUID configuration within the environment (`.env`) variables to preserve multi-tenant tracking layout arrays without early authentication setup blockages.
-- **Automated Atomic Commits:** After successfully implementing or refactoring a functional block, and *immediately before* writing the daily changelog entry, the agent MUST automatically stage and commit the verified file changes using Git.
-- **Commit Message Convention:** Commit messages must be written in English, concise, lowercase, and structured using the Conventional Commits format (e.g., `feat: setup root repository boilerplate`, `fix: correct typo in tailwind config`). Do not include conversational prose or commentary in the commit message body.
 
 ## 4. Decoupled Core Architecture
 - **Automated Unit Testing:** Strict mandate for automated testing using Vitest specifically targeting the standalone `src/core/` domain calculations directory to verify absolute mathematical purity.
@@ -31,15 +27,18 @@
 
 ```
 personal-cfo/
-├── docs/                        # System instructions and markdown guardrails
-│   ├── 01_architecture.md
-│   ├── 02_database_schema.md
-│   ├── 03_backend_api.md
-│   └── 04_frontend_ui.md
+├── .agents/
+│   └── rules/                   # THE AGENT'S BRAIN (Auto-loaded rules)
+│       ├── 00-workflow.md
+│       ├── 01-architecture.md
+│       └── ...
+├── .docs/                       # ON-DEMAND CONTEXT
+│   ├── product_scope.md
+│   └── milestones.md
 │
-├── logs/                        # THE AGENT'S ACTIVITY LOGS (No code here)
-│   ├── 2026-06-02_changelog.md  # Example: Today's active engineering entry
-│   └── template_log.md          # The blueprint layout for the agent's log
+├── .logs/                       # THE AGENT'S ACTIVITY LOGS (No code here)
+│   ├── 2026-06-02_changelog.md
+│   └── template_log.md
 │
 ├── backend/                     # Core API Server (Hono)
 │   ├── src/

@@ -106,13 +106,6 @@ Table financial_categories {
 }
 
 // =====================================================
-// 4. FUTURE SCHEMA IMPROVEMENTS (Roadmap)
-// =====================================================
-// - Global Tenant Soft Delete: Add `deleted_at` to `businesses` to gracefully soft-delete a tenant.
-// - Multi-Currency: Add `base_currency` (default 'BRL') to `businesses`.
-// - Normalization: Extract `payment_method` from `ledger_entries` into its own dimension table (`payment_methods`).
-// - Webhooks/Integrations: Table for tracking Open Finance sync statuses and tokens.
-// =====================================================
 // 3. CONTEXTUAL INTELLIGENCE (The CFO Brain)
 // =====================================================
 
@@ -133,3 +126,11 @@ Table business_calendar_context {
     (business_id, context_date) [unique]
   }
 }
+
+// =====================================================
+// 4. FUTURE SCHEMA IMPROVEMENTS (Roadmap)
+// =====================================================
+// - Global Tenant Soft Delete: Add `deleted_at` to `businesses` to gracefully soft-delete a tenant.
+// - Multi-Currency: Add `base_currency` (default 'BRL') to `businesses`.
+// - Normalization: Extract `payment_method` from `ledger_entries` into its own dimension table (`payment_methods`).
+// - Webhooks/Integrations: Table for tracking Open Finance sync statuses and tokens.
