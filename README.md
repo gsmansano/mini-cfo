@@ -1,4 +1,4 @@
-# Personal CFO Assistant
+# Personal CFO Assistant (name tbc)
 
 A minimalist web application tailored for micro-business owners, providing unclouded visual control over daily active cash flow yield and upcoming fixed expenditures. It features a Dual-Layer Action Engine for managing ledger entries with role-based approvals.
 
@@ -51,6 +51,11 @@ npm run db:reset
 - **Atomic Primitives:** UI layouts exclusively consume strictly-typed `<Card>` and `<Button>` components located in `frontend/src/design-system/`.
 - **Hydration Safety:** Zero FOUC (Flash of Unstyled Content) guarantee via an injected blocking local storage theme-resolution script before React hydration.
 
-## 📚 Documentation
+## 📚 Documentation & AI Engineering Rules
 
-Full architectural rules and project scope are maintained in the `docs/` directory (ignored by git).
+This project operates under strict AI engineering guardrails and architectural rules.
+- **`.agents/rules/`**: The core "brain" of the project, containing non-negotiable workflow, backend, frontend, and database rules.
+- **`.docs/`**: On-demand context files tracking roadmap states (`milestones.md`) and boundaries (`product_scope.md`).
+- **`.logs/`**: Chronological daily changelogs documenting the AI's execution steps and architectural decisions.
+
+*Note: All of these directories are strictly tracked by Git to ensure that the project's state, rules, and history remain perfectly synchronized across environments.*
