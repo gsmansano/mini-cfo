@@ -1,8 +1,68 @@
+# =====================================================
+# Node & Package Managers
+# =====================================================
 node_modules/
-.env
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =====================================================
+# Next.js (Frontend)
+# =====================================================
 .next/
 out/
+build/
+.eslintcache
+
+# =====================================================
+# Hono & TypeScript (Backend)
+# =====================================================
+dist/
+*.tsbuildinfo
+
+# =====================================================
+# Python & Data Engineering (Scripts)
+# =====================================================
 __pycache__/
-*.pyc
-.DS_Store
+*.py[cod]
+*$py.class
 .venv/
+venv/
+env/
+
+# Ignore raw data files processed by the ETL script
+# (Prevents accidentally committing sensitive historical financial spreadsheets)
+*.csv
+*.xlsx
+*.jsonl
+
+# =====================================================
+# Environment Secrets
+# =====================================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+
+# =====================================================
+# Testing (Vitest)
+# =====================================================
+coverage/
+
+# =====================================================
+# Supabase / Local DB
+# =====================================================
+supabase/.temp/
+.supabase/
+
+# =====================================================
+# OS & Editors
+# =====================================================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
