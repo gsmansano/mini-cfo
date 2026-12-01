@@ -1,18 +1,32 @@
 import { Hono } from 'hono';
-import { insertLedgerEntry, updateLedgerApproval, fetchPendingLedgers, fetchActiveCategory } from '../db/client';
+import { z } from 'zod';
+import {
+  insertLedgerEntry,
+  fetchPendingLedgers,
+  fetchActiveCategory,
+  reviewPendingLedger,
+  fetchLedgerEntryState,
+} from '../db/client';
 import { determineInitialApprovalStatus, canReviewEntries } from '../core/finance/permissions';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import { createLedgerEntrySchema, CreateLedgerEntryInput } from './ledgers.schema';
+import {
+  createLedgerEntrySchema,
+  CreateLedgerEntryInput,
+  reviewLedgerEntrySchema,
+  ReviewLedgerEntryInput,
+} from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
+
+const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
 
 ledgersRoute.get('/', async (c) => {
   const user = c.get('user');
   if (!canReviewEntries(user.role)) {
-    return c.json({ error: 'Forbidden' }, 403);
+    return c.json(forbidden(), 403);
   }
-  const pendingEntries = await fetchPendingLedgers();
+  const pendingEntries = await fetchPendingLedgers(user.businessId);
   return c.json(pendingEntries);
 });
 
@@ -53,21 +67,51 @@ ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {
   return c.json(newEntry, 201);
 });
 
-ledgersRoute.patch('/:id/review', async (c) => {
-  const user = c.get('user');
-  const id = c.req.param('id');
-  const body = await c.req.json();
+ledgersRoute.patch(
+  '/:id/review',
+  async (c, next) => {
+    if (!canReviewEntries(c.get('user').role)) {
+      return c.json(forbidden(), 403);
+    }
+    await next();
+  },
+  validateBody(reviewLedgerEntrySchema),
+  async (c) => {
+    const user = c.get('user');
+    const id = c.req.param('id') ?? '';
+    const input = c.get('validatedBody') as ReviewLedgerEntryInput;
+    const notFound = createError('NOT_FOUND', 'Entry not found');
 
-  if (!canReviewEntries(user.role)) {
-    return c.json({ error: 'Forbidden: Insufficient privileges' }, 403);
+    if (!z.guid().safeParse(id).success) {
+      return c.json(notFound, 404);
+    }
+
+    const reviewed = await reviewPendingLedger({
+      id,
+      businessId: user.businessId,
+      status: input.status,
+      version: input.updated_at,
+      reviewerId: user.userId,
+    });
+    if (reviewed) {
+      return c.json(reviewed);
+    }
+
+    const current = await fetchLedgerEntryState(id, user.businessId);
+    if (!current) {
+      return c.json(notFound, 404);
+    }
+
+    const message =
+      current.approval_status === 'pending'
+        ? 'Entry changed since it was loaded'
+        : 'Entry was already reviewed';
+    return c.json(
+      createError('CONFLICT', message, {
+        approval_status: current.approval_status,
+        updated_at: current.updated_at,
+      }),
+      409
+    );
   }
-
-  const status = body.status;
-  if (status !== 'approved' && status !== 'rejected') {
-    return c.json({ error: 'Invalid status' }, 400);
-  }
-
-  const updatedEntry = await updateLedgerApproval(id, status, user.userId);
-
-  return c.json(updatedEntry);
-});
+);

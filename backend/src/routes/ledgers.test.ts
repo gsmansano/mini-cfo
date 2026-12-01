@@ -4,11 +4,18 @@ import { Hono } from 'hono';
 vi.mock('../db/client', () => ({
   insertLedgerEntry: vi.fn(),
   fetchActiveCategory: vi.fn(),
-  updateLedgerApproval: vi.fn(),
   fetchPendingLedgers: vi.fn(),
+  reviewPendingLedger: vi.fn(),
+  fetchLedgerEntryState: vi.fn(),
 }));
 
-import { fetchActiveCategory, insertLedgerEntry } from '../db/client';
+import {
+  fetchActiveCategory,
+  fetchLedgerEntryState,
+  fetchPendingLedgers,
+  insertLedgerEntry,
+  reviewPendingLedger,
+} from '../db/client';
 import { ledgersRoute } from './ledgers';
 
 const BUSINESS_ID = '00000000-0000-0000-0000-000000000001';
@@ -137,5 +144,106 @@ describe('POST /ledgers insert', () => {
     expect(insertLedgerEntry).toHaveBeenCalledWith(
       expect.objectContaining({ approval_status: 'approved', payment_date: null })
     );
+  });
+});
+
+const ENTRY_ID = '55555555-5555-5555-5555-555555555555';
+const VERSION = '2026-06-01T12:00:00.123Z';
+
+function review(body: unknown, role = 'owner', id = ENTRY_ID) {
+  return buildApp(role).request(`/ledgers/${id}/review`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+describe('GET /ledgers', () => {
+  it('forbids staff', async () => {
+    const res = await buildApp('staff').request('/ledgers');
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('FORBIDDEN');
+  });
+
+  it('scopes the pending queue to the caller business', async () => {
+    vi.mocked(fetchPendingLedgers).mockResolvedValue([]);
+    const res = await buildApp('owner').request('/ledgers');
+    expect(res.status).toBe(200);
+    expect(fetchPendingLedgers).toHaveBeenCalledWith(BUSINESS_ID);
+  });
+});
+
+describe('PATCH /ledgers/:id/review', () => {
+  beforeEach(() => {
+    vi.mocked(reviewPendingLedger).mockReset();
+    vi.mocked(fetchLedgerEntryState).mockReset();
+  });
+
+  it('forbids staff and former admin roles before reading the body', async () => {
+    for (const role of ['staff', 'admin', 'viewer']) {
+      const res = await review({ status: 'approved', updated_at: VERSION }, role);
+      expect(res.status).toBe(403);
+    }
+    expect(reviewPendingLedger).not.toHaveBeenCalled();
+  });
+
+  it('requires a valid status and the version the owner saw', async () => {
+    for (const body of [
+      { status: 'approved' },
+      { status: 'pending', updated_at: VERSION },
+      { status: 'approved', updated_at: 'yesterday' },
+      { status: 'approved', updated_at: VERSION, approved_by_user_id: USER_ID },
+    ]) {
+      const res = await review(body);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(reviewPendingLedger).not.toHaveBeenCalled();
+  });
+
+  it('reviews within the caller business at the given version', async () => {
+    vi.mocked(reviewPendingLedger).mockResolvedValue({ id: ENTRY_ID, approval_status: 'approved' } as never);
+    const res = await review({ status: 'approved', updated_at: VERSION });
+    expect(res.status).toBe(200);
+    expect(reviewPendingLedger).toHaveBeenCalledWith({
+      id: ENTRY_ID,
+      businessId: BUSINESS_ID,
+      status: 'approved',
+      version: VERSION,
+      reviewerId: USER_ID,
+    });
+  });
+
+  it('returns 404 for an entry outside the business or a malformed id', async () => {
+    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
+    vi.mocked(fetchLedgerEntryState).mockResolvedValue(null);
+    let res = await review({ status: 'approved', updated_at: VERSION });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('NOT_FOUND');
+    expect(fetchLedgerEntryState).toHaveBeenCalledWith(ENTRY_ID, BUSINESS_ID);
+
+    res = await review({ status: 'approved', updated_at: VERSION }, 'owner', 'not-a-uuid');
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 409 for an entry already reviewed', async () => {
+    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
+    vi.mocked(fetchLedgerEntryState).mockResolvedValue({ approval_status: 'rejected', updated_at: new Date(VERSION) });
+    const res = await review({ status: 'approved', updated_at: VERSION });
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.error.code).toBe('CONFLICT');
+    expect(json.error.details.approval_status).toBe('rejected');
+  });
+
+  it('returns 409 for a pending entry that changed since it was loaded', async () => {
+    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
+    vi.mocked(fetchLedgerEntryState).mockResolvedValue({
+      approval_status: 'pending',
+      updated_at: new Date('2026-06-01T12:05:00.000Z'),
+    });
+    const res = await review({ status: 'approved', updated_at: VERSION });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.message).toBe('Entry changed since it was loaded');
   });
 });

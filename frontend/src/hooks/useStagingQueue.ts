@@ -20,7 +20,7 @@ export function useStagingQueue(role: string) {
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchPending = async () => {
-    if (role !== 'owner' && role !== 'admin') {
+    if (role !== 'owner') {
       setPendingEntries([]);
       setIsLoading(false);
       return;
@@ -62,7 +62,7 @@ export function useStagingQueue(role: string) {
     return null;
   };
 
-  const reviewEntry = async (id: string, status: 'approved' | 'rejected') => {
+  const reviewEntry = async (id: string, status: 'approved' | 'rejected', updatedAt: string) => {
     try {
       const response = await fetch(`http://localhost:8000/ledgers/${id}/review`, {
         method: 'PATCH',
@@ -70,7 +70,7 @@ export function useStagingQueue(role: string) {
           'Content-Type': 'application/json',
           'X-User-Role': role
         },
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status, updated_at: updatedAt })
       });
       if (response.ok) {
         await fetchPending();

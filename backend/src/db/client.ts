@@ -48,14 +48,15 @@ export type CalendarException = {
   updated_by_user_id: string | null;
 };
 
-export async function fetchLedgerEntries(startDate: string, endDate: string): Promise<LedgerEntry[]> {
+export async function fetchLedgerEntries(businessId: string, startDate: string, endDate: string): Promise<LedgerEntry[]> {
   const result = await pool.query<LedgerEntry>(
     `SELECT * FROM ledger_entries 
-     WHERE competence_date >= $1 AND competence_date <= $2
+     WHERE business_id = $1
+     AND competence_date >= $2 AND competence_date <= $3
      AND deleted_at IS NULL
      AND approval_status = 'approved'
      ORDER BY competence_date ASC`,
-    [startDate, endDate]
+    [businessId, startDate, endDate]
   );
   return result.rows;
 }
@@ -76,18 +77,21 @@ export async function fetchCategories(businessId: string): Promise<FinancialCate
   const result = await pool.query<FinancialCategory>(
     `SELECT * FROM financial_categories 
      WHERE business_id = $1
+     AND deleted_at IS NULL
+     AND approval_status = 'approved'
      ORDER BY name ASC`,
     [businessId]
   );
   return result.rows;
 }
 
-export async function fetchCalendarExceptions(startDate: string, endDate: string): Promise<CalendarException[]> {
+export async function fetchCalendarExceptions(businessId: string, startDate: string, endDate: string): Promise<CalendarException[]> {
   const result = await pool.query<CalendarException>(
     `SELECT * FROM business_calendar_context 
-     WHERE context_date >= $1 AND context_date <= $2
+     WHERE business_id = $1
+     AND context_date >= $2 AND context_date <= $3
      ORDER BY context_date ASC`,
-    [startDate, endDate]
+    [businessId, startDate, endDate]
   );
   return result.rows;
 }
@@ -145,22 +149,50 @@ export async function fetchActiveCategory(categoryId: string, businessId: string
   return result.rows[0] || null;
 }
 
-export async function updateLedgerApproval(id: string, status: 'approved' | 'rejected', userId: string): Promise<LedgerEntry> {
+export type ReviewInput = {
+  id: string;
+  businessId: string;
+  status: 'approved' | 'rejected';
+  version: string;
+  reviewerId: string;
+};
+
+export async function reviewPendingLedger(input: ReviewInput): Promise<LedgerEntry | null> {
   const result = await pool.query<LedgerEntry>(
-    `UPDATE ledger_entries 
-     SET approval_status = $1, approved_by_user_id = $2, approved_at = NOW(), updated_at = NOW()
-     WHERE id = $3
+    `UPDATE ledger_entries
+     SET approval_status = $1,
+         approved_by_user_id = $2, approved_at = NOW(),
+         updated_by_user_id = $2, updated_at = NOW()
+     WHERE id = $3 AND business_id = $4
+     AND deleted_at IS NULL
+     AND approval_status = 'pending'
+     AND date_trunc('milliseconds', updated_at) = $5::timestamptz
      RETURNING *`,
-    [status, userId, id]
+    [input.status, input.reviewerId, input.id, input.businessId, input.version]
   );
-  return result.rows[0];
+  return result.rows[0] || null;
 }
 
-export async function fetchPendingLedgers(): Promise<LedgerEntry[]> {
+export type LedgerEntryState = {
+  approval_status: string;
+  updated_at: Date;
+};
+
+export async function fetchLedgerEntryState(id: string, businessId: string): Promise<LedgerEntryState | null> {
+  const result = await pool.query<LedgerEntryState>(
+    `SELECT approval_status, updated_at FROM ledger_entries
+     WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL`,
+    [id, businessId]
+  );
+  return result.rows[0] || null;
+}
+
+export async function fetchPendingLedgers(businessId: string): Promise<LedgerEntry[]> {
   const result = await pool.query<LedgerEntry>(
     `SELECT * FROM ledger_entries 
-     WHERE approval_status = 'pending' AND deleted_at IS NULL
-     ORDER BY created_at DESC`
+     WHERE business_id = $1 AND approval_status = 'pending' AND deleted_at IS NULL
+     ORDER BY created_at DESC`,
+    [businessId]
   );
   return result.rows;
 }

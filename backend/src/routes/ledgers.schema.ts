@@ -19,3 +19,10 @@ export const createLedgerEntrySchema = z.strictObject({
 });
 
 export type CreateLedgerEntryInput = z.infer<typeof createLedgerEntrySchema>;
+
+export const reviewLedgerEntrySchema = z.strictObject({
+  status: z.enum(['approved', 'rejected']),
+  updated_at: z.iso.datetime({ offset: true }),
+});
+
+export type ReviewLedgerEntryInput = z.infer<typeof reviewLedgerEntrySchema>;

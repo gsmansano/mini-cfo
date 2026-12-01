@@ -2,10 +2,16 @@ import { Hono } from 'hono';
 import { fetchLedgerEntries, fetchCalendarExceptions } from '../db/client';
 import { calculateDailyAverage, calculateFixedBurnRate, calculateCashFlowRunway } from '../core/finance/metrics';
 import { calculateProductiveAverage } from '../core/finance/productive_average';
+import { canReadReports } from '../core/finance/permissions';
+import { createError } from '../utils/errors';
 
 export const metricsRoute = new Hono();
 
 metricsRoute.get('/', async (c) => {
+  const user = c.get('user');
+  if (!canReadReports(user.role)) {
+    return c.json(createError('FORBIDDEN', 'Only the owner can do this'), 403);
+  }
   const query = c.req.query();
   const now = new Date();
   
@@ -16,8 +22,8 @@ metricsRoute.get('/', async (c) => {
   const endDate = query.endDate || defaultEndDate;
 
   const [ledgerEntries, calendarExceptions] = await Promise.all([
-    fetchLedgerEntries(startDate, endDate),
-    fetchCalendarExceptions(startDate, endDate)
+    fetchLedgerEntries(user.businessId, startDate, endDate),
+    fetchCalendarExceptions(user.businessId, startDate, endDate)
   ]);
 
   const closedDates = calendarExceptions.map(e => {
