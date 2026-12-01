@@ -20,7 +20,9 @@ Two roles in the MVP. A read-only accountant (viewer) role is deferred.
 
 ## Data boundaries
 - Every user sees and changes only their own business's data. This is enforced by the API and by row-level security in the database. [not built]
-- Review is final: a pending entry becomes approved or rejected once.
+- Review is final: a pending entry becomes approved or rejected once, and the owner approves exactly the version they saw.
+- Every staff entry is reviewed (no auto-approve), and staff can never change an entry after it is approved. Only the owner can.
+- Every change to an entry keeps the old values, who changed them and when.
 - Deleting an entry hides it everywhere (ledger, calendar, dashboard) but keeps it in the database with who deleted it and when.
 
 ## Screens
@@ -47,7 +49,7 @@ Preventing bad input is a core requirement, not polish.
 - Category chosen from a picker, never free text.
 - Validated amount, date and entry type on every write (Zod on every route). [not built]
 - Quick-add defaults (today's date, last-used category and payment method).
-- Visible confirmation, and an easy undo or edit window for just-entered rows.
+- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending).
 - No row limits per day, month or year.
 
 ## Phases
@@ -71,4 +73,4 @@ Preventing bad input is a core requirement, not polish.
 - Final product name.
 - Approval flow: ask real business owners before locking it.
 - Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.
-- Hosting stack for Phase 2.
+- Hosting and auth stack (decided in `ROADMAP.md` step 5, before row-level security).

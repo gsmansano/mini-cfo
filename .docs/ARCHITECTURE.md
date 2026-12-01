@@ -7,7 +7,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 ## Product
 - An automated ledger notebook for very small businesses: fast, hard-to-break entry; five screens (quick entry, calendar, dashboard, ledger, review); a staff-entry approval layer. Roles: staff and owner (viewer deferred; no platform admin before validation, repairs via pgAdmin or an owner account). Order of work: `ROADMAP.md` (MVP: quick entry, review, ledger, dashboard; calendar and category management after handover). Expected scale: around ten small businesses on free-tier hosting. Goals in order: portfolio, the owner's mother's clinic, maybe a business. [built: core functions and API; UI mostly mock]
 - Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits (`product_scope.md`). [target]
-- Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, tenant isolation, backups, hosting, manual history import). [target]
+- Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, backups, hosting, manual history import). Tenant isolation (scoped queries plus RLS) is Phase 1. [target]
 - Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (full list in `product_scope.md`). Real auth is Phase 2. [built]
 - Domain-agnostic: no vertical jargon in schema, core or generic API. [built]
 
@@ -29,6 +29,8 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final. [target: today any status change is accepted]
 - Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. [target: no edit or delete routes]
 - Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [target]
+- Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner approves the version they saw, or gets 409. [target]
+- Every change to a ledger entry keeps its old values in `ledger_entry_history`, written by a database trigger. [target: edits overwrite values today]
 - Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`. [target: only `fetchCategories` does; ledger, calendar and review queries are unscoped]
@@ -43,7 +45,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Styles go only through `TOKENS` (`design-system/tokens.ts`) and the `<Card>` / `<Button>` primitives; no raw Tailwind strings in page layouts. [built]
 - Theme is resolved by a blocking `<head>` script before hydration (no flash); choice is saved in `localStorage`. [built]
 - Data comes through hooks in `src/hooks/` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`). [built]
-- Five screens: quick entry (staff and owner), calendar, dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
+- Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
 - Dev-only Role Switcher injects mock roles (`owner`, `staff`) into state and API headers. [target: not in the frontend; the API reads an `X-User-Role` header fallback]
 - Layout is fluid and works on mobile browsers; quick entry is designed for phones first. [target]
 - UI copy is PT-BR; code is English. [built]

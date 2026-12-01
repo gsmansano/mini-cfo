@@ -10,7 +10,7 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 | staff (operador) | yes, starts `pending` | only their own `pending` entries | no | `403` [target: only `GET /ledgers` and review check it today] |
 | viewer (deferred) | no | no | no | read only |
 
-Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once. Deletes are soft (`deleted_at`, `deleted_by_user_id`). [target: no edit or delete routes; review accepts any change today]
+Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once, and only for the version the owner saw (the request carries `updated_at`; a mismatch returns 409). Staff never change an approved entry; there is no auto-approve. Deletes are soft (`deleted_at`, `deleted_by_user_id`). Every update writes the old values to `ledger_entry_history` through a trigger. [target: no edit or delete routes; review accepts any change today]
 
 The `admin` role is retired: no platform admin before validation. The seed and `permissions.ts` still contain it (ROADMAP steps 1 and 4).
 
@@ -18,6 +18,7 @@ The `admin` role is retired: no platform admin before validation. The seed and `
 - RLS is enabled and forced on `businesses`, `memberships`, `financial_categories`, `ledger_entries` and `business_calendar_context`.
 - The API connects as a non-superuser `app` role with no `DELETE` grant on business data, and sets `app.user_id` and `app.business_id` at the start of each request transaction. Policies read them through helper functions.
 - Policies mirror the table above: members read only their business; staff insert and read only their own entries and change only their own `pending` ones; owners read and change everything in their business; viewers read only.
+- `ledger_entry_history` is written only by the `UPDATE` trigger on `ledger_entries`; the owner can read it, nobody can change it through the API.
 - Migrations, the seed and pgAdmin run as superuser and bypass RLS.
 
 ## 2. Dashboard Computation

@@ -33,11 +33,12 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **Review is final; edits and deletes have owners.** Review moves `pending` to `approved` or `rejected` once. Staff edit or delete only their own pending entries; the owner edits or deletes any entry of their business, and an owner edit stays approved. Deletes are soft, keeping who and when.
 - 2026-12-01 **Smaller MVP: four screens.** Quick entry, review, ledger, dashboard. Calendar and category management move after handover; the ledger's date filter covers "what happened on day X", and categories are seeded by hand. Gets the clinic a usable app sooner. Supersedes "five screens" for the MVP (the product still has five).
 - 2026-12-01 **Quick entry is mobile first.** Staff will most likely enter on a phone at the counter.
+- 2026-12-01 **Staff never change approved entries; no auto-approve.** Letting staff edit after approval would let them enter something plausible, wait for approval, then change it and corrupt the numbers. Auto-approve removes review entirely, which is a different trust promise, so it is dropped for now (BACKLOG APR-01). Review is version-checked so the owner approves exactly what they saw, and a trigger-fed `ledger_entry_history` keeps the old values of every change, owner edits included.
 
 ## Open
 - Final product name ("name tbc").
 - Calendar day notes or tags, and the future of `business_calendar_context`.
-- Approval flow validation with real business owners (including whether owners want auto-approve, BACKLOG APR-01).
+- Approval flow validation with real business owners.
 - Hosting and auth stack (ROADMAP step 5).
 
 ## Ideas (not decided)

@@ -10,7 +10,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - POL-01 | later | Global toasts and graceful API error fallbacks | Code
 - POL-04 | later | Load test with large seeded data | Code
 - DASH-01 | later | User-built dashboard numbers and saved layouts (presets first) | Code
-- APR-01 | later | Per-business "auto-approve staff entries" setting, if owners find approving every entry a chore (ask the clinic first) | Code
+- APR-01 | if-business | Per-business "auto-approve staff entries" setting. Dropped for now (2026-12-01): auto-approve means nobody reviews staff entries. If ever built, staff can never edit an entry after saving it | Code
 - VIEW-01 | if-business | Viewer (accountant) role, read-only | Code
 - ADM-01 | if-business | Platform admin console and endpoints across businesses | Code
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
