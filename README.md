@@ -13,39 +13,34 @@ The project uses **npm workspaces** to manage dependencies in a unified monorepo
 
 ## 🚀 Getting Started
 
-### 1. Environment Setup
-Copy the example environment file to configure your local settings:
-```bash
-cp .env.example .env
-```
+Needs Docker, Node 20+, Python 3 and `make`. Run everything from the repo root; `make help` lists every target.
 
-### 2. Install Dependencies
-From the root directory, install dependencies across all workspaces.
+### 1. Install dependencies
 ```bash
 make install
+cp .env.example .env
+python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements.txt
 ```
+`.env.example` documents the variables the code reads; its values match the code defaults and the seed.
 
-### 3. Start the Docker Stack
-Launch the development ecosystem (PostgreSQL, Backend API, Frontend Web). The local database will automatically run the initial schema migrations on boot. `make help` lists every target.
-```bash
-make dev
-```
-
-### 4. Seed the Database
-We provide a Python seeding pipeline to populate the database with realistic mock transactions, categories, and user identities (admin, owner, staff).
+### 2. Reset and seed the database
 ```bash
 make db-reset
 ```
-*Note: This command purges the database, runs migrations, and executes `scripts/seed_historical_data.py`.*
+This purges the database volume, starts PostgreSQL (port 5432), runs the migrations in `supabase/migrations/` on the fresh volume, and runs `scripts/seed_historical_data.py`, which loads mock categories, entries and users (owner and staff).
 
-## 📂 Core Features
+### 3. Start the stack
+```bash
+make dev
+```
+API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `http://localhost:5050`. Stop with `make down`.
 
-Built vs. planned status per feature is tracked in `.docs/ARCHITECTURE.md` (`[built]` / `[target]`); the frontend pages are still partly mock.
+## 📂 Status
 
-- **Core Financial Engine:** Pure typescript functions calculating Daily Average, Fixed Burn Rate, Cash Flow Runway, and Productive Average (excluding Sundays/exceptions) using safe integer logic.
-- **Dual-Layer Action Engine:** Ledger entries support "pending" vs "approved" states. Staff entries remain pending until an Owner approves them.
-- **Session Middleware:** Role-based access control protecting API routes securely resolving tenancy sessions.
-- **Dynamic Dashboard:** A dark-mode frontend featuring a Metrics Grid and an Owner Review Panel, with reactive data polling upon entry approvals.
+The full plan is `.docs/ROADMAP.md`; built vs. planned per rule is in `.docs/ARCHITECTURE.md` (`[built]` / `[target]`).
+
+- **Built:** pure finance functions in `backend/src/core/` (an older formula set, to be replaced by configurable dashboard numbers); a Hono API for categories, ledger entries, entry review and metrics; staff entries start `pending` and the owner approves them; header-based fake identity with roles resolved from memberships; design system, theme and sidebar in the frontend.
+- **Not built yet:** screens wired to the API (the current pages are mocks), request validation, tenant isolation (scoped queries and row-level security), tests, real auth and hosting.
 
 ## 🎨 Styling System
 

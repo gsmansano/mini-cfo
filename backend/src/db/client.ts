@@ -3,7 +3,7 @@ import fs from 'fs';
 
 const isDocker = fs.existsSync('/.dockerenv');
 const defaultHost = isDocker ? 'db' : '127.0.0.1';
-const defaultPort = isDocker ? 5432 : 54322;
+const defaultPort = 5432;
 
 export const pool = new Pool({
   user: process.env.DB_USER || 'postgres',

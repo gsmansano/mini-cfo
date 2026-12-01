@@ -15,7 +15,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - One git repo, npm workspaces: `backend/`, `frontend/`. Also `supabase/` (migrations), `scripts/` (Python seed). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. No hosting or CI yet. [built]
 - Hosting and auth stack (free tiers, about ten small businesses) is chosen before RLS is built, because it decides where request identity comes from (ROADMAP step 5). [target: open]
-- Local PostgreSQL mirrors Supabase; Supabase CLI migrations live in `supabase/migrations/`. [built]
+- Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run locally through Postgres `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
 
 ## Backend
 - Hono API; layers are `core/` (pure) → `routes/` (HTTP shell) → `db/` (data access); dependencies flow inward only. [built]
