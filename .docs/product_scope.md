@@ -1,30 +1,76 @@
-# Product Scope & Boundary Contract
+# Product Scope
 
-## 🎯 The Core Mission
-To give a micro-business owner absolute, unclouded visual control over their daily active cash flow yield and upcoming fixed expenditures, while isolating operational staff entries within an approval buffer staging layer.
+Approved by the owner 2026-12-01. Scope boundary contract. `[not built]` marks planned work; everything else is either built or described in `ARCHITECTURE.md`.
 
-## 🟩 INSIDE SCOPE (The Core System Scope)
-### 1. Minimalist Core Dashboard (Owner/Viewer Mode)
-- **Unified Summary Metrics:** Four massive layout cards tracking Caixa Líquido Atual, Média Diária, Média Produtiva, and Contas Próximas (7-day unpaid runway).
-- **The Runway Projection Graph:** One primary center line chart rendering past realized balance trends alongside forward-looking cash forecasting lines.
-- **Context Filters:** Global top bar filters enabling localized date scoping (e.g., "Este Mês", "Últimos 30 dias").
+## Mission
+An automated ledger notebook for very small businesses, with no nonsense: people type entries, and quick dashboards answer questions about the money. First real user: the owner's mother's clinic. The project is also a portfolio piece, so the foundation must be solid and modular even though the product is simple. Likely long-term shape: a handful (around ten) of small local businesses on free-tier hosting, so tenant isolation is required, but nothing needs to scale beyond that.
 
-### 2. Dual-Layer Action Engine
-- **Centralized Ledger Insertion:** A permanent right-hand side input layout component enabling instant, fast record creation.
-- **Automated Recurring Billing:** Native core engine support for recurring bills logic to automate expected fixed expenditures.
-- **The Staging Verification Loop:** Staff entries automatically default to an unapproved state (`approval_status = 'pending'`). They populate a review card stream inside the owner's side column view for one-click validation, editing, or deletion.
-- **Timeline Feed Layout:** Vertical ledger lists styled with semantic colors: Bold Green text for positive items (`+R$`), Bold Red text for negative items (`-R$`), and muted gray indicators for items missing a completed settlement date.
+## Principles
+- **One entry is one row.** No fixed row limits, no layouts that a typo or an extra line can break (the failure of the spreadsheet this replaces).
+- **Fast, hard-to-break entry.** See "Entry quality" below.
+- **Simple product, non-hardcoded foundation.** Dashboard numbers, categories and roles are data and settings, not code. Adding a metric or a locale must not be a refactor.
+- **Domain-agnostic core.** No vertical vocabulary in schema, `core/` or generic API; business words live in user data.
+- **Staff save the owner time; the owner stays in control.** Staff entries wait for approval.
 
-### 3. Architecture & Code Isolation
-- Single-workspace environment containing independent Hono (Backend) and Next.js (Frontend) systems.
-- PT-BR localized presentation strings; 100% English naming conventions throughout the codebase.
-- "Dumb", functional calculation utilities inside `src/core/` to ensure total code portability for a future native mobile application sprint.
+## Roles
+Two roles in the MVP. A read-only accountant (viewer) role is deferred.
+- **Staff (operador):** quick entry only. Sees no other screen. Edits or deletes only their own entries while they are still pending.
+- **Owner (dono):** everything in their own business. Reviews pending entries. Owner entries are approved on creation. Edits and deletes any entry of their business.
+- **No platform admin before validation.** The developer fixes problems through pgAdmin or an owner account. A cross-business admin console is built only if the project becomes a business.
 
-## 🟥 OUTSIDE SCOPE (Strictly Forbidden Boundaries)
-- Multi-app automated bank synchronization or open finance API connections.
-- Multi-wallet or distinct multi-bank account balance tracking (unified single-pool cash structure only).
-- Receipt, invoice, or PDF file upload attachments.
-- Document file ingestion engines (CSV or PDF parsing layers).
-- Real inventory catalog tracking or warehouse product shelf stock control.
-- Full identity authentication routers (Byped by hardcoded `.env` UUID tracking configurations).
-- Native cross-platform mobile engine implementations (Flutter / React Native).
+## Data boundaries
+- Every user sees and changes only their own business's data. This is enforced by the API and by row-level security in the database. [not built]
+- Review is final: a pending entry becomes approved or rejected once, and the owner approves exactly the version they saw.
+- Every staff entry is reviewed (no auto-approve), and staff can never change an entry after it is approved. Only the owner can.
+- Every change to an entry keeps the old values, who changed them and when.
+- Deleting an entry hides it everywhere (ledger, calendar, dashboard) but keeps it in the database with who deleted it and when.
+
+## Screens
+1. **Quick entry** (owner and staff; the only staff screen): add an entry very fast. Defaults to today, category picker, amount and date validation.
+2. **Calendar** (owner): all entries of a calendar day; switch between day, week, month and year views. [after the MVP; until then the ledger's date filter answers "what happened on day X"]
+3. **Dashboard** (owner): customizable numbers. Starts from a fixed list of presets shared by everyone; user-built numbers come later.
+4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable. The owner edits and deletes entries here.
+5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red `(!)` while anything is pending. [open: owner to confirm this flow with real business owners]
+
+## Dashboard model
+A dashboard number is a small setting: measure (total, average per day, count), flow (inflow, outflow, net), period (this week, month, quarter, year to date, last year, a specific month and year) and an optional category filter. One generic `core/` function evaluates any setting over approved entries.
+
+Preset examples: revenue YTD, revenue this month, week or quarter, revenue last year, expenses in a given month of last year, average per day YTD, average per day this month, total YTD.
+
+Also planned as presets: upcoming unpaid (next 7 days), fixed burn and runway (needs a fixed-expense flag on categories, not a hardcoded group name), a calendar-based trend view.
+
+Dropped: the closed-day and Sunday logic of the old productive average. "Average per day" is total divided by days in the period. A "productive" variant (days with revenue above zero) is optional.
+
+## Future-dated and recurring entries
+Entries can be dated in the future and unpaid, which powers upcoming bills and runway. Recurring expenses (define once, generate the expected entries) are a planned time-saver. [not built, BACKLOG LED-REC]
+
+## Entry quality
+Preventing bad input is a core requirement, not polish.
+- Category chosen from a picker, never free text.
+- Validated amount, date and entry type on every write (Zod on every route). [not built]
+- Quick-add defaults (today's date, last-used category and payment method).
+- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending).
+- No row limits per day, month or year.
+
+## Phases
+- **Phase 1, core MVP (local, fake identity):** four screens (quick entry, review, ledger, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
+- **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack is chosen during Phase 1 (before row-level security is built); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
+- **After handover:** calendar screen, then category management (create, edit, archive, fixed flag).
+
+## Not now
+- Automated spreadsheet or CSV import. First imports are done by hand; a script is written later from real samples. Keep `source` and `external_id` columns for it.
+- Bank sync or open finance connections.
+- Multi-wallet or multi-bank balances (single unified cash pool).
+- Receipt, invoice or PDF attachments.
+- Inventory or stock control.
+- Native mobile apps (the web UI must work on mobile browsers; `core/` stays portable).
+- Viewer (accountant) role: read-only access. The `viewer` value stays valid in `memberships.role`.
+- Platform admin console across businesses (only if the project becomes a business).
+- User-built dashboard numbers and saved layouts (presets first).
+- Per-day calendar notes or tags. [open: relation to categories undecided]
+
+## Open questions
+- Final product name.
+- Approval flow: ask real business owners before locking it.
+- Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.
+- Hosting and auth stack (decided in `ROADMAP.md` step 5, before row-level security).

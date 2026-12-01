@@ -1,0 +1,55 @@
+# Frontend UI Design Specification
+
+## 1. Interface Identity & Experience
+
+- **Focus:** Complete elimination of chaotic software grids. Emphasize massive whitespace padding, strong typography weight scales, and clean visual structures readable from a distance.
+- **Mobile Web Fallback:** A fully fluid mobile web fallback layout strategy must be strictly enforced. Avoid desktop-only blockers; the Next.js frontend must gracefully stack columns and shrink typography for iOS/Android browser accessibility.
+- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target screens are listed in section 4. [built: `Sidebar.tsx` still links to three `mockpages/` routes: Dashboard, Fila de Revisão, Analítico.]
+
+### Design Token Color Matrix
+
+- **Light Mode Constants:**
+  - `text`: `#061e1e` (Deep Mint Slate)
+  - `background`: `#effbfb` (Clean Icy White Mint)
+  - `primary`: `#61afb3` (Soft Brand Teal)
+  - `secondary`: `#a4cacc` (Muted Structural Teal)
+  - `accent`: `#c39783` (Terracotta Accent Amber)
+- **Dark Mode Constants:**
+  - `text`: `#e1f9f9` (Bright Translucent Ice)
+  - `background`: `#041010` (Deep Absolute Obsidian Teal)
+  - `primary`: `#4c9a9e` (Vibrant Dark Teal)
+  - `secondary`: `#33595b` (Deep Muted Structural Teal)
+  - `accent`: `#7c503c` (Muted Accent Terracotta)
+
+### Semantic & Architectural Tokens
+
+- **Inflow**: Emerald metrics (`TOKENS.colors.inflow`) for positive asset yields.
+- **Outflow**: Rose metrics (`TOKENS.colors.outflow`) for expenses and negative balances.
+- **Warning**: Slate metrics (`TOKENS.colors.warning`) for pending review states or unpaid liabilities.
+
+### Design System Primitives
+All layout wrappers exclusively consume the isolated design system to prevent styling leakage:
+- **`<Card>` Component**: Modular container implementing standardized padding, surface colors, and a CSS Grid `grid-template-rows` transition for buttery-smooth collapse interactions.
+- **`<Button>` Component**: Atomic action trigger mapping sizes and variants (`primary`, `danger`, `outline`) directly to unified `TOKENS`.
+- **FOUC Prevention**: An inline, synchronous `<head>` script instantly resolves local storage theme state before DOM hydration to eradicate light-to-dark flickering.
+
+## 2. Role Masking
+- [target] Staff reach only the quick entry screen. The router hides and blocks every other screen for them.
+- Owner sees every screen (four in the MVP; calendar and category management after handover).
+- [target] Dev-only Role Switcher in the navigation injects mock roles (`owner`, `staff`) into global state and the `X-User-Role` API header. Not in the frontend yet.
+
+## 3. Transaction Display Rules
+- Inflow and outflow lists are spacious chronological lines, not table grids.
+- Inflow: bold green (`+R$ 120,00`). Outflow: bold red (`-R$ 1.500,00`). Expected or unpaid: muted gray status tag.
+- All styling goes through `TOKENS`, `<Card>` and `<Button>`.
+
+## 4. Screens
+Behavior and scope live in `product_scope.md`; this section holds layout intent.
+
+1. **Quick entry** (staff and owner): mobile first. One focused single-column form designed for a phone at the counter, then widened for desktop; large touch targets; numeric keyboard for the amount; no horizontal scrolling. Date defaults to today; category picker; amount and type; immediate confirmation.
+2. **Calendar** (owner, after the MVP): month grid by default with a day, week, month and year switch. Selecting a day opens that day's entries (side sheet). Optional cell shading by revenue vs cost.
+3. **Dashboard** (owner): a grid of `<Card>` numbers from the preset list with a period selector (week, month, quarter, year to date, last year, specific month). A runway chart is a later preset.
+4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
+5. **Review** (owner): pending staff entries with approve, edit and reject. The navigation shows a red `(!)` while any are pending.
+
+Categories management (create, edit, fixed-expense flag) is reachable by the owner; it comes after the MVP (`ROADMAP.md`) and its place in the navigation is undecided; until then categories are seeded by hand. System fallback categories ("Entrada Geral", "Saída Geral") render disabled.

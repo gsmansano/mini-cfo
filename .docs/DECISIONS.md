@@ -1,0 +1,49 @@
+# Decisions
+
+Reasons and history. Newest last. Not imported at startup; read when asked.
+
+## Decided
+Dates marked "before 2026-08-26" are reconstructed from the old rules files; the original dates are in `.agents/logs/`.
+
+- before 2026-08-26 **Pure `core/` domain layer.** Finance logic takes plain data and does no I/O, so it can be reused in a future mobile app and tested in isolation.
+- before 2026-08-26 **Code in English, UI in PT-BR.** Keeps the codebase consistent while the product serves Brazilian owners.
+- before 2026-08-26 **No comments in source files.** Explanations go in chat summaries and logs.
+- before 2026-08-26 **Domain-agnostic schema and API.** No vertical jargon, so the engine can serve any micro-business.
+- before 2026-08-26 **Fake identity through headers and `.env` UUIDs.** Real auth is out of scope for the MVP and would block early work.
+- before 2026-08-26 **Staff entries start `pending`; only owners approve.** Protects the numbers from unreviewed data; only approved, non-deleted rows count in metrics.
+- before 2026-08-26 **Single unified cash pool.** Multi-wallet and bank sync are out of scope (see `product_scope.md`).
+- before 2026-08-26 **Design tokens and primitives only.** Pages use `TOKENS`, `<Card>` and `<Button>` so styling cannot leak into layouts.
+- before 2026-08-26 **Local Docker stack, Supabase-compatible Postgres.** Isolated dev in WSL2, easy to move to Supabase later.
+- 2026-08-26 **Documentation and logs are tracked in git.** Rules, docs and history stay in sync across environments.
+- 2026-12-01 **Adopted the `_starter` structure.** The owner wants one documentation standard across projects: `CLAUDE.md`, `.docs/`, `.agents/logs/`, `/catchup` and `/wrap`. Feature branch → PR → squash merge replaces committing on `main`; `.docs/`, `.agents/` and `.claude/` stay tracked.
+- 2026-12-01 **Old logs kept as history, renamed only.** `.logs/*_changelog.md` became `.agents/logs/YYYY-MM-DD.md`; contents keep the old format and are never edited.
+- 2026-12-01 **Removed `00-workflow.md` and `milestones.md`.** The workflow now lives in `CLAUDE.md` and `/wrap`; the roadmap was migrated into `BACKLOG.md`.
+- 2026-12-01 **Moved the old rules 02 to 04 into `.docs/`.** `02-frontend.md`, `03-backend.md` and `04-database.md` became `spec_frontend.md`, `spec_backend.md` and `schema.dbml`; `.agents/rules/` no longer exists. Duplicated rules were dropped from the specs, which now carry `[built]`/`[target]`-style notes where the code differs. Navigation target is the five-item sidebar (Visão Geral, Lançamentos, Categorias, Calendário, Configurações).
+- 2026-12-01 **Removed `01-architecture.md`.** Its rules are already in `CLAUDE.md` and `ARCHITECTURE.md`; its directory map was stale and the tree is discoverable from the code.
+- 2026-12-01 **Product direction.** Goals in order: portfolio project, the owner's mother's clinic, then maybe a business. The product is an automated ledger notebook with five screens (quick entry, calendar, dashboard, ledger, review). Staff see only quick entry. This supersedes the five-item sidebar entry above. Approval is day-1 with three roles (staff, owner, admin).
+- 2026-12-01 **Dashboard numbers are settings, not formulas.** Measure, flow, period and optional category filter feed one generic `core/` function. Presets are fixed for everyone first; user-built numbers later. The old average formulas (Sunday and closed-day logic) are dropped.
+- 2026-12-01 **Auth is a Phase 2 requirement.** Header identity stays until the core works; real auth, tenant isolation and backups come before the clinic uses it.
+- 2026-12-01 **Three roles: staff, owner, admin.** Viewer (accountant) deferred; `viewer` stays valid in `memberships.role`. Staff see only quick entry; the owner has a fifth Review screen with a red `(!)` for pending entries.
+- 2026-12-01 **Spreadsheet import deferred.** First imports are manual; the script is written from real samples if this becomes a business.
+- 2026-12-01 **`ROADMAP.md` is the only plan.** A full code audit showed the backlog notes were unreliable and scattered; one ordered list of steps with "Done when" checks keeps work from drifting. `BACKLOG.md` holds only what is outside the roadmap, and `/wrap` marks steps done instead of scoring items. Supersedes the 1–4 scoring and the "roadmap migrated into BACKLOG" note above.
+- 2026-12-01 **Expected scale: around ten small local businesses on free tiers.** The project may stay very small for a long time; this justifies strict tenant isolation but nothing beyond it.
+- 2026-12-01 **Two roles in the MVP; `admin` retired.** Supersedes "three roles". Staff and owner; viewer deferred. A membership-level admin cannot cleanly span businesses, and the clinic stage does not need one: repairs go through pgAdmin or an owner account. A platform admin console is built only if it becomes a business.
+- 2026-12-01 **Tenant isolation with Postgres RLS in the MVP.** Every query filters by `business_id`, and RLS (enabled and forced) blocks other businesses' rows even when a query forgets to. The API connects as a non-superuser `app` role without `DELETE` and sets the request identity per transaction; policies read it through helper functions so real auth can replace the source. Until real auth, identity is spoofable, so RLS guards against bugs first.
+- 2026-12-01 **Hosting and auth stack chosen before RLS is built.** The stack decides where request identity comes from; choosing it first avoids rewriting the policies.
+- 2026-12-01 **Review is final; edits and deletes have owners.** Review moves `pending` to `approved` or `rejected` once. Staff edit or delete only their own pending entries; the owner edits or deletes any entry of their business, and an owner edit stays approved. Deletes are soft, keeping who and when.
+- 2026-12-01 **Smaller MVP: four screens.** Quick entry, review, ledger, dashboard. Calendar and category management move after handover; the ledger's date filter covers "what happened on day X", and categories are seeded by hand. Gets the clinic a usable app sooner. Supersedes "five screens" for the MVP (the product still has five).
+- 2026-12-01 **Quick entry is mobile first.** Staff will most likely enter on a phone at the counter.
+- 2026-12-01 **Staff never change approved entries; no auto-approve.** Letting staff edit after approval would let them enter something plausible, wait for approval, then change it and corrupt the numbers. Auto-approve removes review entirely, which is a different trust promise, so it is dropped for now (BACKLOG APR-01). Review is version-checked so the owner approves exactly what they saw, and a trigger-fed `ledger_entry_history` keeps the old values of every change, owner edits included.
+
+## Open
+- Final product name ("name tbc").
+- Calendar day notes or tags, and the future of `business_calendar_context`.
+- Approval flow validation with real business owners.
+- Hosting and auth stack (ROADMAP step 5).
+
+## Ideas (not decided)
+From the old schema roadmap:
+- Soft delete for `businesses` (tenant-level).
+- Multi-currency (`base_currency`, default BRL).
+- Extract `payment_method` into its own dimension table.
+- Table for Open Finance sync statuses and tokens (outside current scope).
