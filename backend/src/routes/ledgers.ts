@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
-import { insertLedgerEntry, updateLedgerApproval, fetchPendingLedgers } from '../db/client';
+import { insertLedgerEntry, updateLedgerApproval, fetchPendingLedgers, fetchActiveCategory } from '../db/client';
 import { determineInitialApprovalStatus, canReviewEntries } from '../core/finance/permissions';
+import { validateBody } from '../middleware/validate';
+import { createError } from '../utils/errors';
+import { createLedgerEntrySchema, CreateLedgerEntryInput } from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
 
@@ -13,23 +16,40 @@ ledgersRoute.get('/', async (c) => {
   return c.json(pendingEntries);
 });
 
-ledgersRoute.post('/', async (c) => {
+ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {
   const user = c.get('user');
-  const body = await c.req.json();
-  
-  const approval_status = determineInitialApprovalStatus(user.role);
-  
-  const entryToInsert = {
-    ...body,
-    approval_status,
-    created_at: new Date(),
-    updated_at: new Date(),
-    created_by_user_id: user.userId,
-    business_id: user.businessId
-  };
+  const input = c.get('validatedBody') as CreateLedgerEntryInput;
 
-  const newEntry = await insertLedgerEntry(entryToInsert);
-  
+  const category = await fetchActiveCategory(input.category_id, user.businessId);
+  if (!category) {
+    return c.json(
+      createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'category_id' }),
+      400
+    );
+  }
+  if (category.direction !== input.entry_type) {
+    return c.json(
+      createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
+        field: 'entry_type',
+        expected: category.direction,
+      }),
+      400
+    );
+  }
+
+  const newEntry = await insertLedgerEntry({
+    business_id: user.businessId,
+    category_id: input.category_id,
+    description: input.description,
+    amount: input.amount.toFixed(2),
+    entry_type: input.entry_type,
+    payment_method: input.payment_method,
+    competence_date: input.competence_date,
+    payment_date: input.payment_date ?? null,
+    approval_status: determineInitialApprovalStatus(user.role),
+    created_by_user_id: user.userId,
+  });
+
   return c.json(newEntry, 201);
 });
 

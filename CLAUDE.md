@@ -19,6 +19,7 @@ Personal CFO Assistant (name tbc): a minimalist web app for micro-business owner
 
 - **Never commit to `main`.** Check the branch first and switch to a feature branch if needed. Do not `git add` or commit until I have reviewed; after an approved commit, run `/wrap` (or note it for the end-of-session `/wrap`). `/wrap` is the only place that writes `.agents/logs/` entries; never edit existing entries.
 - **Work one coherent task at a time** (it can span several files), then stop and wait for review before any commit.
+- **Tests when relevant, not everywhere.** Write tests where they earn their place: user input and output (validation, API responses), security (tenancy, roles, injection) and performance. Skip tests for wiring, styling and trivial code. `npm test` and `npm run build -w backend` must pass before stopping for review.
 - **Ask before touching:** `supabase/migrations/`, `backend/src/middleware/auth.ts` (role resolution and tenancy headers), `scripts/seed_historical_data.py` and `db:reset` (purges the database), `docker-compose.yml`, and anything that changes the approval (`pending`/`approved`/`rejected`) lifecycle.
 - **Secrets and data:** never read, print or commit `.env` values, secrets or tokens. Never put real financial or personal data in logs, commits, docs, tests or chat; the gitignore already blocks `*.csv`, `*.xlsx` and `*.jsonl` for this reason. Production data writes are manual and need my explicit approval.
 - When docs and code disagree, the code is the truth; flag the contradiction instead of silently fixing it.

@@ -34,7 +34,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`. [target: only `fetchCategories` does; ledger, calendar and review queries are unscoped]
-- Request validation uses Zod (`middleware/validate.ts`). [target: the middleware exists but no route uses it]
+- Request validation uses Zod (`middleware/validate.ts`) with strict schemas next to the route (`routes/*.schema.ts`); IDs use `z.guid()` because the seed's IDs are not RFC-versioned. [built: `POST /ledgers` only]
 - Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built in `auth.ts`; `routes/ledgers.ts` still returns a bare `{ error: 'Forbidden' }`]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
 - Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema only, and `fetchCategories` does not filter `deleted_at`. [target]

@@ -92,18 +92,57 @@ export async function fetchCalendarExceptions(startDate: string, endDate: string
   return result.rows;
 }
 
-export async function insertLedgerEntry(entry: Partial<LedgerEntry>): Promise<LedgerEntry> {
-  const columns = Object.keys(entry);
-  const values = Object.values(entry);
-  const placeholders = values.map((_, i) => `$${i + 1}`).join(', ');
-  
+export type NewLedgerEntry = {
+  business_id: string;
+  category_id: string;
+  description: string;
+  amount: string;
+  entry_type: 'inflow' | 'outflow';
+  payment_method: string;
+  competence_date: string;
+  payment_date: string | null;
+  approval_status: 'pending' | 'approved';
+  created_by_user_id: string;
+};
+
+export async function insertLedgerEntry(entry: NewLedgerEntry): Promise<LedgerEntry> {
   const result = await pool.query<LedgerEntry>(
-    `INSERT INTO ledger_entries (${columns.join(', ')})
-     VALUES (${placeholders})
+    `INSERT INTO ledger_entries (
+       business_id, category_id, description, amount, entry_type, payment_method,
+       competence_date, payment_date, approval_status, created_by_user_id
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING *`,
-    values
+    [
+      entry.business_id,
+      entry.category_id,
+      entry.description,
+      entry.amount,
+      entry.entry_type,
+      entry.payment_method,
+      entry.competence_date,
+      entry.payment_date,
+      entry.approval_status,
+      entry.created_by_user_id,
+    ]
   );
   return result.rows[0];
+}
+
+export type ActiveCategory = {
+  id: string;
+  direction: string;
+};
+
+export async function fetchActiveCategory(categoryId: string, businessId: string): Promise<ActiveCategory | null> {
+  const result = await pool.query<ActiveCategory>(
+    `SELECT id, direction FROM financial_categories
+     WHERE id = $1 AND business_id = $2
+     AND deleted_at IS NULL
+     AND approval_status = 'approved'`,
+    [categoryId, businessId]
+  );
+  return result.rows[0] || null;
 }
 
 export async function updateLedgerApproval(id: string, status: 'approved' | 'rejected', userId: string): Promise<LedgerEntry> {
