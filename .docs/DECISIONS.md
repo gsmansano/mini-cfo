@@ -34,6 +34,10 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **Smaller MVP: four screens.** Quick entry, review, ledger, dashboard. Calendar and category management move after handover; the ledger's date filter covers "what happened on day X", and categories are seeded by hand. Gets the clinic a usable app sooner. Supersedes "five screens" for the MVP (the product still has five).
 - 2026-12-01 **Quick entry is mobile first.** Staff will most likely enter on a phone at the counter.
 - 2026-12-01 **Staff never change approved entries; no auto-approve.** Letting staff edit after approval would let them enter something plausible, wait for approval, then change it and corrupt the numbers. Auto-approve removes review entirely, which is a different trust promise, so it is dropped for now (BACKLOG APR-01). Review is version-checked so the owner approves exactly what they saw, and a trigger-fed `ledger_entry_history` keeps the old values of every change, owner edits included.
+- 2026-12-01 **Tests when relevant.** Tests cover user input and output, security (tenancy, roles, injection) and performance, not wiring, styling or trivial code. `npm test` and the backend build must pass before review. Route tests mock `db/client`, so they run without Docker.
+- 2026-12-01 **IDs validated with `z.guid()`.** Zod 4's `z.uuid()` enforces RFC version bits and rejects the seed's IDs, which Postgres accepts.
+- 2026-12-01 **Review version compared to the millisecond.** Postgres keeps microseconds but JSON dates carry milliseconds, so the review compares `date_trunc('milliseconds', updated_at)`. Two edits in the same millisecond would look like one version; accepted.
+- 2026-12-01 **Few branches, PR when it suits.** One person works on the project, so work stays on one feature branch across roadmap steps and goes to `main` in a PR whenever the owner chooses. Steps 1 to 4 were first split into four stacked branches; they were folded into one PR from `feat/api-tenancy-roles`.
 
 ## Open
 - Final product name ("name tbc").

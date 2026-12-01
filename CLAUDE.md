@@ -27,7 +27,7 @@ Personal CFO Assistant (name tbc): a minimalist web app for micro-business owner
 ## Git
 
 - Commits: Conventional Commits, English, lowercase, concise (`feat(api): add rate limiting`).
-- Git flow: feature branch → PR → squash merge to `main`; hotfixes use the same flow. Keep branches and PRs small and short-lived. The PR description says what changed and why.
+- Git flow: feature branch → PR → squash merge to `main`; hotfixes use the same flow. Keep branches few: work continues on one feature branch across tasks, and the owner opens or merges the PR when they choose. The PR description says what changed and why.
 
 ## Commands
 

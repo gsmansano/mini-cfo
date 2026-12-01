@@ -13,6 +13,10 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - APR-01 | if-business | Per-business "auto-approve staff entries" setting. Dropped for now (2026-12-01): auto-approve means nobody reviews staff entries. If ever built, staff can never edit an entry after saving it | Code
 - VIEW-01 | if-business | Viewer (accountant) role, read-only | Code
 - ADM-01 | if-business | Platform admin console and endpoints across businesses | Code
+- DEV-ENV | later | Make `.env` actually load (compose `env_file` or `--env-file`); today the code defaults apply and match `.env.example`. Ask first: `docker-compose.yml` | Code
+- TEST-TS | later | Type-check test files (they are excluded from the `tsc` build), e.g. a `tsconfig.test.json` run by `npm test` | Code
+- APR-02 | later | Owner-created entries start `approved` but leave `approved_by_user_id` and `approved_at` empty; decide whether to fill them. Ask first: approval lifecycle | Code
+- LINT-01 | later | Two `react-hooks/exhaustive-deps` warnings in `useFinancialMetrics` and `useStagingQueue`; fix when the hooks are rewired in step 7 | Code
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
 
 ## DONE

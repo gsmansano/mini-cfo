@@ -4,26 +4,27 @@ Updated: 2026-12-01. Work in flight only; loaded every session, keep it short.
 Plan: `ROADMAP.md` (17 steps to MVP, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- Roadmap to MVP approved (`ROADMAP.md`). Docs aligned to its decisions: roles owner and staff, `admin` retired until after validation, final review, soft deletes, RLS in the MVP, calendar and category management after handover, stack chosen before RLS, quick entry mobile first, staff never change approved entries (no auto-approve), version-checked review, entry history. Backlog trimmed to items outside the roadmap. Docs reviewed for consistency; ready to start step 1. Work stays on `docs/adopt-starter-structure`; no PR for now.
+- Stage A steps 1 to 4 done; one PR from `feat/api-tenancy-roles` to `main`, merged when the owner chooses.
 
 ## Next up (max 3)
-- Step 1: local setup from a clean clone (`.env.example`, DB port, ESLint; seed changes need approval).
-- Step 2: Vitest for `backend/src/core/`.
-- Step 3: safe ledger writes (Zod, fixed column list).
+- Step 5: choose the handover stack (hosting and auth, docs only; the owner approves a one-page choice).
+- Step 6: row-level security (ask: migration, `auth.ts`, `docker-compose.yml`).
+- Step 7: frontend plumbing (API client, role state, input primitives).
 
 ## Blocked
 - None.
 
 ## Done recently
-- 2026-12-01: auto-approve dropped; staff-edit lock, version-checked review and `ledger_entry_history` added to the roadmap (steps 4 and 6); final docs consistency pass.
-- 2026-12-01: full code audit (`bbd0c04`); `ROADMAP.md` written and approved; backlog trimmed to items outside the roadmap; ARCHITECTURE, product scope, specs, DECISIONS and `/wrap` updated (RLS, delete rights, admin retired, four-screen MVP, stack before RLS, mobile-first entry).
-- 2026-12-01: docs reviewed against the code; rules 02-04 moved to `.docs/spec_*.md` and `schema.dbml`; product direction defined (`939102e`, `e70eb14`).
+- 2026-12-01: step 4, queries filtered by business, `admin` retired in code, staff 403 on `/metrics`, final version-checked review (404/409), one error format (`89cfd26`).
+- 2026-12-01: step 3, strict Zod validation and a fixed column list for `POST /ledgers` (`b142e4b`); "tests when relevant" rule added to CLAUDE.md.
+- 2026-12-01: steps 1 and 2, clean-clone local setup with seed fixes, Vitest wired (`56e3b8d`, `f61eddb`); docs PR #1 merged to `main` (`caa3ea3`).
 
 ## Repo state
-- Branch `docs/adopt-starter-structure`, pushed to `origin`, based on `main` at `854adda`; `main` is untouched. This wrap's changes and log `-5` are committed together on top of `bbd0c04`.
-- Latest log: `.agents/logs/2026-12-01-5.md`.
+- `main` at `caa3ea3` (PR #1 merged with a merge commit, not squash). Current branch `feat/api-tenancy-roles` holds steps 1 to 4 and this wrap; the intermediate step branches were deleted.
+- This wrap's files are committed on the same branch.
+- Latest log: `.agents/logs/2026-12-01-6.md`.
 
 ## Active risks
-- `POST /ledgers` builds column names from the request body (injection risk), and nothing isolates tenants (no RLS, unscoped queries). Fixed in steps 3, 4 and 6; do not build screens on the ledger API before then.
-- The API connects to Postgres as superuser, which bypasses RLS; step 6 switches it to an `app` role.
-- No tests are wired (only an ad hoc `core/run_tests.ts`), and identity is header-based until Phase 2.
+- The API connects to Postgres as superuser and there is no RLS yet; isolation relies only on the query filters until step 6.
+- Identity is header-based and spoofable until Phase 2.
+- Nothing loads `.env`; the code defaults apply (BACKLOG DEV-ENV).
