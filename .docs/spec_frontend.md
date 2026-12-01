@@ -4,11 +4,7 @@
 
 - **Focus:** Complete elimination of chaotic software grids. Emphasize massive whitespace padding, strong typography weight scales, and clean visual structures readable from a distance.
 - **Mobile Web Fallback:** A fully fluid mobile web fallback layout strategy must be strictly enforced. Avoid desktop-only blockers; the Next.js frontend must gracefully stack columns and shrink typography for iOS/Android browser accessibility.
-- **Navigation Framework:** A sticky, unbordered left-hand vertical bar column container presenting four explicit operational pathways:
-  - `Visão Geral` (Dashboard Analytic Core)
-  - `Entradas` (Inflow Logging Stream)
-  - `Saídas` (Outflow Logging Stream)
-  - `Configurações` (System Parameters)
+- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target items are listed in section 4A. [built: `Sidebar.tsx` still links to three `mockpages/` routes: Dashboard, Fila de Revisão, Analítico.]
 
 ### Design Token Color Matrix
 
@@ -39,8 +35,8 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 
 ## 2. Dynamic Interface Role Masking
 
-- When the authenticated user payload role resolves to `'staff'`, the frontend router must completely strip the `Visão Geral` options out of visibility frameworks and actively block dashboard endpoint access.
-- **Development/Testing Tooling:** To quickly validate interface masking during the core stage, the navigation bar must include a temporary **Role Switcher** toggle (functioning similarly to a light/dark mode switch). This switch must seamlessly inject mock roles (`admin`, `owner`, `staff`) into the global state and API headers for rapid UX validation.
+- [target] When the authenticated user payload role resolves to `'staff'`, the frontend router must completely strip the `Visão Geral` options out of visibility frameworks and actively block dashboard endpoint access.
+- **Development/Testing Tooling:** [target: not in the frontend yet; the API accepts an `X-User-Role` header fallback] To quickly validate interface masking during the core stage, the navigation bar must include a temporary **Role Switcher** toggle (functioning similarly to a light/dark mode switch). This switch must seamlessly inject mock roles (`admin`, `owner`, `staff`) into the global state and API headers for rapid UX validation.
 
 ## 3. Strategic Visual Interface Components
 

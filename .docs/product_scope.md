@@ -11,7 +11,7 @@ To give a micro-business owner absolute, unclouded visual control over their dai
 
 ### 2. Dual-Layer Action Engine
 - **Centralized Ledger Insertion:** A permanent right-hand side input layout component enabling instant, fast record creation.
-- **Automated Recurring Billing:** Native core engine support for recurring bills logic to automate expected fixed expenditures.
+- **Automated Recurring Billing:** Native core engine support for recurring bills logic to automate expected fixed expenditures. [not built]
 - **The Staging Verification Loop:** Staff entries automatically default to an unapproved state (`approval_status = 'pending'`). They populate a review card stream inside the owner's side column view for one-click validation, editing, or deletion.
 - **Timeline Feed Layout:** Vertical ledger lists styled with semantic colors: Bold Green text for positive items (`+R$`), Bold Red text for negative items (`-R$`), and muted gray indicators for items missing a completed settlement date.
 
@@ -26,5 +26,5 @@ To give a micro-business owner absolute, unclouded visual control over their dai
 - Receipt, invoice, or PDF file upload attachments.
 - Document file ingestion engines (CSV or PDF parsing layers).
 - Real inventory catalog tracking or warehouse product shelf stock control.
-- Full identity authentication routers (Byped by hardcoded `.env` UUID tracking configurations).
+- Full identity authentication routers (Bypassed by hardcoded `.env` UUID tracking configurations).
 - Native cross-platform mobile engine implementations (Flutter / React Native).

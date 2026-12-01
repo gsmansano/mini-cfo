@@ -12,11 +12,13 @@ Migrated from the old `.docs/milestones.md` (deleted) on 2026-12-01. Scores are 
 
 ## BE — Backend wiring (old Milestone 1)
 - BE-01 | TBD | Auth middleware: parse `x-business-id` / `x-user-id`, inject role from `memberships` | Code. Looks built (`middleware/auth.ts`); confirm and close.
-- BE-02 | TBD | Zod validation on all incoming requests | Code. `middleware/validate.ts` exists; check every route uses it.
+- BE-02 | TBD | Zod validation on all incoming requests | Code. `middleware/validate.ts` exists but no route uses it.
 - BE-03 | TBD | Category engine: full CRUD for `financial_categories` | Code. Only `GET /categories` exists.
 - BE-04 | TBD | Ledger engine: queries and CRUD for `ledger_entries`, staff entries default `pending` | Code. `GET` (pending queue only), `POST` and `PATCH /:id/review` exist; no paginated list, edit or delete.
 - BE-05 | TBD | Metrics integration: wire core functions to real data for `/metrics` | Code. `routes/metrics.ts` exists; confirm it covers all four metrics.
-- BE-06 | TBD | Role check on `/metrics` (staff gets 403) | Code. Rule exists in `03-backend.md`; no check found in `metrics.ts`.
+- BE-06 | TBD | Role check on `/metrics` (staff gets 403) | Code. Rule exists in `spec_backend.md`; no check found in `metrics.ts`.
+- BE-08 | TBD | Scope every query by the caller's `business_id` (ledger, calendar, pending queue, review) | Code. Found in the 2026-12-01 docs review; only `fetchCategories` is scoped today.
+- BE-09 | TBD | Fix `/metrics` to match `spec_backend.md`: fixed burn only for `Despesas Fixas`, daily average formula, runway with `payment_date IS NULL`, add Contas da Semana | Code
 - BE-07 | TBD | Move `ledgers.ts` errors to the standard error contract | Code.
 - BE-08 | TBD | Wire Vitest for `backend/src/core/` and replace `run_tests.ts` | Code.
 
@@ -51,10 +53,11 @@ Migrated from the old `.docs/milestones.md` (deleted) on 2026-12-01. Scores are 
 - POL-04 | TBD | Load test with large seeded data | Code
 
 ## DOC — Documentation
-- DOC-01 | TBD | Review `.agents/rules/02-04` against ARCHITECTURE.md (remove duplication, check content) and decide their long-term home | Docs
-- DOC-02 | TBD | `02-frontend.md` lists navigation as Visão Geral, Entradas, Saídas, Configurações; ARCHITECTURE.md lists Visão Geral, Lançamentos, Categorias, Calendário, Configurações. Decide which is right | Docs
+- DOC-03 | TBD | Align `product_scope.md` with the specs: four vs three dashboard cards, mark Automated Recurring Billing as not built, reconcile the dashboard card count (`product_scope.md` says four, `spec_frontend.md` says three) | Docs
 
 ## DONE
+- 2026-12-01 DOC-01: reviewed rules 02-04, removed duplication with ARCHITECTURE.md, moved them to `.docs/spec_frontend.md`, `spec_backend.md` and `schema.dbml`.
+- 2026-12-01 DOC-02: nav target is the five-item sidebar; the four-item list was removed from the UI spec.
 - Milestone 0, foundation (before 2026-08-26, exact dates in `.agents/logs/`): documented scope, architecture, UI rules and schema; initialized the database and initial schema migration; scaffolded the Hono API and the `core/` domain layer; wrote `metrics.ts` and `productive_average.ts`; scaffolded Next.js with Tailwind and design tokens; built `Button`, `Card` and `Sidebar`.
 - 2026-12-01 DOC: moved `.logs/` to `.agents/logs/` (files renamed to `YYYY-MM-DD.md`), adopted the `_starter` doc structure; deleted `00-workflow.md` and `milestones.md`.
 - 2026-12-01 DOC: deleted `.agents/rules/01-architecture.md` (duplicated ARCHITECTURE.md, stale directory map); README commands aligned to `make`.

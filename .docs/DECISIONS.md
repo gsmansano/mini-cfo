@@ -18,14 +18,15 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **Adopted the `_starter` structure.** The owner wants one documentation standard across projects: `CLAUDE.md`, `.docs/`, `.agents/logs/`, `/catchup` and `/wrap`. Feature branch → PR → squash merge replaces committing on `main`; `.docs/`, `.agents/` and `.claude/` stay tracked.
 - 2026-12-01 **Old logs kept as history, renamed only.** `.logs/*_changelog.md` became `.agents/logs/YYYY-MM-DD.md`; contents keep the old format and are never edited.
 - 2026-12-01 **Removed `00-workflow.md` and `milestones.md`.** The workflow now lives in `CLAUDE.md` and `/wrap`; the roadmap was migrated into `BACKLOG.md`.
+- 2026-12-01 **Moved the old rules 02 to 04 into `.docs/`.** `02-frontend.md`, `03-backend.md` and `04-database.md` became `spec_frontend.md`, `spec_backend.md` and `schema.dbml`; `.agents/rules/` no longer exists. Duplicated rules were dropped from the specs, which now carry `[built]`/`[target]`-style notes where the code differs. Navigation target is the five-item sidebar (Visão Geral, Lançamentos, Categorias, Calendário, Configurações).
 - 2026-12-01 **Removed `01-architecture.md`.** Its rules are already in `CLAUDE.md` and `ARCHITECTURE.md`; its directory map was stale and the tree is discoverable from the code.
 
 ## Open
 - Final product name ("name tbc").
-- Long-term home of `.agents/rules/02` to `04`: keep, or fold into `.docs/`.
 
 ## Ideas (not decided)
-From the schema roadmap in `04-database.md`:
+From the old schema roadmap:
 - Soft delete for `businesses` (tenant-level).
 - Multi-currency (`base_currency`, default BRL).
 - Extract `payment_method` into its own dimension table.
+- Table for Open Finance sync statuses and tokens (outside current scope).

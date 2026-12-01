@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Start of every session
 
-Work from the project root. The project commands `/catchup` and `/wrap` live in `.claude/commands/`. `IN_DEVELOPMENT.md` (work in flight, repo state, active risks) and `ARCHITECTURE.md` (project-wide architecture and rules) are imported above; run `/catchup` for a report. Read only when asked: `.docs/BACKLOG.md` (scored features and tasks) and `.docs/DECISIONS.md` (reasons and history). Other docs, read when the task touches them: `.docs/product_scope.md` (scope boundary contract), `.agents/rules/02-frontend.md` (UI spec and design tokens), `.agents/rules/03-backend.md` (metric formulas and RBAC), `.agents/rules/04-database.md` (DBML schema). Session history: `.agents/logs/`.
+Work from the project root. The project commands `/catchup` and `/wrap` live in `.claude/commands/`. `IN_DEVELOPMENT.md` (work in flight, repo state, active risks) and `ARCHITECTURE.md` (project-wide architecture and rules) are imported above; run `/catchup` for a report. Read only when asked: `.docs/BACKLOG.md` (scored features and tasks) and `.docs/DECISIONS.md` (reasons and history). Other docs, read when the task touches them: `.docs/product_scope.md` (scope boundary contract), `.docs/spec_frontend.md` (UI spec and design tokens), `.docs/spec_backend.md` (metric formulas and RBAC), `.docs/schema.dbml` (DBML schema). Session history: `.agents/logs/`.
 
 ## Project
 

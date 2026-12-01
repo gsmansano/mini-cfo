@@ -63,6 +63,6 @@ This project follows the shared documentation structure from `_starter`. Everyth
 - **`.docs/BACKLOG.md`**: Scored tasks (read on demand).
 - **`.docs/DECISIONS.md`**: Reasons and history (read on demand).
 - **`.docs/product_scope.md`**: Scope boundary contract.
-- **`.agents/rules/`**: Detailed UI spec, backend formulas and DBML schema.
+- **`.docs/spec_frontend.md`, `.docs/spec_backend.md`, `.docs/schema.dbml`**: Detailed UI spec, backend formulas and DBML schema.
 - **`.agents/logs/`**: One append-only entry per session (`YYYY-MM-DD.md`).
 - **`.claude/commands/`**: `/catchup` (read-only start-of-session report) and `/wrap` (end-of-session log and doc updates).
