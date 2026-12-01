@@ -15,7 +15,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - One git repo, npm workspaces: `backend/`, `frontend/`. Also `supabase/` (migrations), `scripts/` (Python seed). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. No hosting or CI yet. [built]
 - Hosting and auth stack (free tiers, about ten small businesses) is chosen before RLS is built, because it decides where request identity comes from (ROADMAP step 5). [target: open]
-- Local PostgreSQL mirrors Supabase; Supabase CLI migrations live in `supabase/migrations/`. [built]
+- Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run locally through Postgres `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
 
 ## Backend
 - Hono API; layers are `core/` (pure) → `routes/` (HTTP shell) → `db/` (data access); dependencies flow inward only. [built]
@@ -25,20 +25,20 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Categories carry a fixed-expense flag instead of the hardcoded `'Despesas Fixas'` group name. [target: needs a migration]
 - Entries may be future-dated and unpaid; recurring expenses generate them (BACKLOG LED-REC). [target]
 - Metrics count only rows with `approval_status = 'approved'` and `deleted_at IS NULL`. [built]
-- Staff-created entries start `pending`; owner entries start `approved`. Only the owner reviews via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built; `permissions.ts` still treats `admin` like owner, to be removed]
-- Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final. [target: today any status change is accepted]
+- Staff-created entries start `pending`; owner entries start `approved`. Only the owner reviews via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built; `admin` is no longer a privileged role]
+- Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final; a second review returns 409. [built]
 - Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. [target: no edit or delete routes]
 - Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [target]
-- Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner approves the version they saw, or gets 409. [target]
+- Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner sends the entry's `updated_at` and gets 409 if it changed (compared to the millisecond). [built: review; staff edit routes do not exist yet]
 - Every change to a ledger entry keeps its old values in `ledger_entry_history`, written by a database trigger. [target: edits overwrite values today]
-- Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
+- Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [built for `/metrics`, `GET /ledgers` and review; calendar has no endpoint yet]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
-- Queries filter by the caller's `business_id`. [target: only `fetchCategories` does; ledger, calendar and review queries are unscoped]
-- Request validation uses Zod (`middleware/validate.ts`). [target: the middleware exists but no route uses it]
-- Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built in `auth.ts`; `routes/ledgers.ts` still returns a bare `{ error: 'Forbidden' }`]
+- Queries filter by the caller's `business_id`; an id from another business returns 404. [built]
+- Request validation uses Zod (`middleware/validate.ts`) with strict schemas next to the route (`routes/*.schema.ts`); IDs use `z.guid()` because the seed's IDs are not RFC-versioned. [built: `POST /ledgers` only]
+- Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built: routes, plus `notFound` and `onError` in `index.ts`]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
-- Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema only, and `fetchCategories` does not filter `deleted_at`. [target]
-- Core unit tests with Vitest on `backend/src/core/`. [target: today only the ad hoc `core/run_tests.ts` exists]
+- Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema; `fetchCategories` returns only approved, non-deleted categories. [target]
+- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. [built: they pin the current formulas, which the dashboard settings function will replace]
 
 ## Frontend
 - Next.js 14 App Router, TypeScript, Tailwind (`darkMode: 'class'`). [built]
@@ -52,7 +52,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 
 ## Data
 - PostgreSQL with soft deletes (`deleted_at`) and full auditing columns on ledger, category and calendar tables. [built]
-- Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer; the seed still stores `admin`, to be replaced by `owner`), `ledger_entries`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
+- Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer), `ledger_entries`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
 - Categories have their own staging (`approval_status`) lifecycle (`20260713000000_category_staging.sql`). [built]
 - `business_id` column on every business-owned table. [built; query-level isolation is a target, see Backend]
 - Seed: `scripts/seed_historical_data.py` loads mock history; real spreadsheets are gitignored. [built]

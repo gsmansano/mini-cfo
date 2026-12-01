@@ -19,6 +19,7 @@ Personal CFO Assistant (name tbc): a minimalist web app for micro-business owner
 
 - **Never commit to `main`.** Check the branch first and switch to a feature branch if needed. Do not `git add` or commit until I have reviewed; after an approved commit, run `/wrap` (or note it for the end-of-session `/wrap`). `/wrap` is the only place that writes `.agents/logs/` entries; never edit existing entries.
 - **Work one coherent task at a time** (it can span several files), then stop and wait for review before any commit.
+- **Tests when relevant, not everywhere.** Write tests where they earn their place: user input and output (validation, API responses), security (tenancy, roles, injection) and performance. Skip tests for wiring, styling and trivial code. `npm test` and `npm run build -w backend` must pass before stopping for review.
 - **Ask before touching:** `supabase/migrations/`, `backend/src/middleware/auth.ts` (role resolution and tenancy headers), `scripts/seed_historical_data.py` and `db:reset` (purges the database), `docker-compose.yml`, and anything that changes the approval (`pending`/`approved`/`rejected`) lifecycle.
 - **Secrets and data:** never read, print or commit `.env` values, secrets or tokens. Never put real financial or personal data in logs, commits, docs, tests or chat; the gitignore already blocks `*.csv`, `*.xlsx` and `*.jsonl` for this reason. Production data writes are manual and need my explicit approval.
 - When docs and code disagree, the code is the truth; flag the contradiction instead of silently fixing it.
@@ -26,7 +27,7 @@ Personal CFO Assistant (name tbc): a minimalist web app for micro-business owner
 ## Git
 
 - Commits: Conventional Commits, English, lowercase, concise (`feat(api): add rate limiting`).
-- Git flow: feature branch → PR → squash merge to `main`; hotfixes use the same flow. Keep branches and PRs small and short-lived. The PR description says what changed and why.
+- Git flow: feature branch → PR → squash merge to `main`; hotfixes use the same flow. Keep branches few: work continues on one feature branch across tasks, and the owner opens or merges the PR when they choose. The PR description says what changed and why.
 
 ## Commands
 
@@ -38,7 +39,7 @@ Run from the repo root. `make help` lists everything.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
 - Lint: `npm run lint -w frontend` (`next lint`). No backend lint.
-- Tests: TBD. There is no test script yet; `backend/src/core/run_tests.ts` is an ad hoc script. Vitest for `backend/src/core/` is decided but not wired (see ARCHITECTURE.md).
+- Tests: `npm test` (Vitest, `vitest run` in `backend/`). Test files sit next to the code as `*.test.ts` and are excluded from the `tsc` build.
 - API runs on port 8000.
 
 ## Architecture

@@ -52,4 +52,4 @@ Behavior and scope live in `product_scope.md`; this section holds layout intent.
 4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
 5. **Review** (owner): pending staff entries with approve, edit and reject. The navigation shows a red `(!)` while any are pending.
 
-Categories management (create, edit, fixed-expense flag) is reachable by the owner; it comes after the MVP (`ROADMAP.md`) and its place in the navigation is undecided; until then categories are seeded by hand. System fallback categories ("Entrada Geral", "Saída Geral") render disabled.
+Categories management (create, edit, fixed-expense flag) is reachable by the owner; it comes after the MVP (`ROADMAP.md`) and its place in the navigation is undecided; until then categories are seeded by hand. System fallback categories ("Entrada Geral", "Saída Geral") would render disabled; they are not in the schema or the seed yet. [target: undecided]
