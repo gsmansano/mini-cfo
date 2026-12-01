@@ -17,6 +17,8 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - TEST-TS | later | Type-check test files (they are excluded from the `tsc` build), e.g. a `tsconfig.test.json` run by `npm test` | Code
 - APR-02 | later | Owner-created entries start `approved` but leave `approved_by_user_id` and `approved_at` empty; decide whether to fill them. Ask first: approval lifecycle | Code
 - LINT-01 | later | Two `react-hooks/exhaustive-deps` warnings in `useFinancialMetrics` and `useStagingQueue`; fix when the hooks are rewired in step 7 | Code
+- HND-01 | next | Before handover: check whether Supabase's `postgres` role bypasses RLS; with RLS forced, the seed, migrations and admin repairs may need `BYPASSRLS` or a dedicated admin role | Docs then code
+- DEV-02 | later | The API container's hot reload missed the step 6 changes (`docker compose restart api` needed); check `tsx watch` on the WSL bind mount, e.g. polling | Code
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
 
 ## DONE

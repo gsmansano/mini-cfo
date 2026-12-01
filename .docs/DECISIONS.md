@@ -38,12 +38,15 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **IDs validated with `z.guid()`.** Zod 4's `z.uuid()` enforces RFC version bits and rejects the seed's IDs, which Postgres accepts.
 - 2026-12-01 **Review version compared to the millisecond.** Postgres keeps microseconds but JSON dates carry milliseconds, so the review compares `date_trunc('milliseconds', updated_at)`. Two edits in the same millisecond would look like one version; accepted.
 - 2026-12-01 **Few branches, PR when it suits.** One person works on the project, so work stays on one feature branch across roadmap steps and goes to `main` in a PR whenever the owner chooses. Steps 1 to 4 were first split into four stacked branches; they were folded into one PR from `feat/api-tenancy-roles`.
+- 2026-12-01 **Handover stack: Supabase and Cloudflare.** Supabase free plan for Postgres and Auth (one vendor for data and login, migrations already compatible); Cloudflare Workers free plan for the API and web app (commercial use allowed, Hono runs natively). Rejected: Vercel Hobby (non-commercial only), Render free (sleeps, not for production), Neon with Clerk or Better Auth (pause-proof, but more vendors or more auth code than a possibly personal project needs). The request identity is a verified Supabase token turned into transaction-local `set_config`, so RLS policies stay provider-independent.
+- 2026-12-01 **Living with free-plan pausing.** Free Supabase projects pause after a week without activity (data kept, warning email first, restorable), and the clinic may only use the app one to three times a month. A Worker cron and a startup script on the owner's PC each run a real query daily; the PC script also takes an encrypted `pg_dump` outside the repo, since the free plan has no backups. Supabase Pro ($25/month) is the upgrade when a business pays: no pausing and daily backups, no code change.
+- 2026-12-01 **RLS identity through one transaction per request.** The auth middleware opens a transaction, sets `app.user_id` and `app.business_id` with transaction-local `set_config`, and carries the connection with `AsyncLocalStorage`, so query functions keep their signatures. Without an identity, the API role sees nothing.
+- 2026-12-01 **Database tests run separately.** `npm test` needs no database; `npm run test:db` runs the RLS tests against the local database (owner's choice).
 
 ## Open
 - Final product name ("name tbc").
 - Calendar day notes or tags, and the future of `business_calendar_context`.
 - Approval flow validation with real business owners.
-- Hosting and auth stack (ROADMAP step 5).
 
 ## Ideas (not decided)
 From the old schema roadmap:

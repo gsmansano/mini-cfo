@@ -78,6 +78,20 @@ Table ledger_entries {
   }
 }
 
+Table ledger_entry_history {
+  id uuid [pk, default: `gen_random_uuid()`]
+  ledger_entry_id uuid [not null, ref: > ledger_entries.id]
+  business_id uuid [not null, ref: > businesses.id]
+  old_values jsonb [not null, note: 'the full row before the update']
+  changed_by_user_id uuid [ref: > users.id, note: 'app.current_user_id(); null for superuser edits']
+  changed_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (ledger_entry_id, changed_at)
+  }
+  Note: 'Filled only by the AFTER UPDATE trigger on ledger_entries. Read by the owner only (RLS).'
+}
+
 // =====================================================
 // 2. DIMENSIONS & SATELLITES (Agnostic Tree)
 // =====================================================

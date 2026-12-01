@@ -14,7 +14,8 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 ## Topology and hosting
 - One git repo, npm workspaces: `backend/`, `frontend/`. Also `supabase/` (migrations), `scripts/` (Python seed). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. No hosting or CI yet. [built]
-- Hosting and auth stack (free tiers, about ten small businesses) is chosen before RLS is built, because it decides where request identity comes from (ROADMAP step 5). [target: open]
+- Handover stack (decided 2026-12-01): Supabase free plan for Postgres and Auth; Cloudflare Workers free plan for the Hono API and the Next.js web app (OpenNext adapter, or a static export if Next 14 is not supported). Supabase Pro is the upgrade when a business pays. [target]
+- Free Supabase projects pause after a week without activity, so a Worker cron and a startup script on the owner's PC each run a real query daily; the PC script also takes an encrypted `pg_dump`, stored outside the repo. Built at handover. [target]
 - Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run locally through Postgres `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
 
 ## Backend
@@ -28,9 +29,9 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Staff-created entries start `pending`; owner entries start `approved`. Only the owner reviews via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built; `admin` is no longer a privileged role]
 - Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final; a second review returns 409. [built]
 - Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. [target: no edit or delete routes]
-- Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [target]
+- Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [built: no `DELETE` grant; soft-delete routes are a target]
 - Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner sends the entry's `updated_at` and gets 409 if it changed (compared to the millisecond). [built: review; staff edit routes do not exist yet]
-- Every change to a ledger entry keeps its old values in `ledger_entry_history`, written by a database trigger. [target: edits overwrite values today]
+- Every change to a ledger entry keeps its old values in `ledger_entry_history`, written by a database trigger (old row as JSON, who, when); only the owner reads it. [built]
 - Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [built for `/metrics`, `GET /ledgers` and review; calendar has no endpoint yet]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`; an id from another business returns 404. [built]
@@ -38,7 +39,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built: routes, plus `notFound` and `onError` in `index.ts`]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
 - Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema; `fetchCategories` returns only approved, non-deleted categories. [target]
-- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. [built: they pin the current formulas, which the dashboard settings function will replace]
+- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. Database tests (`*.db.test.ts`, RLS) run separately with `npm run test:db` and need `make dev-db`. [built: the core tests pin the current formulas, which the dashboard settings function will replace]
 
 ## Frontend
 - Next.js 14 App Router, TypeScript, Tailwind (`darkMode: 'class'`). [built]
@@ -54,14 +55,15 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - PostgreSQL with soft deletes (`deleted_at`) and full auditing columns on ledger, category and calendar tables. [built]
 - Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer), `ledger_entries`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
 - Categories have their own staging (`approval_status`) lifecycle (`20260713000000_category_staging.sql`). [built]
-- `business_id` column on every business-owned table. [built; query-level isolation is a target, see Backend]
+- `business_id` column on every business-owned table. [built]
 - Seed: `scripts/seed_historical_data.py` loads mock history; real spreadsheets are gitignored. [built]
 
 ## Security and privacy
 - No real auth. Identity comes from `x-business-id` and `x-user-id` headers, and `.env` holds fixed fake UUIDs; middleware resolves the role from `memberships`. [built]
-- Tenant isolation is enforced twice: the API filters every query by `business_id`, and Postgres row-level security (enabled and forced) on every business-owned table blocks other businesses' rows. A user of one business never reads or changes another's data. [target: no RLS today]
-- The API connects as a non-superuser `app` role and sets the request identity (`app.user_id`, `app.business_id`) at the start of each request transaction; policies read it through helper functions, so Phase 2 auth swaps the source without rewriting policies. Migrations, the seed and pgAdmin run as superuser. [target: the API connects as `postgres` today]
+- Tenant isolation is enforced twice: the API filters every query by `business_id`, and Postgres row-level security (enabled and forced) on every business-owned table blocks other businesses' rows. A user of one business never reads or changes another's data. [built: `20261201000000_rls_and_history.sql`; staff see and change only their own entries, and only while `pending`]
+- The API connects as a non-superuser `app` role and sets the request identity (`app.user_id`, `app.business_id`) at the start of each request transaction; policies read it through helper functions, so Phase 2 auth swaps the source without rewriting policies. Migrations, the seed and pgAdmin run as superuser. [built: role `app_user` (login enabled by the seed locally), helpers `app.current_user_id()`, `app.current_business_id()`, `app.member_role()`, one transaction per request carried by `AsyncLocalStorage` in `db/client.ts`]
 - Until Phase 2, identity comes from headers anyone can fake, so RLS guards against query bugs, not hostile clients. [built: header identity]
+- Phase 2 identity: the browser signs in with Supabase Auth and sends `Authorization: Bearer <token>` plus `X-Business-Id`; the API verifies the token against Supabase's public keys, takes the user from its `sub`, checks the membership, and sets `app.user_id` and `app.business_id` with transaction-local `set_config`, which also works through Supabase's transaction pooler. Policies never use Supabase's `auth.uid()`. [target]
 - No platform admin before validation. A cross-business admin console with its own endpoints is built only if the project becomes a business (BACKLOG ADM-01). [not planned]
 - Real authentication is a Phase 2 requirement, before the clinic uses the app. [target]
 - `.env`, `*.csv`, `*.xlsx` and `*.jsonl` are gitignored. [built]

@@ -54,7 +54,7 @@ Preventing bad input is a core requirement, not polish.
 
 ## Phases
 - **Phase 1, core MVP (local, fake identity):** four screens (quick entry, review, ledger, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
-- **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack is chosen during Phase 1 (before row-level security is built); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
+- **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack was chosen in Phase 1 (Supabase and Cloudflare, `DECISIONS.md`); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
 - **After handover:** calendar screen, then category management (create, edit, archive, fixed flag).
 
 ## Not now
@@ -73,4 +73,3 @@ Preventing bad input is a core requirement, not polish.
 - Final product name.
 - Approval flow: ask real business owners before locking it.
 - Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.
-- Hosting and auth stack (decided in `ROADMAP.md` step 5, before row-level security).

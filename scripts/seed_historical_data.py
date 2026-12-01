@@ -7,6 +7,7 @@ DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_USER = os.environ.get("DB_USER", "postgres")
 DB_PASS = os.environ.get("DB_PASSWORD", "postgres")
 DB_NAME = os.environ.get("DB_NAME", "postgres")
+DB_APP_PASSWORD = os.environ.get("DB_APP_PASSWORD", "app_local")
 
 def main():
     max_retries = 10
@@ -31,6 +32,8 @@ def main():
         return
     conn.autocommit = True
     cursor = conn.cursor()
+
+    cursor.execute("ALTER ROLE app_user LOGIN PASSWORD %s;", (DB_APP_PASSWORD,))
 
     cursor.execute("""
         INSERT INTO businesses (id, name) 
