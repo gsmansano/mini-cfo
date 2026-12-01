@@ -38,7 +38,7 @@ Run from the repo root. `make help` lists everything.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
 - Lint: `npm run lint -w frontend` (`next lint`). No backend lint.
-- Tests: TBD. There is no test script yet; `backend/src/core/run_tests.ts` is an ad hoc script. Vitest for `backend/src/core/` is decided but not wired (see ARCHITECTURE.md).
+- Tests: `npm test` (Vitest, `vitest run` in `backend/`). Test files sit next to the code as `*.test.ts` and are excluded from the `tsc` build.
 - API runs on port 8000.
 
 ## Architecture

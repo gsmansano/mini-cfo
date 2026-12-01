@@ -38,7 +38,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built in `auth.ts`; `routes/ledgers.ts` still returns a bare `{ error: 'Forbidden' }`]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
 - Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema only, and `fetchCategories` does not filter `deleted_at`. [target]
-- Core unit tests with Vitest on `backend/src/core/`. [target: today only the ad hoc `core/run_tests.ts` exists]
+- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. [built: they pin the current formulas, which the dashboard settings function will replace]
 
 ## Frontend
 - Next.js 14 App Router, TypeScript, Tailwind (`darkMode: 'class'`). [built]
