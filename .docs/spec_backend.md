@@ -4,40 +4,35 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 
 ## 1. Role-Based Access Control
 
-| Role | Create entries | Review entries | Analytics (`/metrics`) | Ledger list |
-|---|---|---|---|---|
-| owner (dono) | yes, starts `approved` | yes | yes | yes |
-| admin (dev only) | yes, starts `approved` | yes | yes | yes |
-| viewer (contador) | no | no | yes | yes |
-| staff (operador) | yes, starts `pending` | no | `403` [target: no check in `metrics.ts`] | `403` today on `GET /ledgers` |
+| Role | Create entries | Review entries | Analytics, calendar, ledger list |
+|---|---|---|---|
+| owner (dono) | yes, starts `approved` | yes | yes |
+| admin (dev) | yes, starts `approved` | yes | yes |
+| staff (operador) | yes, starts `pending` | no | `403` [target: only `GET /ledgers` and review check it today] |
 
-`admin` is a mock role used by the dev header fallback (`X-User-Role`); it is not stored in `memberships.role`.
+`admin` is a mock role from the dev header fallback (`X-User-Role`), not stored in `memberships.role`. The `viewer` value is valid in the schema but unused (role deferred).
 
-## 2. Financial Computation Engines (`core/finance/`)
-All calculations are pure functions with no database or HTTP dependencies.
+## 2. Dashboard Computation
+All calculations are pure functions in `core/finance/` with no database or HTTP dependencies.
 
-### A. Média Diária (Daily Average)
-- Target formula: inflows of the window divided by the number of days in the window.
-- [Code differs: `calculateDailyAverage` receives net daily totals (inflow minus outflow) and divides by the window length.]
+### Target model
+One generic function takes approved entries plus a setting and returns a number:
+- **measure:** `total`, `average_per_day`, `count`
+- **flow:** `inflow`, `outflow`, `net`
+- **period:** this week, this month, this quarter, year to date, last year, or a specific month and year
+- **filter (optional):** category, or fixed-expense categories only
 
-### B. Média Produtiva (Productive Average)
-- Formula: inflows of the window divided by productive days (`productive_average.ts`).
-- Productive days: all days in the window minus every Sunday minus every date in `business_calendar_context` with status `closed_holiday` or `closed_travel`.
-- [Code: the route passes all inflows of the window; confirm month vs custom window behavior.]
+Average per day is the total divided by the days of the period (to date for an open period).
 
-### C. Fixed Burn Rate
-- Formula: sum of approved outflows whose category `macro_group` is `'Despesas Fixas'`.
-- [Code differs: `routes/metrics.ts` marks every outflow as fixed and does not join categories.]
+Presets (a fixed list for everyone first): revenue YTD, month, week, quarter and last year; expenses of a given month; average per day YTD and this month; total YTD; upcoming unpaid (next 7 days, outflow with `payment_date IS NULL`); fixed burn (outflow filtered to fixed categories); runway (available liquidity divided by daily fixed burn, `Infinity` when burn is zero).
 
-### D. Cash Flow Runway
-- Formula: available liquidity divided by daily net burn; `Infinity` when burn is zero or negative.
-- Target: compare realized cash against expected rows (`payment_date IS NULL`) to project sustainability.
-- [Code differs: liquidity sums every approved entry in the window and ignores `payment_date`; burn is the fixed burn rate over the window.]
+### Code today [differs]
+- `calculateDailyAverage` takes net daily totals and divides by the window length.
+- `calculateFixedBurnRate` sums all outflows because the route marks every one as fixed.
+- `calculateCashFlowRunway` divides liquidity by daily burn; it ignores `payment_date`.
+- `productive_average.ts` excludes Sundays and calendar-closed days; the target drops that logic.
 
-### E. Contas da Semana (7-day unpaid runway)
-- Target: sum of approved outflows with `payment_date IS NULL` due in the next 7 days. [target: not built]
-
-## 3. Metrics Filter
+## 3. Counting Rule
 Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `fetchLedgerEntries`]
 
 ## 4. Service Pattern

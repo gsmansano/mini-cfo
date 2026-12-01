@@ -4,12 +4,12 @@ Updated: 2026-12-01 (docs review). Work in flight only; loaded every session, ke
 Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- Docs content review done (uncommitted, awaiting owner review): rules 02-04 moved to `.docs/spec_*.md` and `schema.dbml`, ARCHITECTURE.md retagged against the code. Work stays on `docs/adopt-starter-structure`; no PR for now, changes will be merged in one larger PR later.
+- Product direction session 2026-12-01: `product_scope.md` approved and the docs aligned to it (five screens, three roles, preset dashboard, two phases). Uncommitted, awaiting owner review. Work stays on `docs/adopt-starter-structure`; no PR for now.
 
 ## Next up (max 3)
-- Review and commit the docs changes (owner).
-- Score the backlog (BE-08 tenant scoping and BE-09 metrics formulas were added).
-- Pick the first code task from BACKLOG.md once scored.
+- Review and commit the doc alignment (owner).
+- Session to share the clinic's spreadsheet structure, to inform categories, the calendar and the calculations.
+- Score the backlog (new SCR, PH2, BE-09 and BE-11 items) and pick the first code task.
 
 ## Blocked
 - None.

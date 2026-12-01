@@ -5,8 +5,10 @@ Reasons and history: `DECISIONS.md` (read on demand). Code is the source of trut
 Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md` (UI spec), `.docs/spec_backend.md` (formulas, RBAC), `.docs/schema.dbml` (DBML schema).
 
 ## Product
-- Cash-flow control for micro-business owners: daily average, productive average, fixed burn rate, runway, and a staff-entry approval layer. [built: core functions and API; UI partial]
-- Single unified cash pool. No multi-wallet, bank sync, file attachments, CSV/PDF ingestion, inventory, real auth or native mobile (full list in `product_scope.md`). [built]
+- An automated ledger notebook for very small businesses: fast, hard-to-break entry; five screens (quick entry, calendar, dashboard, ledger, review); a staff-entry approval layer. Roles: staff, owner, admin. Goals in order: portfolio, the owner's mother's clinic, maybe a business. [built: core functions and API; UI mostly mock]
+- Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits (`product_scope.md`). [target]
+- Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, tenant isolation, backups, hosting, manual history import). [target]
+- Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (full list in `product_scope.md`). Real auth is Phase 2. [built]
 - Domain-agnostic: no vertical jargon in schema, core or generic API. [built]
 
 ## Topology and hosting
@@ -17,10 +19,13 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 ## Backend
 - Hono API; layers are `core/` (pure) → `routes/` (HTTP shell) → `db/` (data access); dependencies flow inward only. [built]
 - `backend/src/core/` imports nothing from `routes/`, `db/` or `hono`, does no I/O, takes plain data and returns plain data, so it can move to a future mobile app. [built]
-- Finance formulas live in `core/finance/` (`metrics.ts`, `productive_average.ts`, `permissions.ts`); formulas are in `spec_backend.md`. [built: `/metrics` fixed burn rate and daily average differ from the spec]
+- Finance logic lives in `core/finance/` (`metrics.ts`, `productive_average.ts`, `permissions.ts`); details in `spec_backend.md`. [built: separate formulas that differ from the spec]
+- Dashboard numbers are settings (measure, flow, period, optional category filter) evaluated by one generic `core/` function; presets first, user-built later. [target: replaces the separate formulas and `productive_average.ts`]
+- Categories carry a fixed-expense flag instead of the hardcoded `'Despesas Fixas'` group name. [target: needs a migration]
+- Entries may be future-dated and unpaid; recurring expenses generate them (BACKLOG LED-REC). [target]
 - Metrics count only rows with `approval_status = 'approved'` and `deleted_at IS NULL`. [built]
 - Staff-created entries start `pending`; owner and admin entries start `approved`. Only owner and admin review via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built]
-- Staff cannot read analytics endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
+- Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`. [target: only `fetchCategories` does; ledger, calendar and review queries are unscoped]
 - Request validation uses Zod (`middleware/validate.ts`). [target: the middleware exists but no route uses it]
@@ -34,7 +39,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Styles go only through `TOKENS` (`design-system/tokens.ts`) and the `<Card>` / `<Button>` primitives; no raw Tailwind strings in page layouts. [built]
 - Theme is resolved by a blocking `<head>` script before hydration (no flash); choice is saved in `localStorage`. [built]
 - Data comes through hooks in `src/hooks/` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`). [built]
-- Sidebar navigation: Visão Geral, Lançamentos, Categorias, Calendário, Configurações. Staff never sees or reaches Visão Geral. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
+- Five screens: quick entry (staff and owner), calendar, dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
 - Dev-only Role Switcher injects mock roles (`admin`, `owner`, `staff`) into state and API headers. [target: not in the frontend; the API reads an `X-User-Role` header fallback]
 - Layout is fluid and works on mobile browsers. [target]
 - UI copy is PT-BR; code is English. [built]
@@ -48,5 +53,5 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 
 ## Security and privacy
 - No real auth. Identity comes from `x-business-id` and `x-user-id` headers, and `.env` holds fixed fake UUIDs; middleware resolves the role from `memberships`. [built]
-- Real authentication is outside the current scope; revisit before any real deployment. [target]
+- Real authentication is a Phase 2 requirement, before the clinic uses the app. [target]
 - `.env`, `*.csv`, `*.xlsx` and `*.jsonl` are gitignored. [built]

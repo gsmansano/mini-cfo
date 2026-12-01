@@ -1,6 +1,6 @@
 # Personal CFO Assistant (name tbc)
 
-A minimalist web application tailored for micro-business owners, providing unclouded visual control over daily active cash flow yield and upcoming fixed expenditures. It features a Dual-Layer Action Engine for managing ledger entries with role-based approvals.
+An automated ledger notebook for very small businesses: type an entry, and quick dashboards answer questions about the money. Staff enter data on a fast quick-entry screen; the owner approves entries, browses a calendar and a ledger, and reads a dashboard. Work in progress; see `.docs/product_scope.md` for what is built and planned.
 
 ## 🏗️ Architecture
 

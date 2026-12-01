@@ -20,9 +20,17 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **Removed `00-workflow.md` and `milestones.md`.** The workflow now lives in `CLAUDE.md` and `/wrap`; the roadmap was migrated into `BACKLOG.md`.
 - 2026-12-01 **Moved the old rules 02 to 04 into `.docs/`.** `02-frontend.md`, `03-backend.md` and `04-database.md` became `spec_frontend.md`, `spec_backend.md` and `schema.dbml`; `.agents/rules/` no longer exists. Duplicated rules were dropped from the specs, which now carry `[built]`/`[target]`-style notes where the code differs. Navigation target is the five-item sidebar (Visão Geral, Lançamentos, Categorias, Calendário, Configurações).
 - 2026-12-01 **Removed `01-architecture.md`.** Its rules are already in `CLAUDE.md` and `ARCHITECTURE.md`; its directory map was stale and the tree is discoverable from the code.
+- 2026-12-01 **Product direction.** Goals in order: portfolio project, the owner's mother's clinic, then maybe a business. The product is an automated ledger notebook with five screens (quick entry, calendar, dashboard, ledger, review). Staff see only quick entry. This supersedes the five-item sidebar entry above. Approval is day-1 with three roles (staff, owner, admin).
+- 2026-12-01 **Dashboard numbers are settings, not formulas.** Measure, flow, period and optional category filter feed one generic `core/` function. Presets are fixed for everyone first; user-built numbers later. The old average formulas (Sunday and closed-day logic) are dropped.
+- 2026-12-01 **Auth is a Phase 2 requirement.** Header identity stays until the core works; real auth, tenant isolation and backups come before the clinic uses it.
+- 2026-12-01 **Three roles: staff, owner, admin.** Viewer (accountant) deferred; `viewer` stays valid in `memberships.role`. Staff see only quick entry; the owner has a fifth Review screen with a red `(!)` for pending entries.
+- 2026-12-01 **Spreadsheet import deferred.** First imports are manual; the script is written from real samples if this becomes a business.
 
 ## Open
 - Final product name ("name tbc").
+- Calendar day notes or tags, and the future of `business_calendar_context`.
+- Whether `admin` is a stored role.
+- Approval flow validation with real business owners.
 
 ## Ideas (not decided)
 From the old schema roadmap:

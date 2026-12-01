@@ -4,7 +4,7 @@
 
 - **Focus:** Complete elimination of chaotic software grids. Emphasize massive whitespace padding, strong typography weight scales, and clean visual structures readable from a distance.
 - **Mobile Web Fallback:** A fully fluid mobile web fallback layout strategy must be strictly enforced. Avoid desktop-only blockers; the Next.js frontend must gracefully stack columns and shrink typography for iOS/Android browser accessibility.
-- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target items are listed in section 4A. [built: `Sidebar.tsx` still links to three `mockpages/` routes: Dashboard, Fila de Revisão, Analítico.]
+- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target screens are listed in section 4. [built: `Sidebar.tsx` still links to three `mockpages/` routes: Dashboard, Fila de Revisão, Analítico.]
 
 ### Design Token Color Matrix
 
@@ -33,45 +33,23 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 - **`<Button>` Component**: Atomic action trigger mapping sizes and variants (`primary`, `danger`, `outline`) directly to unified `TOKENS`.
 - **FOUC Prevention**: An inline, synchronous `<head>` script instantly resolves local storage theme state before DOM hydration to eradicate light-to-dark flickering.
 
-## 2. Dynamic Interface Role Masking
+## 2. Role Masking
+- [target] Staff reach only the quick entry screen. The router hides and blocks every other screen for them.
+- Owner sees all five screens. Admin sees everything.
+- [target] Dev-only Role Switcher in the navigation injects mock roles (`admin`, `owner`, `staff`) into global state and the `X-User-Role` API header. Not in the frontend yet.
 
-- [target] When the authenticated user payload role resolves to `'staff'`, the frontend router must completely strip the `Visão Geral` options out of visibility frameworks and actively block dashboard endpoint access.
-- **Development/Testing Tooling:** [target: not in the frontend yet; the API accepts an `X-User-Role` header fallback] To quickly validate interface masking during the core stage, the navigation bar must include a temporary **Role Switcher** toggle (functioning similarly to a light/dark mode switch). This switch must seamlessly inject mock roles (`admin`, `owner`, `staff`) into the global state and API headers for rapid UX validation.
+## 3. Transaction Display Rules
+- Inflow and outflow lists are spacious chronological lines, not table grids.
+- Inflow: bold green (`+R$ 120,00`). Outflow: bold red (`-R$ 1.500,00`). Expected or unpaid: muted gray status tag.
+- All styling goes through `TOKENS`, `<Card>` and `<Button>`.
 
-## 3. Strategic Visual Interface Components
+## 4. Screens
+Behavior and scope live in `product_scope.md`; this section holds layout intent.
 
-### A. Executive Analytical Headings (Owner/Viewer Only)
+1. **Quick entry** (staff and owner): one focused form. Date defaults to today; category picker; amount and type; large touch targets for mobile; immediate confirmation.
+2. **Calendar** (owner): month grid by default with a day, week, month and year switch. Selecting a day opens that day's entries (side sheet). Optional cell shading by revenue vs cost.
+3. **Dashboard** (owner): a grid of `<Card>` numbers from the preset list with a period selector (week, month, quarter, year to date, last year, specific month). A runway chart is a later preset.
+4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
+5. **Review** (owner): pending staff entries with approve, edit and reject. The navigation shows a red `(!)` while any are pending.
 
-- Located prominently at the top layout grid:
-  - **Caixa Disponível:** Large, bold current liquid asset balances.
-  - **Média Produtiva:** The specialized asset yield metric calculation.
-  - **Contas da Semana:** Aggregated calculation sum of unpaid invoices coming due over the immediate forward-looking 7 calendar days.
-
-### B. Single-Action Transaction Timeline
-
-- Inflow and outflow lists must compile into spacious chronological streams.
-- Avoid table grid boxes. Display records as linear rows with stylized semantic text highlighting tracking colors:
-  - Inflow metrics: Bold Green values (`+R$ 120,00`).
-  - Outflow metrics: Bold Red values (`-R$ 1.500,00`).
-  - Expected / Unpaid labels must visually project a distinct muted gray warning status layout tag.
-
-## 4. Expanded Navigation & View Ecosystem
-
-### A. Core Navigation Anchors
-
-- `Visão Geral` (Dashboard Analytic Core & Runway Graph)
-- `Lançamentos` (Chronological Transaction Feed Layer)
-- `Categorias` (Dynamic Classification Setup Matrix)
-- `Calendário` (Operational Context Hub & Productivity Heatmap)
-- `Configurações` (System Parameters)
-
-### B. Categories Layout Structure
-
-- Present an organized split screen. Left side: Inflow categories tree. Right side: Outflow categories tree grouped by Macro-Group.
-- System fallback rows ("Entrada Geral" and "Saída Geral") must render with disabled interaction states to prevent editing or structural deletions.
-
-### C. Calendário Heatmap Layout
-
-- Render a standard responsive grid system tracking the current month.
-- Apply a dynamic semantic CSS gradient color-weight scale to each cell representing revenue velocity relative to daily operational costs.
-- Clicking any active cell triggers a side slide-out sheet compiling the detailed line-item breakdown registry from the "Faturamento Diário Detalhado" data engine for that single date target.
+Categories management (create, edit, fixed-expense flag) is reachable by the owner; its exact place in the navigation is undecided (BACKLOG SCR-06). System fallback categories ("Entrada Geral", "Saída Geral") render disabled.
