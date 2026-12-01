@@ -25,12 +25,20 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-01 **Auth is a Phase 2 requirement.** Header identity stays until the core works; real auth, tenant isolation and backups come before the clinic uses it.
 - 2026-12-01 **Three roles: staff, owner, admin.** Viewer (accountant) deferred; `viewer` stays valid in `memberships.role`. Staff see only quick entry; the owner has a fifth Review screen with a red `(!)` for pending entries.
 - 2026-12-01 **Spreadsheet import deferred.** First imports are manual; the script is written from real samples if this becomes a business.
+- 2026-12-01 **`ROADMAP.md` is the only plan.** A full code audit showed the backlog notes were unreliable and scattered; one ordered list of steps with "Done when" checks keeps work from drifting. `BACKLOG.md` holds only what is outside the roadmap, and `/wrap` marks steps done instead of scoring items. Supersedes the 1–4 scoring and the "roadmap migrated into BACKLOG" note above.
+- 2026-12-01 **Expected scale: around ten small local businesses on free tiers.** The project may stay very small for a long time; this justifies strict tenant isolation but nothing beyond it.
+- 2026-12-01 **Two roles in the MVP; `admin` retired.** Supersedes "three roles". Staff and owner; viewer deferred. A membership-level admin cannot cleanly span businesses, and the clinic stage does not need one: repairs go through pgAdmin or an owner account. A platform admin console is built only if it becomes a business.
+- 2026-12-01 **Tenant isolation with Postgres RLS in the MVP.** Every query filters by `business_id`, and RLS (enabled and forced) blocks other businesses' rows even when a query forgets to. The API connects as a non-superuser `app` role without `DELETE` and sets the request identity per transaction; policies read it through helper functions so real auth can replace the source. Until real auth, identity is spoofable, so RLS guards against bugs first.
+- 2026-12-01 **Hosting and auth stack chosen before RLS is built.** The stack decides where request identity comes from; choosing it first avoids rewriting the policies.
+- 2026-12-01 **Review is final; edits and deletes have owners.** Review moves `pending` to `approved` or `rejected` once. Staff edit or delete only their own pending entries; the owner edits or deletes any entry of their business, and an owner edit stays approved. Deletes are soft, keeping who and when.
+- 2026-12-01 **Smaller MVP: four screens.** Quick entry, review, ledger, dashboard. Calendar and category management move after handover; the ledger's date filter covers "what happened on day X", and categories are seeded by hand. Gets the clinic a usable app sooner. Supersedes "five screens" for the MVP (the product still has five).
+- 2026-12-01 **Quick entry is mobile first.** Staff will most likely enter on a phone at the counter.
 
 ## Open
 - Final product name ("name tbc").
 - Calendar day notes or tags, and the future of `business_calendar_context`.
-- Whether `admin` is a stored role.
-- Approval flow validation with real business owners.
+- Approval flow validation with real business owners (including whether owners want auto-approve, BACKLOG APR-01).
+- Hosting and auth stack (ROADMAP step 5).
 
 ## Ideas (not decided)
 From the old schema roadmap:

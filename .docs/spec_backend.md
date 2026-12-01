@@ -4,13 +4,21 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 
 ## 1. Role-Based Access Control
 
-| Role | Create entries | Review entries | Analytics, calendar, ledger list |
-|---|---|---|---|
-| owner (dono) | yes, starts `approved` | yes | yes |
-| admin (dev) | yes, starts `approved` | yes | yes |
-| staff (operador) | yes, starts `pending` | no | `403` [target: only `GET /ledgers` and review check it today] |
+| Role | Create entries | Edit or delete entries | Review entries | Analytics, calendar, ledger list |
+|---|---|---|---|---|
+| owner (dono) | yes, starts `approved` | any entry of the business; edits stay `approved` | yes | yes |
+| staff (operador) | yes, starts `pending` | only their own `pending` entries | no | `403` [target: only `GET /ledgers` and review check it today] |
+| viewer (deferred) | no | no | no | read only |
 
-`admin` is a mock role from the dev header fallback (`X-User-Role`), not stored in `memberships.role`. The `viewer` value is valid in the schema but unused (role deferred).
+Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once. Deletes are soft (`deleted_at`, `deleted_by_user_id`). [target: no edit or delete routes; review accepts any change today]
+
+The `admin` role is retired: no platform admin before validation. The seed and `permissions.ts` still contain it (ROADMAP steps 1 and 4).
+
+## 1b. Row-Level Security [target]
+- RLS is enabled and forced on `businesses`, `memberships`, `financial_categories`, `ledger_entries` and `business_calendar_context`.
+- The API connects as a non-superuser `app` role with no `DELETE` grant on business data, and sets `app.user_id` and `app.business_id` at the start of each request transaction. Policies read them through helper functions.
+- Policies mirror the table above: members read only their business; staff insert and read only their own entries and change only their own `pending` ones; owners read and change everything in their business; viewers read only.
+- Migrations, the seed and pgAdmin run as superuser and bypass RLS.
 
 ## 2. Dashboard Computation
 All calculations are pure functions in `core/finance/` with no database or HTTP dependencies.

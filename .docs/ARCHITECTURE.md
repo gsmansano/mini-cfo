@@ -5,7 +5,7 @@ Reasons and history: `DECISIONS.md` (read on demand). Code is the source of trut
 Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md` (UI spec), `.docs/spec_backend.md` (formulas, RBAC), `.docs/schema.dbml` (DBML schema).
 
 ## Product
-- An automated ledger notebook for very small businesses: fast, hard-to-break entry; five screens (quick entry, calendar, dashboard, ledger, review); a staff-entry approval layer. Roles: staff, owner, admin. Goals in order: portfolio, the owner's mother's clinic, maybe a business. [built: core functions and API; UI mostly mock]
+- An automated ledger notebook for very small businesses: fast, hard-to-break entry; five screens (quick entry, calendar, dashboard, ledger, review); a staff-entry approval layer. Roles: staff and owner (viewer deferred; no platform admin before validation, repairs via pgAdmin or an owner account). Order of work: `ROADMAP.md` (MVP: quick entry, review, ledger, dashboard; calendar and category management after handover). Expected scale: around ten small businesses on free-tier hosting. Goals in order: portfolio, the owner's mother's clinic, maybe a business. [built: core functions and API; UI mostly mock]
 - Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits (`product_scope.md`). [target]
 - Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, tenant isolation, backups, hosting, manual history import). [target]
 - Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (full list in `product_scope.md`). Real auth is Phase 2. [built]
@@ -14,6 +14,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 ## Topology and hosting
 - One git repo, npm workspaces: `backend/`, `frontend/`. Also `supabase/` (migrations), `scripts/` (Python seed). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. No hosting or CI yet. [built]
+- Hosting and auth stack (free tiers, about ten small businesses) is chosen before RLS is built, because it decides where request identity comes from (ROADMAP step 5). [target: open]
 - Local PostgreSQL mirrors Supabase; Supabase CLI migrations live in `supabase/migrations/`. [built]
 
 ## Backend
@@ -24,7 +25,10 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Categories carry a fixed-expense flag instead of the hardcoded `'Despesas Fixas'` group name. [target: needs a migration]
 - Entries may be future-dated and unpaid; recurring expenses generate them (BACKLOG LED-REC). [target]
 - Metrics count only rows with `approval_status = 'approved'` and `deleted_at IS NULL`. [built]
-- Staff-created entries start `pending`; owner and admin entries start `approved`. Only owner and admin review via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built]
+- Staff-created entries start `pending`; owner entries start `approved`. Only the owner reviews via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built; `permissions.ts` still treats `admin` like owner, to be removed]
+- Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final. [target: today any status change is accepted]
+- Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. [target: no edit or delete routes]
+- Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [target]
 - Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [target: `metrics.ts` has no role check today; `GET /ledgers` and the review route do]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`. [target: only `fetchCategories` does; ledger, calendar and review queries are unscoped]
@@ -40,18 +44,22 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Theme is resolved by a blocking `<head>` script before hydration (no flash); choice is saved in `localStorage`. [built]
 - Data comes through hooks in `src/hooks/` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`). [built]
 - Five screens: quick entry (staff and owner), calendar, dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
-- Dev-only Role Switcher injects mock roles (`admin`, `owner`, `staff`) into state and API headers. [target: not in the frontend; the API reads an `X-User-Role` header fallback]
-- Layout is fluid and works on mobile browsers. [target]
+- Dev-only Role Switcher injects mock roles (`owner`, `staff`) into state and API headers. [target: not in the frontend; the API reads an `X-User-Role` header fallback]
+- Layout is fluid and works on mobile browsers; quick entry is designed for phones first. [target]
 - UI copy is PT-BR; code is English. [built]
 
 ## Data
 - PostgreSQL with soft deletes (`deleted_at`) and full auditing columns on ledger, category and calendar tables. [built]
-- Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer; `admin` is a dev-only mock role resolved from headers), `ledger_entries`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
+- Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer; the seed still stores `admin`, to be replaced by `owner`), `ledger_entries`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
 - Categories have their own staging (`approval_status`) lifecycle (`20260713000000_category_staging.sql`). [built]
 - `business_id` column on every business-owned table. [built; query-level isolation is a target, see Backend]
 - Seed: `scripts/seed_historical_data.py` loads mock history; real spreadsheets are gitignored. [built]
 
 ## Security and privacy
 - No real auth. Identity comes from `x-business-id` and `x-user-id` headers, and `.env` holds fixed fake UUIDs; middleware resolves the role from `memberships`. [built]
+- Tenant isolation is enforced twice: the API filters every query by `business_id`, and Postgres row-level security (enabled and forced) on every business-owned table blocks other businesses' rows. A user of one business never reads or changes another's data. [target: no RLS today]
+- The API connects as a non-superuser `app` role and sets the request identity (`app.user_id`, `app.business_id`) at the start of each request transaction; policies read it through helper functions, so Phase 2 auth swaps the source without rewriting policies. Migrations, the seed and pgAdmin run as superuser. [target: the API connects as `postgres` today]
+- Until Phase 2, identity comes from headers anyone can fake, so RLS guards against query bugs, not hostile clients. [built: header identity]
+- No platform admin before validation. A cross-business admin console with its own endpoints is built only if the project becomes a business (BACKLOG ADM-01). [not planned]
 - Real authentication is a Phase 2 requirement, before the clinic uses the app. [target]
 - `.env`, `*.csv`, `*.xlsx` and `*.jsonl` are gitignored. [built]

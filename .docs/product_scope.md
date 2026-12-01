@@ -3,7 +3,7 @@
 Approved by the owner 2026-12-01. Scope boundary contract. `[not built]` marks planned work; everything else is either built or described in `ARCHITECTURE.md`.
 
 ## Mission
-An automated ledger notebook for very small businesses, with no nonsense: people type entries, and quick dashboards answer questions about the money. First real user: the owner's mother's clinic. The project is also a portfolio piece, so the foundation must be solid and modular even though the product is simple.
+An automated ledger notebook for very small businesses, with no nonsense: people type entries, and quick dashboards answer questions about the money. First real user: the owner's mother's clinic. The project is also a portfolio piece, so the foundation must be solid and modular even though the product is simple. Likely long-term shape: a handful (around ten) of small local businesses on free-tier hosting, so tenant isolation is required, but nothing needs to scale beyond that.
 
 ## Principles
 - **One entry is one row.** No fixed row limits, no layouts that a typo or an extra line can break (the failure of the spreadsheet this replaces).
@@ -13,16 +13,21 @@ An automated ledger notebook for very small businesses, with no nonsense: people
 - **Staff save the owner time; the owner stays in control.** Staff entries wait for approval.
 
 ## Roles
-Three roles. A read-only accountant (viewer) role is deferred.
-- **Staff (operador):** quick entry only. Sees no other screen.
-- **Owner (dono):** everything. Reviews pending entries. Owner entries are approved on creation.
-- **Admin (the developer):** everything, across businesses where needed. Dev and support role. [open: confirm whether `admin` becomes a stored role or stays a mock]
+Two roles in the MVP. A read-only accountant (viewer) role is deferred.
+- **Staff (operador):** quick entry only. Sees no other screen. Edits or deletes only their own entries while they are still pending.
+- **Owner (dono):** everything in their own business. Reviews pending entries. Owner entries are approved on creation. Edits and deletes any entry of their business.
+- **No platform admin before validation.** The developer fixes problems through pgAdmin or an owner account. A cross-business admin console is built only if the project becomes a business.
+
+## Data boundaries
+- Every user sees and changes only their own business's data. This is enforced by the API and by row-level security in the database. [not built]
+- Review is final: a pending entry becomes approved or rejected once.
+- Deleting an entry hides it everywhere (ledger, calendar, dashboard) but keeps it in the database with who deleted it and when.
 
 ## Screens
 1. **Quick entry** (owner and staff; the only staff screen): add an entry very fast. Defaults to today, category picker, amount and date validation.
-2. **Calendar** (owner): all entries of a calendar day; switch between day, week, month and year views.
+2. **Calendar** (owner): all entries of a calendar day; switch between day, week, month and year views. [after the MVP; until then the ledger's date filter answers "what happened on day X"]
 3. **Dashboard** (owner): customizable numbers. Starts from a fixed list of presets shared by everyone; user-built numbers come later.
-4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable.
+4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable. The owner edits and deletes entries here.
 5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red `(!)` while anything is pending. [open: owner to confirm this flow with real business owners]
 
 ## Dashboard model
@@ -46,8 +51,9 @@ Preventing bad input is a core requirement, not polish.
 - No row limits per day, month or year.
 
 ## Phases
-- **Phase 1, core MVP (local, fake identity):** the five screens, approval, preset dashboard, calendar, entry validation, tenant-scoped queries.
-- **Phase 2, handover-ready (before the clinic uses it):** real authentication, strict tenant isolation, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
+- **Phase 1, core MVP (local, fake identity):** four screens (quick entry, review, ledger, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
+- **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack is chosen during Phase 1 (before row-level security is built); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
+- **After handover:** calendar screen, then category management (create, edit, archive, fixed flag).
 
 ## Not now
 - Automated spreadsheet or CSV import. First imports are done by hand; a script is written later from real samples. Keep `source` and `external_id` columns for it.
@@ -57,12 +63,12 @@ Preventing bad input is a core requirement, not polish.
 - Inventory or stock control.
 - Native mobile apps (the web UI must work on mobile browsers; `core/` stays portable).
 - Viewer (accountant) role: read-only access. The `viewer` value stays valid in `memberships.role`.
+- Platform admin console across businesses (only if the project becomes a business).
 - User-built dashboard numbers and saved layouts (presets first).
 - Per-day calendar notes or tags. [open: relation to categories undecided]
 
 ## Open questions
 - Final product name.
-- Whether `admin` becomes a stored role or stays a dev-only mock.
 - Approval flow: ask real business owners before locking it.
 - Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.
 - Hosting stack for Phase 2.

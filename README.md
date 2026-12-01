@@ -60,7 +60,8 @@ This project follows the shared documentation structure from `_starter`. Everyth
 - **`CLAUDE.md`**: Entry point. Hard rules, git flow, commands, conventions.
 - **`.docs/IN_DEVELOPMENT.md`**: Work in flight, repo state, active risks (loaded every session).
 - **`.docs/ARCHITECTURE.md`**: Stable rules, one line each, tagged `[built]` / `[target]` (loaded every session).
-- **`.docs/BACKLOG.md`**: Scored tasks (read on demand).
+- **`.docs/ROADMAP.md`**: The step-by-step plan to MVP and handover (the only plan).
+- **`.docs/BACKLOG.md`**: Items outside the roadmap (read on demand).
 - **`.docs/DECISIONS.md`**: Reasons and history (read on demand).
 - **`.docs/product_scope.md`**: Scope boundary contract.
 - **`.docs/spec_frontend.md`, `.docs/spec_backend.md`, `.docs/schema.dbml`**: Detailed UI spec, backend formulas and DBML schema.

@@ -35,8 +35,8 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 
 ## 2. Role Masking
 - [target] Staff reach only the quick entry screen. The router hides and blocks every other screen for them.
-- Owner sees all five screens. Admin sees everything.
-- [target] Dev-only Role Switcher in the navigation injects mock roles (`admin`, `owner`, `staff`) into global state and the `X-User-Role` API header. Not in the frontend yet.
+- Owner sees every screen (four in the MVP; calendar and category management after handover).
+- [target] Dev-only Role Switcher in the navigation injects mock roles (`owner`, `staff`) into global state and the `X-User-Role` API header. Not in the frontend yet.
 
 ## 3. Transaction Display Rules
 - Inflow and outflow lists are spacious chronological lines, not table grids.
@@ -46,10 +46,10 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 ## 4. Screens
 Behavior and scope live in `product_scope.md`; this section holds layout intent.
 
-1. **Quick entry** (staff and owner): one focused form. Date defaults to today; category picker; amount and type; large touch targets for mobile; immediate confirmation.
-2. **Calendar** (owner): month grid by default with a day, week, month and year switch. Selecting a day opens that day's entries (side sheet). Optional cell shading by revenue vs cost.
+1. **Quick entry** (staff and owner): mobile first. One focused single-column form designed for a phone at the counter, then widened for desktop; large touch targets; numeric keyboard for the amount; no horizontal scrolling. Date defaults to today; category picker; amount and type; immediate confirmation.
+2. **Calendar** (owner, after the MVP): month grid by default with a day, week, month and year switch. Selecting a day opens that day's entries (side sheet). Optional cell shading by revenue vs cost.
 3. **Dashboard** (owner): a grid of `<Card>` numbers from the preset list with a period selector (week, month, quarter, year to date, last year, specific month). A runway chart is a later preset.
 4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
 5. **Review** (owner): pending staff entries with approve, edit and reject. The navigation shows a red `(!)` while any are pending.
 
-Categories management (create, edit, fixed-expense flag) is reachable by the owner; its exact place in the navigation is undecided (BACKLOG SCR-06). System fallback categories ("Entrada Geral", "Saída Geral") render disabled.
+Categories management (create, edit, fixed-expense flag) is reachable by the owner; it comes after the MVP (`ROADMAP.md`) and its place in the navigation is undecided; until then categories are seeded by hand. System fallback categories ("Entrada Geral", "Saída Geral") render disabled.
