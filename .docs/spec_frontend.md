@@ -40,7 +40,7 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 - Dev-only Role Switcher ("Perfil (dev)", sidebar footer) sets the mock role (`owner`, `staff`) in global state, saved in `localStorage`. API calls carry that role's fake `X-Business-Id` and `X-User-Id`; the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`.
 
 ## 3. Transaction Display Rules
-- Inflow and outflow lists are spacious chronological lines, not table grids. Exception: the calendar's day view is a spreadsheet-like table, by owner decision (2026-12-02).
+- Inflow and outflow lists are spacious chronological lines, not table grids.
 - Inflow: bold green (`+R$ 120,00`). Outflow: bold red (`-R$ 1.500,00`). Expected or unpaid: muted gray status tag.
 - All styling goes through `TOKENS`, `<Card>` and `<Button>`.
 
@@ -48,7 +48,7 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 Behavior and scope live in `product_scope.md`; this section holds layout intent.
 
 1. **Quick entry** (staff and owner): mobile first. One focused single-column form designed for a phone at the counter, then widened for desktop; large touch targets; numeric keyboard for the amount; no horizontal scrolling. Date defaults to today; category picker; amount and type; immediate confirmation. "Seus últimos lançamentos" sits below the form, collapsed by default, and opens with one tap. [target: collapse, step 10a]
-2. **Calendar** (owner, in the MVP, ROADMAP step 12b): month grid by default with each day's in and out totals, and a day, week, month and year switch. Previous and next buttons, "Hoje", and a quick jump to a day, month or year. Selecting a day shows its entries as a spreadsheet-like table (type, category, description, payment method, amount, status) with an add row at the bottom that reuses the quick entry form with the date set to that day; on a phone the table may become the side sheet's stacked rows. Optional cell shading by revenue vs cost. [target]
+2. **Calendar** (owner, in the MVP, ROADMAP step 12b): month grid by default with each day's in and out totals, and a day, month and year switch (no week view). Previous and next buttons, "Hoje", and a quick jump to a day, month or year. Selecting a day shows its entries as notebook-style lines like the ledger (no table grid) with an add line at the bottom that reuses the quick entry form with the date set to that day. Designed for a PC first; on a phone it works but is not optimized. Optional cell shading by revenue vs cost. [target]
 3. **Dashboard** (owner): a grid of `<Card>` numbers from the preset list with a period selector (week, month, quarter, year to date, last year, specific month). A runway chart is a later preset.
 4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
 5. **Review** (owner): pending staff entries, oldest first, with approve, edit (the quick entry form, inline; the entry stays pending) and reject (two taps, because a decision is final). The navigation shows a red `(!)` on Revisão while any are pending, and the phone menu button shows a red dot. The entry's author is not shown, by decision: businesses have one to three users and staff may share a login. [built]

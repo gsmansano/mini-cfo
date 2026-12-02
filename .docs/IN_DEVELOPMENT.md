@@ -15,17 +15,17 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 12a and 12b, then handover). Backl
 - None.
 
 ## Done recently
-- 2026-12-02: owner checked Stage B; calendar moved into the MVP as step 12b (owner only); recent-entries list to start collapsed (step 10a).
+- 2026-12-02: owner checked Stage B; calendar moved into the MVP as step 12b (owner only; day, month and year views; lines, not tables; PC first); recent-entries list to start collapsed (step 10a); roadmap time estimates removed.
 - 2026-12-02: roadmap additions approved: step 10a (duplicate warning), step 12a (future and unpaid entries), after-MVP item 2 (recurring entries).
 - 2026-12-02: step 10, review screen with approve, inline edit and two-tap reject; red `(!)` on Revisão and a dot on the phone menu.
 - 2026-12-02: step 9, quick entry screen; `GET /ledgers/mine`, `PATCH /ledgers/:id` and soft `DELETE /ledgers/:id` pulled forward from step 11.
 - 2026-12-02: steps 7 and 8, API client, dev Role Switcher, pt-BR formatting, form primitives, real routes and role-filtered shell.
 
 ## Repo state
-- `main` at `adf8a87`. Working branch `feat/stage-a` holds steps 5 to 10 and the three 2026-12-02 wraps; pushed to `origin`.
+- `main` at `adf8a87`. Working branch `feat/stage-a` holds steps 5 to 10 and the 2026-12-02 wraps; pushed to `origin`.
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container).
 - Local database holds mock entries from live checks (BACKLOG DEV-03); `make db-reset` clears them.
-- Latest log: `.agents/logs/2026-12-02-3.md`.
+- Latest log: `.agents/logs/2026-12-02-4.md`.
 
 ## Active risks
 - Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients.

@@ -27,7 +27,7 @@ Two roles in the MVP. A read-only accountant (viewer) role is deferred.
 
 ## Screens
 1. **Quick entry** (owner and staff; the only staff screen): add an entry very fast. Defaults to today, category picker, amount and date validation.
-2. **Calendar** (owner): a month grid with daily totals; day, week, month and year views with easy moves between days, months and years. A day's entries show as a spreadsheet-like table, and an add row on that day reuses the quick entry form with the date set. Staff have no calendar; they change the date on quick entry. [not built: ROADMAP step 12b, in the MVP]
+2. **Calendar** (owner): a month grid with daily totals; day, month and year views with easy moves between days, months and years. A day's entries show as notebook-style lines, and an add line on that day reuses the quick entry form with the date set. Designed for a PC screen first; it works on a phone but is not optimized for it. Staff have no calendar; they change the date on quick entry. [not built: ROADMAP step 12b, in the MVP]
 3. **Dashboard** (owner): customizable numbers. Starts from a fixed list of presets shared by everyone; user-built numbers come later.
 4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable. The owner edits and deletes entries here.
 5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red `(!)` while anything is pending. [open: owner to confirm this flow with real business owners]
@@ -53,7 +53,7 @@ Preventing bad input is a core requirement, not polish.
 - No row limits per day, month or year.
 
 ## Phases
-- **Phase 1, core MVP (local, fake identity):** five screens (quick entry, review, ledger, calendar, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
+- **Phase 1, core MVP (local, fake identity):** five screens (quick entry, review, ledger, calendar, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first; the owner's analysis screens (dashboard, calendar, ledger) for a PC first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
 - **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack was chosen in Phase 1 (Supabase and Cloudflare, `DECISIONS.md`); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
 - **After handover:** category management (create, edit, archive, fixed flag).
 
