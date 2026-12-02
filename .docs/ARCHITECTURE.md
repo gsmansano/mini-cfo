@@ -48,9 +48,9 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - All API calls go through one client (`lib/api.ts`): base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), identity headers from role state, and the error contract parsed into an `ApiError`; `lib/errors.ts` maps error codes to PT-BR messages. [built]
 - Data comes through hooks in `src/hooks/` built on `useApiQuery` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`); staff hooks skip owner-only endpoints. [built: no page uses them yet]
 - Money is handled in integer cents and formatted in pt-BR (`lib/format.ts`: `+R$ 120,00`, `dd/mm/aaaa`); typed amounts are parsed from pt-BR input; "today" is the device's local date. [built]
-- Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
+- Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. Routes: `/entry`, `/review`, `/ledger`, `/dashboard`; `/` redirects to `/entry`. Which role reaches which route lives in one place (`lib/navigation.ts`): the sidebar lists only the role's routes and `RoleGuard` sends staff elsewhere to `/entry`. This is a convenience; the API's `403` is the real check. [built: the four routes are placeholders; the review `(!)` is step 10]
 - Dev-only Role Switcher (sidebar footer) sets the mock role (`owner`, `staff`), saved in `localStorage`; the client sends that role's fixed fake `X-Business-Id` and `X-User-Id` (`lib/identity.ts`), and the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; the API's `X-User-Role` fallback remains but the frontend does not use it]
-- Layout is fluid and works on mobile browsers; quick entry is designed for phones first. [target]
+- Layout is fluid and works on mobile browsers; below the `md` breakpoint the sidebar becomes a drawer opened from a top bar, so the page fills the screen. Quick entry is designed for phones first. [built: shell; target: quick entry]
 - UI copy is PT-BR; code is English. [built]
 
 ## Data

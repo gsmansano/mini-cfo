@@ -1,73 +1,60 @@
 "use client";
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { TOKENS } from '@/design-system/tokens';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { isActive, navItemsFor } from '@/lib/navigation';
+import { useRole } from '@/state/role';
 
-export function Sidebar() {
-  const [isDark, setIsDark] = useState(false);
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
 
-  useEffect(() => {
-    const isDarkTheme = document.documentElement.classList.contains('dark');
-    setIsDark(isDarkTheme);
-  }, []);
-
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    if (root.classList.contains('dark')) {
-      root.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-      setIsDark(false);
-    } else {
-      root.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-      setIsDark(true);
-    }
-  };
+export function Sidebar({ isOpen, onClose }: SidebarProps) {
+  const pathname = usePathname();
+  const { role, isReady } = useRole();
+  const items = isReady ? navItemsFor(role) : [];
 
   return (
-    <aside className={`w-64 border-r ${TOKENS.colors.border} ${TOKENS.colors.surface} flex flex-col fixed h-screen top-0 left-0 p-8 ${TOKENS.colors.text} transition-colors duration-200`}>
-      <div className="mb-12">
+    <aside
+      id="app-sidebar"
+      aria-label="Navegação principal"
+      className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${TOKENS.colors.border} ${TOKENS.colors.bg} ${TOKENS.colors.text}`}
+    >
+      <div className="mb-10 flex items-center justify-between">
         <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.textLight}`}>Personal CFO</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar menu"
+          className={`md:hidden ${TOKENS.layout.iconButton} ${TOKENS.colors.interactiveHover}`}
+        >
+          ✕
+        </button>
       </div>
-      <nav className="flex-1 space-y-2">
-        <Link 
-          href="/mockpages/dashboard" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
-        >
-          Dashboard
-        </Link>
-        <Link 
-          href="/mockpages/revisao" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
-        >
-          Fila de Revisão
-        </Link>
-        <Link 
-          href="/mockpages/analitico" 
-          className={`flex items-center px-4 py-2.5 ${TOKENS.typography.body} rounded-md ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover}`}
-        >
-          Analítico
-        </Link>
+      <nav className={TOKENS.layout.navList}>
+        {items.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onClose}
+              aria-current={active ? 'page' : undefined}
+              className={`${TOKENS.layout.navItem} ${TOKENS.typography.body} ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover} ${active ? TOKENS.layout.navItemActive : ''}`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </nav>
       <div className={`pt-4 border-t ${TOKENS.colors.borderMuted} space-y-4`}>
         <RoleSwitcher />
-        <div className="flex items-center justify-between">
-          <span className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Modo Escuro</span>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input 
-              type="checkbox" 
-              checked={isDark} 
-              onChange={toggleTheme} 
-              className="sr-only peer" 
-            />
-            <div className={`w-9 h-5 ${TOKENS.colors.switchBgOff} peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] ${TOKENS.colors.switchHandle} after:border after:rounded-full after:h-4 after:w-4 after:transition-all ${TOKENS.colors.switchBgOn}`}></div>
-          </label>
-        </div>
-        <div className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>
-          Versão 1.1.0
-        </div>
+        <ThemeToggle />
+        <div className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>Versão 1.1.0</div>
       </div>
     </aside>
   );

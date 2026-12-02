@@ -1,0 +1,38 @@
+import type { Role } from './identity';
+
+export type NavItem = {
+  href: string;
+  label: string;
+  roles: readonly Role[];
+};
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  { href: '/entry', label: 'Lançar', roles: ['owner', 'staff'] },
+  { href: '/review', label: 'Revisão', roles: ['owner'] },
+  { href: '/ledger', label: 'Livro-caixa', roles: ['owner'] },
+  { href: '/dashboard', label: 'Painel', roles: ['owner'] },
+];
+
+export const HOME_PATH = '/entry';
+
+function matches(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function navItemsFor(role: Role): NavItem[] {
+  return NAV_ITEMS.filter((item) => item.roles.includes(role));
+}
+
+export function findNavItem(pathname: string): NavItem | undefined {
+  return NAV_ITEMS.find((item) => matches(pathname, item.href));
+}
+
+export function canAccess(role: Role, pathname: string): boolean {
+  const item = findNavItem(pathname);
+  if (!item) return pathname === '/' ? true : role === 'owner';
+  return item.roles.includes(role);
+}
+
+export function isActive(pathname: string, href: string): boolean {
+  return matches(pathname, href);
+}

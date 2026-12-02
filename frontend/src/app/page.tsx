@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
+import { HOME_PATH } from '@/lib/navigation';
 
 export default function Home() {
-  redirect('/mockpages/dashboard');
+  redirect(HOME_PATH);
 }

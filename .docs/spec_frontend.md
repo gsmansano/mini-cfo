@@ -4,7 +4,7 @@
 
 - **Focus:** Complete elimination of chaotic software grids. Emphasize massive whitespace padding, strong typography weight scales, and clean visual structures readable from a distance.
 - **Mobile Web Fallback:** A fully fluid mobile web fallback layout strategy must be strictly enforced. Avoid desktop-only blockers; the Next.js frontend must gracefully stack columns and shrink typography for iOS/Android browser accessibility.
-- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target screens are listed in section 4. [built: `Sidebar.tsx` still links to three `mockpages/` routes: Dashboard, Fila de Revisão, Analítico.]
+- **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target screens are listed in section 4. It lists only the current role's screens (Lançar, Revisão, Livro-caixa, Painel for the owner; Lançar for staff) and marks the current one. On phones (below `md`) it becomes a drawer opened by a menu button in a top bar that shows the screen title; it closes on navigation, Escape or a tap outside. [built]
 
 ### Design Token Color Matrix
 
