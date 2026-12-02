@@ -14,6 +14,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 export const HOME_PATH = '/entry';
+export const REVIEW_PATH = '/review';
 
 function matches(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);

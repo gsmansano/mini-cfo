@@ -218,15 +218,6 @@ export async function fetchLedgerEntryState(id: string, businessId: string): Pro
   return result.rows[0] || null;
 }
 
-export async function fetchPendingLedgers(businessId: string): Promise<LedgerEntry[]> {
-  const result = await db().query<LedgerEntry>(
-    `SELECT * FROM ledger_entries 
-     WHERE business_id = $1 AND approval_status = 'pending' AND deleted_at IS NULL
-     ORDER BY created_at DESC`,
-    [businessId]
-  );
-  return result.rows;
-}
 
 export type LedgerEntryView = {
   id: string;
@@ -264,6 +255,18 @@ export async function fetchOwnRecentEntries(
      ORDER BY le.created_at DESC
      LIMIT $3`,
     [businessId, userId, limit]
+  );
+  return result.rows;
+}
+
+export async function fetchPendingLedgers(businessId: string): Promise<LedgerEntryView[]> {
+  const result = await db().query<LedgerEntryView>(
+    `SELECT ${ENTRY_VIEW_COLUMNS}
+     FROM ledger_entries le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id
+     WHERE le.business_id = $1 AND le.approval_status = 'pending' AND le.deleted_at IS NULL
+     ORDER BY le.competence_date ASC, le.created_at ASC`,
+    [businessId]
   );
   return result.rows;
 }

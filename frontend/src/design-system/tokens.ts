@@ -53,11 +53,13 @@ export const TOKENS = {
     main: 'flex-1 min-w-0 md:pl-64 min-h-screen flex flex-col',
     topbar: 'md:hidden sticky top-0 z-20 flex items-center justify-between h-14 px-4 border-b',
     content: 'flex-1 w-full max-w-6xl mx-auto p-4 sm:p-6 md:p-12',
-    iconButton: 'h-11 w-11 flex items-center justify-center rounded-md text-lg',
+    iconButton: 'relative h-11 w-11 flex items-center justify-center rounded-md text-lg',
     navList: 'flex-1 space-y-1',
     navItem: 'flex items-center px-4 py-3 rounded-md',
     navItemActive: 'bg-slate-100 dark:bg-slate-800 font-semibold',
     pageHeader: 'border-b pb-4 md:pb-6 mb-6 md:mb-10',
+    navAlert: 'ml-auto font-bold text-rose-600 dark:text-rose-400',
+    menuAlert: 'absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-rose-500',
   },
   entry: {
     screen: 'max-w-xl mx-auto space-y-8',
@@ -77,6 +79,9 @@ export const TOKENS = {
     rowActions: 'flex gap-2',
     amountInflow: 'font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400',
     amountOutflow: 'font-bold whitespace-nowrap text-rose-600 dark:text-rose-400',
+  },
+  review: {
+    actions: 'grid grid-cols-1 sm:grid-cols-3 gap-2',
   },
   status: {
     base: 'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',

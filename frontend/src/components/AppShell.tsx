@@ -6,10 +6,12 @@ import { TOKENS } from '@/design-system/tokens';
 import { RoleGuard } from '@/components/RoleGuard';
 import { Sidebar } from '@/components/Sidebar';
 import { findNavItem } from '@/lib/navigation';
+import { usePendingQueue } from '@/state/pending';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { count: pendingCount } = usePendingQueue();
   const title = findNavItem(pathname)?.label ?? 'Personal CFO';
 
   useEffect(() => {
@@ -35,12 +37,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setIsMenuOpen(true)}
-            aria-label="Abrir menu"
+            aria-label={pendingCount > 0 ? `Abrir menu (${pendingCount} pendente${pendingCount === 1 ? '' : 's'})` : 'Abrir menu'}
             aria-expanded={isMenuOpen}
             aria-controls="app-sidebar"
             className={`${TOKENS.layout.iconButton} ${TOKENS.colors.interactiveHover}`}
           >
             ☰
+            {pendingCount > 0 && <span aria-hidden="true" className={TOKENS.layout.menuAlert} />}
           </button>
         </header>
         <main className={TOKENS.layout.content}>

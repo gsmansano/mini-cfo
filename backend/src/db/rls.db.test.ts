@@ -5,6 +5,7 @@ import {
   db,
   fetchEntryForChange,
   fetchOwnRecentEntries,
+  fetchPendingLedgers,
   pool,
   softDeleteLedgerEntry,
   updateLedgerEntry,
@@ -298,5 +299,18 @@ describe('entry edit and soft delete queries', () => {
       updateLedgerEntry(target(ids.staffApprovedA, version, ids.ownerA, false), { description: 'Corrigido' })
     );
     expect(updated).toMatchObject({ description: 'Corrigido', approval_status: 'approved' });
+  });
+});
+
+describe('pending queue', () => {
+  it('lists only pending, non-deleted entries of the business, oldest first, in the view shape', async () => {
+    const rows = await ownerA(() => fetchPendingLedgers(ids.businessA));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.approval_status === 'pending' && row.business_id === ids.businessA)).toBe(true);
+    expect(rows.map((row) => row.id)).not.toContain(ids.ownerEntryA);
+    const dates = rows.map((row) => row.competence_date);
+    expect([...dates].sort()).toEqual(dates);
+    expect(rows[0]).toHaveProperty('category_name');
+    expect(rows[0].competence_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

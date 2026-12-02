@@ -5,7 +5,8 @@ Format: ID | when | task | Code or Docs. `when` is `next` (pull into the roadmap
 Rule: finished items are never deleted; move them to DONE at the bottom with the date.
 
 ## Open
-- LED-REC | later | Recurring expenses: define a recurring bill once and generate the future expected entries (unpaid, future-dated). Strong time saver; feeds upcoming unpaid and runway. Decide generate-ahead vs generate-on-read first | Code
+- LED-FUT | next | Future-dated and unpaid entries, both revenue and spending: a "not paid yet" option and a separate payment date in quick entry (today every entry is paid on its entry date), an upcoming list (bills due, money expected), and a one-tap "mark as paid". Owner flagged it as an enormous time saver for bills (2026-12-02). Needs: how unpaid is stored (`payment_date` null vs a status), whether metrics count only paid rows | Code
+- LED-REC | next | Recurring entries, both revenue and spending (rent, salaries, subscriptions, monthly plans): define once (amount, category, day of month, start and optional end) and get the expected future entries as unpaid (builds on LED-FUT). Owner flagged it as an enormous time saver (2026-12-02); feeds upcoming bills and runway. Decide generate-ahead vs generate-on-read, and how editing a template affects already-generated entries | Code
 - CAL-01 | later | Calendar day notes or tags; decide the future of `business_calendar_context` (with the calendar screen) | Docs then code
 - POL-01 | later | Global toasts and graceful API error fallbacks | Code
 - POL-04 | later | Load test with large seeded data | Code

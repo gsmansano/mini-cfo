@@ -1,0 +1,95 @@
+"use client";
+
+import { useState } from 'react';
+import { Button } from '@/design-system/Button';
+import { TOKENS } from '@/design-system/tokens';
+import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import { formatDate, formatSignedMoney } from '@/lib/format';
+import type { ReviewDecision } from '@/state/pending';
+
+interface ReviewItemProps {
+  entry: LedgerEntryView;
+  categories: EntryCategory[];
+  categoriesLoading: boolean;
+  isEditing: boolean;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
+  onReview: (entry: LedgerEntryView, decision: ReviewDecision) => Promise<void>;
+}
+
+export function ReviewItem({
+  entry,
+  categories,
+  categoriesLoading,
+  isEditing,
+  onEdit,
+  onCancelEdit,
+  onUpdate,
+  onReview,
+}: ReviewItemProps) {
+  const [busy, setBusy] = useState<ReviewDecision | null>(null);
+  const [confirmingReject, setConfirmingReject] = useState(false);
+
+  const decide = async (decision: ReviewDecision) => {
+    if (decision === 'rejected' && !confirmingReject) {
+      setConfirmingReject(true);
+      return;
+    }
+    setBusy(decision);
+    try {
+      await onReview(entry, decision);
+    } finally {
+      setBusy(null);
+      setConfirmingReject(false);
+    }
+  };
+
+  return (
+    <li className={TOKENS.entry.row}>
+      <div className={TOKENS.entry.rowTop}>
+        <div className={TOKENS.entry.rowText}>
+          <p className={TOKENS.typography.body}>{entry.description}</p>
+          <div className={TOKENS.entry.rowMeta}>
+            <span>{formatDate(entry.competence_date)}</span>
+            {entry.category_name && <span>· {entry.category_name}</span>}
+            <span>· {entry.payment_method}</span>
+          </div>
+        </div>
+        <span className={entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
+          {formatSignedMoney(entry.amount, entry.entry_type)}
+        </span>
+      </div>
+
+      {isEditing ? (
+        <QuickEntryForm
+          categories={categories}
+          categoriesLoading={categoriesLoading}
+          editing={entry}
+          onCreate={async () => undefined}
+          onUpdate={onUpdate}
+          onCancelEdit={onCancelEdit}
+        />
+      ) : (
+        <div className={TOKENS.review.actions}>
+          <Button type="button" size="md" onClick={() => decide('approved')} disabled={busy !== null}>
+            {busy === 'approved' ? 'Aprovando...' : 'Aprovar'}
+          </Button>
+          <Button type="button" variant="outline" size="md" onClick={onEdit} disabled={busy !== null}>
+            Editar
+          </Button>
+          <Button
+            type="button"
+            variant={confirmingReject ? 'danger' : 'outline'}
+            size="md"
+            onClick={() => decide('rejected')}
+            disabled={busy !== null}
+          >
+            {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Toque de novo para recusar' : 'Recusar'}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}

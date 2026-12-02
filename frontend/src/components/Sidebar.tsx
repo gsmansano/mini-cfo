@@ -5,7 +5,8 @@ import { usePathname } from 'next/navigation';
 import { TOKENS } from '@/design-system/tokens';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { isActive, navItemsFor } from '@/lib/navigation';
+import { isActive, navItemsFor, REVIEW_PATH } from '@/lib/navigation';
+import { usePendingQueue } from '@/state/pending';
 import { useRole } from '@/state/role';
 
 interface SidebarProps {
@@ -16,6 +17,7 @@ interface SidebarProps {
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { role, isReady } = useRole();
+  const { count } = usePendingQueue();
   const items = isReady ? navItemsFor(role) : [];
 
   return (
@@ -47,6 +49,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               className={`${TOKENS.layout.navItem} ${TOKENS.typography.body} ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover} ${active ? TOKENS.layout.navItemActive : ''}`}
             >
               {item.label}
+              {item.href === REVIEW_PATH && count > 0 && (
+                <span className={TOKENS.layout.navAlert}>
+                  <span aria-hidden="true">(!)</span>
+                  <span className="sr-only">{`${count} pendente${count === 1 ? '' : 's'}`}</span>
+                </span>
+              )}
             </Link>
           );
         })}
