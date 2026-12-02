@@ -27,7 +27,7 @@ Two roles in the MVP. A read-only accountant (viewer) role is deferred.
 
 ## Screens
 1. **Quick entry** (owner and staff; the only staff screen): add an entry very fast. Defaults to today, category picker, amount and date validation.
-2. **Calendar** (owner): all entries of a calendar day; switch between day, week, month and year views. [after the MVP; until then the ledger's date filter answers "what happened on day X"]
+2. **Calendar** (owner): a month grid with daily totals; day, week, month and year views with easy moves between days, months and years. A day's entries show as a spreadsheet-like table, and an add row on that day reuses the quick entry form with the date set. Staff have no calendar; they change the date on quick entry. [not built: ROADMAP step 12b, in the MVP]
 3. **Dashboard** (owner): customizable numbers. Starts from a fixed list of presets shared by everyone; user-built numbers come later.
 4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable. The owner edits and deletes entries here.
 5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red `(!)` while anything is pending. [open: owner to confirm this flow with real business owners]
@@ -49,13 +49,13 @@ Preventing bad input is a core requirement, not polish.
 - Category chosen from a picker, never free text.
 - Validated amount, date and entry type on every write (Zod on every route). [not built]
 - Quick-add defaults (today's date, last-used category and payment method).
-- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending).
+- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending). The recent-entries list on quick entry starts collapsed and opens with one tap: the screen is for entry first. [not built: ROADMAP step 10a]
 - No row limits per day, month or year.
 
 ## Phases
-- **Phase 1, core MVP (local, fake identity):** four screens (quick entry, review, ledger, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
+- **Phase 1, core MVP (local, fake identity):** five screens (quick entry, review, ledger, calendar, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first. Categories are seeded by hand per business. Step-by-step plan: `ROADMAP.md`.
 - **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack was chosen in Phase 1 (Supabase and Cloudflare, `DECISIONS.md`); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
-- **After handover:** calendar screen, then category management (create, edit, archive, fixed flag).
+- **After handover:** category management (create, edit, archive, fixed flag).
 
 ## Not now
 - Automated spreadsheet or CSV import. First imports are done by hand; a script is written later from real samples. Keep `source` and `external_id` columns for it.

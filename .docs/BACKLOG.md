@@ -5,7 +5,7 @@ Format: ID | when | task | Code or Docs. `when` is `next` (pull into the roadmap
 Rule: finished items are never deleted; move them to DONE at the bottom with the date.
 
 ## Open
-- CAL-01 | later | Calendar day notes or tags; decide the future of `business_calendar_context` (with the calendar screen) | Docs then code
+- CAL-01 | later | Calendar day notes or tags; decide the future of `business_calendar_context` (after the calendar screen, ROADMAP step 12b) | Docs then code
 - POL-01 | later | Global toasts and graceful API error fallbacks | Code
 - POL-04 | later | Load test with large seeded data | Code
 - DASH-01 | later | User-built dashboard numbers and saved layouts (presets first) | Code
