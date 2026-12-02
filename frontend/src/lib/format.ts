@@ -27,7 +27,16 @@ export function centsToAmount(cents: number): number {
 }
 
 export function formatCents(cents: number): string {
-  return currency.format(cents / 100).replace(/ /g, ' ');
+  return currency.format(cents / 100).replace(/\u00a0/g, ' ');
+}
+
+const plainDecimal = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export function formatCentsInput(cents: number): string {
+  return plainDecimal.format(cents / 100);
 }
 
 export function formatMoney(amount: number | string): string {
@@ -43,7 +52,7 @@ export function formatSignedMoney(amount: number | string, entryType: EntryType)
 }
 
 export function parseMoneyInput(input: string): number | null {
-  const cleaned = input.replace(/R\$/gi, '').replace(/[\s ]/g, '');
+  const cleaned = input.replace(/R\$/gi, '').replace(/[\s\u00a0]/g, '');
   if (!cleaned || /[^\d.,]/.test(cleaned)) return null;
 
   let whole: string;

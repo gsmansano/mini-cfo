@@ -6,7 +6,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 
 ## Product
 - An automated ledger notebook for very small businesses: fast, hard-to-break entry; five screens (quick entry, calendar, dashboard, ledger, review); a staff-entry approval layer. Roles: staff and owner (viewer deferred; no platform admin before validation, repairs via pgAdmin or an owner account). Order of work: `ROADMAP.md` (MVP: quick entry, review, ledger, dashboard; calendar and category management after handover). Expected scale: around ten small businesses on free-tier hosting. Goals in order: portfolio, the owner's mother's clinic, maybe a business. [built: core functions and API; UI mostly mock]
-- Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits (`product_scope.md`). [target]
+- Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits (`product_scope.md`). Quick entry: type toggle, BRL amount, category filtered by type, today's date, a fixed payment-method list (Pix by default; the API keeps free text), optional description that falls back to the category name, paid on the entry date; the user's last five entries below, with edit and a two-tap undo while they may still change it. Form rules live in `lib/entryForm.ts`. [built]
 - Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, backups, hosting, manual history import). Tenant isolation (scoped queries plus RLS) is Phase 1. [target]
 - Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (full list in `product_scope.md`). Real auth is Phase 2. [built]
 - Domain-agnostic: no vertical jargon in schema, core or generic API. [built]
@@ -28,17 +28,18 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Metrics count only rows with `approval_status = 'approved'` and `deleted_at IS NULL`. [built]
 - Staff-created entries start `pending`; owner entries start `approved`. Only the owner reviews via `PATCH /ledgers/:id/review`, which records `approved_by_user_id`. [built; `admin` is no longer a privileged role]
 - Review moves an entry only from `pending` to `approved` or `rejected`, and the decision is final; a second review returns 409. [built]
-- Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. [target: no edit or delete routes]
-- Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [built: no `DELETE` grant; soft-delete routes are a target]
-- Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner sends the entry's `updated_at` and gets 409 if it changed (compared to the millisecond). [built: review; staff edit routes do not exist yet]
+- Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business, and an owner edit keeps it `approved`. `PATCH /ledgers/:id` edits a fixed list of fields and `DELETE /ledgers/:id` soft-deletes; both are version-checked, and the rule lives in `core/finance/permissions.ts` (`entryChangeAccess`). Staff get 404 for someone else's entry and 409 for a reviewed one. [built]
+- Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [built]
+- Staff never change an approved entry; there is no auto-approve. Review is version-checked: the owner sends the entry's `updated_at` and gets 409 if it changed (compared to the millisecond). Edit and delete use the same version check. [built]
 - Every change to a ledger entry keeps its old values in `ledger_entry_history`, written by a database trigger (old row as JSON, who, when); only the owner reads it. [built]
 - Staff reach only quick entry: they cannot read analytics, calendar or ledger endpoints (`403`). [built for `/metrics`, `GET /ledgers` and review; calendar has no endpoint yet]
 - Every transaction carries `business_id` and an auditing `user_id`. [built]
 - Queries filter by the caller's `business_id`; an id from another business returns 404. [built]
-- Request validation uses Zod (`middleware/validate.ts`) with strict schemas next to the route (`routes/*.schema.ts`); IDs use `z.guid()` because the seed's IDs are not RFC-versioned. [built: `POST /ledgers` only]
+- Request validation uses Zod (`middleware/validate.ts`) with strict schemas next to the route (`routes/*.schema.ts`); IDs use `z.guid()` because the seed's IDs are not RFC-versioned. [built: `POST`, `PATCH` and `DELETE /ledgers`, `GET /ledgers/mine`]
 - Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built: routes, plus `notFound` and `onError` in `index.ts`]
+- `GET /ledgers/mine?limit=` (1 to 20, default 5) returns the caller's own latest entries for any role, with the category name; new routes return dates as `YYYY-MM-DD` text and amounts as decimal text. [built]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
-- Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema; `fetchCategories` returns only approved, non-deleted categories. [target]
+- Category CRUD beyond `GET /categories` and the owner's filtered ledger list are not built; category staging and soft delete exist in the schema; `fetchCategories` returns only approved, non-deleted categories. [target]
 - Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. Frontend unit tests (Vitest, `frontend/src/lib/`) also run in `npm test`. Database tests (`*.db.test.ts`, RLS) run separately with `npm run test:db` and need `make dev-db`. [built: the core tests pin the current formulas, which the dashboard settings function will replace]
 
 ## Frontend
@@ -48,9 +49,9 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - All API calls go through one client (`lib/api.ts`): base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), identity headers from role state, and the error contract parsed into an `ApiError`; `lib/errors.ts` maps error codes to PT-BR messages. [built]
 - Data comes through hooks in `src/hooks/` built on `useApiQuery` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`); staff hooks skip owner-only endpoints. [built: no page uses them yet]
 - Money is handled in integer cents and formatted in pt-BR (`lib/format.ts`: `+R$ 120,00`, `dd/mm/aaaa`); typed amounts are parsed from pt-BR input; "today" is the device's local date. [built]
-- Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. Routes: `/entry`, `/review`, `/ledger`, `/dashboard`; `/` redirects to `/entry`. Which role reaches which route lives in one place (`lib/navigation.ts`): the sidebar lists only the role's routes and `RoleGuard` sends staff elsewhere to `/entry`. This is a convenience; the API's `403` is the real check. [built: the four routes are placeholders; the review `(!)` is step 10]
+- Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. Routes: `/entry`, `/review`, `/ledger`, `/dashboard`; `/` redirects to `/entry`. Which role reaches which route lives in one place (`lib/navigation.ts`): the sidebar lists only the role's routes and `RoleGuard` sends staff elsewhere to `/entry`. This is a convenience; the API's `403` is the real check. [built: `/entry` is the real quick entry screen; the other three are placeholders; the review `(!)` is step 10]
 - Dev-only Role Switcher (sidebar footer) sets the mock role (`owner`, `staff`), saved in `localStorage`; the client sends that role's fixed fake `X-Business-Id` and `X-User-Id` (`lib/identity.ts`), and the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; the API's `X-User-Role` fallback remains but the frontend does not use it]
-- Layout is fluid and works on mobile browsers; below the `md` breakpoint the sidebar becomes a drawer opened from a top bar, so the page fills the screen. Quick entry is designed for phones first. [built: shell; target: quick entry]
+- Layout is fluid and works on mobile browsers; below the `md` breakpoint the sidebar becomes a drawer opened from a top bar, so the page fills the screen. Quick entry is designed for phones first. [built]
 - UI copy is PT-BR; code is English. [built]
 
 ## Data

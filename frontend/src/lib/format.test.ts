@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   centsToAmount,
+  formatCentsInput,
   formatDate,
   formatMoney,
   formatSignedMoney,
@@ -106,5 +107,13 @@ describe('dates', () => {
 
   it('uses the local date for today', () => {
     expect(todayISO(new Date(2026, 11, 2, 23, 30))).toBe('2026-12-02');
+  });
+});
+
+describe('formatCentsInput', () => {
+  it('formats cents for an editable field that parses back', () => {
+    expect(formatCentsInput(150000)).toBe('1.500,00');
+    expect(formatCentsInput(7)).toBe('0,07');
+    expect(parseMoneyInput(formatCentsInput(123456))).toBe(123456);
   });
 });

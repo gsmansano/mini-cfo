@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
-import { db, pool, withIdentity } from './client';
+import {
+  db,
+  fetchEntryForChange,
+  fetchOwnRecentEntries,
+  pool,
+  softDeleteLedgerEntry,
+  updateLedgerEntry,
+  withIdentity,
+} from './client';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -228,5 +236,67 @@ describe('deletes and history', () => {
         )
       )
     );
+  });
+});
+
+describe('entry edit and soft delete queries', () => {
+  const versionOf = async (id: string) =>
+    (await admin.query(`SELECT updated_at FROM ledger_entries WHERE id = $1`, [id])).rows[0].updated_at.toISOString();
+
+  const target = (id: string, version: string, userId = ids.staffA, onlyOwnPending = true) => ({
+    id,
+    businessId: ids.businessA,
+    userId,
+    version,
+    onlyOwnPending,
+  });
+
+  it('lists only the caller own entries, with dates and amounts as text', async () => {
+    const rows = await staffA(() => fetchOwnRecentEntries(ids.businessA, ids.staffA, 20));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.created_by_user_id === ids.staffA)).toBe(true);
+    expect(rows[0].competence_date).toBe('2026-06-01');
+    expect(typeof rows[0].amount).toBe('string');
+    expect(rows[0].category_name).toBe('RLS category');
+  });
+
+  it('edits a staff pending entry only with the current version', async () => {
+    const id = randomUUID();
+    await insertEntry(id, ids.businessA, ids.categoryA, ids.staffA, 'pending');
+    const version = await versionOf(id);
+
+    const stale = await staffA(() => updateLedgerEntry(target(id, '2000-01-01T00:00:00.000Z'), { amount: '42.50' }));
+    expect(stale).toBeNull();
+
+    const updated = await staffA(() => updateLedgerEntry(target(id, version), { amount: '42.50', payment_date: null }));
+    expect(updated).toMatchObject({ amount: '42.50', payment_date: null, approval_status: 'pending' });
+  });
+
+  it('refuses a staff edit or delete of an approved entry', async () => {
+    const version = await versionOf(ids.staffApprovedA);
+    expect(await staffA(() => updateLedgerEntry(target(ids.staffApprovedA, version), { description: 'x' }))).toBeNull();
+    expect(await staffA(() => softDeleteLedgerEntry(target(ids.staffApprovedA, version)))).toBeNull();
+  });
+
+  it('soft-deletes a pending entry, hides it and keeps its history', async () => {
+    const id = randomUUID();
+    await insertEntry(id, ids.businessA, ids.categoryA, ids.staffA, 'pending');
+    const version = await versionOf(id);
+    const deleted = await staffA(() => softDeleteLedgerEntry(target(id, version)));
+    expect(deleted?.id).toBe(id);
+
+    expect(await staffA(() => fetchEntryForChange(id, ids.businessA))).toBeNull();
+    const row = (await admin.query(`SELECT deleted_by_user_id FROM ledger_entries WHERE id = $1`, [id])).rows[0];
+    expect(row.deleted_by_user_id).toBe(ids.staffA);
+    const history = (await admin.query(`SELECT 1 FROM ledger_entry_history WHERE ledger_entry_id = $1`, [id])).rows;
+    expect(history).toHaveLength(1);
+  });
+
+  it('lets the owner edit an approved entry and keeps it approved', async () => {
+    const version = await versionOf(ids.staffApprovedA);
+    const updated = await ownerA(() =>
+      updateLedgerEntry(target(ids.staffApprovedA, version, ids.ownerA, false), { description: 'Corrigido' })
+    );
+    expect(updated).toMatchObject({ description: 'Corrigido', approval_status: 'approved' });
   });
 });

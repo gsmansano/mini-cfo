@@ -228,6 +228,136 @@ export async function fetchPendingLedgers(businessId: string): Promise<LedgerEnt
   return result.rows;
 }
 
+export type LedgerEntryView = {
+  id: string;
+  business_id: string;
+  category_id: string;
+  category_name: string | null;
+  description: string;
+  amount: string;
+  entry_type: 'inflow' | 'outflow';
+  payment_method: string;
+  competence_date: string;
+  payment_date: string | null;
+  approval_status: 'pending' | 'approved' | 'rejected';
+  created_by_user_id: string;
+  created_at: Date;
+  updated_at: Date;
+};
+
+const ENTRY_VIEW_COLUMNS = `
+  le.id, le.business_id, le.category_id, fc.name AS category_name, le.description,
+  le.amount::text AS amount, le.entry_type, le.payment_method,
+  le.competence_date::text AS competence_date, le.payment_date::text AS payment_date,
+  le.approval_status, le.created_by_user_id, le.created_at, le.updated_at`;
+
+export async function fetchOwnRecentEntries(
+  businessId: string,
+  userId: string,
+  limit: number
+): Promise<LedgerEntryView[]> {
+  const result = await db().query<LedgerEntryView>(
+    `SELECT ${ENTRY_VIEW_COLUMNS}
+     FROM ledger_entries le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id
+     WHERE le.business_id = $1 AND le.created_by_user_id = $2 AND le.deleted_at IS NULL
+     ORDER BY le.created_at DESC
+     LIMIT $3`,
+    [businessId, userId, limit]
+  );
+  return result.rows;
+}
+
+export type EntryForChange = {
+  created_by_user_id: string;
+  approval_status: 'pending' | 'approved' | 'rejected';
+  category_id: string;
+  entry_type: 'inflow' | 'outflow';
+  updated_at: Date;
+};
+
+export async function fetchEntryForChange(id: string, businessId: string): Promise<EntryForChange | null> {
+  const result = await db().query<EntryForChange>(
+    `SELECT created_by_user_id, approval_status, category_id, entry_type, updated_at
+     FROM ledger_entries
+     WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL`,
+    [id, businessId]
+  );
+  return result.rows[0] || null;
+}
+
+export const EDITABLE_ENTRY_COLUMNS = [
+  'category_id',
+  'description',
+  'amount',
+  'entry_type',
+  'payment_method',
+  'competence_date',
+  'payment_date',
+] as const;
+
+export type EditableEntryColumn = (typeof EDITABLE_ENTRY_COLUMNS)[number];
+
+export type EntryChangeTarget = {
+  id: string;
+  businessId: string;
+  userId: string;
+  version: string;
+  onlyOwnPending: boolean;
+};
+
+function changeTargetClause(firstParam: number): string {
+  const p = (offset: number) => `$${firstParam + offset}`;
+  return `le.id = ${p(0)} AND le.business_id = ${p(1)}
+     AND le.deleted_at IS NULL
+     AND date_trunc('milliseconds', le.updated_at) = ${p(2)}::timestamptz
+     AND (${p(3)}::boolean = false OR (le.created_by_user_id = ${p(4)} AND le.approval_status = 'pending'))`;
+}
+
+function changeTargetParams(target: EntryChangeTarget): unknown[] {
+  return [target.id, target.businessId, target.version, target.onlyOwnPending, target.userId];
+}
+
+export async function updateLedgerEntry(
+  target: EntryChangeTarget,
+  changes: Partial<Record<EditableEntryColumn, string | null>>
+): Promise<LedgerEntryView | null> {
+  const columns = EDITABLE_ENTRY_COLUMNS.filter((column) => column in changes);
+  const values = columns.map((column) => changes[column] ?? null);
+  const assignments = columns.map((column, index) => `${column} = $${index + 2}`);
+  const targetStart = columns.length + 2;
+
+  const result = await db().query<LedgerEntryView>(
+    `WITH changed AS (
+       UPDATE ledger_entries le
+       SET ${[...assignments, 'updated_by_user_id = $1', 'updated_at = NOW()'].join(', ')}
+       WHERE ${changeTargetClause(targetStart)}
+       RETURNING le.*
+     )
+     SELECT ${ENTRY_VIEW_COLUMNS}
+     FROM changed le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id`,
+    [target.userId, ...values, ...changeTargetParams(target)]
+  );
+  return result.rows[0] || null;
+}
+
+export async function softDeleteLedgerEntry(target: EntryChangeTarget): Promise<LedgerEntryView | null> {
+  const result = await db().query<LedgerEntryView>(
+    `WITH changed AS (
+       UPDATE ledger_entries le
+       SET deleted_at = NOW(), deleted_by_user_id = $1, updated_by_user_id = $1, updated_at = NOW()
+       WHERE ${changeTargetClause(2)}
+       RETURNING le.*
+     )
+     SELECT ${ENTRY_VIEW_COLUMNS}
+     FROM changed le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id`,
+    [target.userId, ...changeTargetParams(target)]
+  );
+  return result.rows[0] || null;
+}
+
 export type Membership = {
   id: string;
   user_id: string;

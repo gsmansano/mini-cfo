@@ -26,3 +26,26 @@ export const reviewLedgerEntrySchema = z.strictObject({
 });
 
 export type ReviewLedgerEntryInput = z.infer<typeof reviewLedgerEntrySchema>;
+
+const versionField = z.iso.datetime({ offset: true });
+
+export const updateLedgerEntrySchema = createLedgerEntrySchema
+  .partial()
+  .extend({ updated_at: versionField })
+  .refine((input) => Object.keys(input).some((key) => key !== 'updated_at'), {
+    message: 'At least one field must change',
+  });
+
+export type UpdateLedgerEntryInput = z.infer<typeof updateLedgerEntrySchema>;
+
+export const deleteLedgerEntrySchema = z.strictObject({
+  updated_at: versionField,
+});
+
+export type DeleteLedgerEntryInput = z.infer<typeof deleteLedgerEntrySchema>;
+
+export const recentEntriesQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(20).default(5),
+});
+
+export type RecentEntriesQuery = z.infer<typeof recentEntriesQuerySchema>;

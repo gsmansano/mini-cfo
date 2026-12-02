@@ -6,20 +6,81 @@ import {
   fetchActiveCategory,
   reviewPendingLedger,
   fetchLedgerEntryState,
+  fetchOwnRecentEntries,
+  fetchEntryForChange,
+  updateLedgerEntry,
+  softDeleteLedgerEntry,
+  EntryForChange,
+  EditableEntryColumn,
 } from '../db/client';
-import { determineInitialApprovalStatus, canReviewEntries } from '../core/finance/permissions';
-import { validateBody } from '../middleware/validate';
+import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
+import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import {
   createLedgerEntrySchema,
   CreateLedgerEntryInput,
   reviewLedgerEntrySchema,
   ReviewLedgerEntryInput,
+  updateLedgerEntrySchema,
+  UpdateLedgerEntryInput,
+  deleteLedgerEntrySchema,
+  DeleteLedgerEntryInput,
+  recentEntriesQuerySchema,
+  RecentEntriesQuery,
 } from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
 
 const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
+const entryNotFound = () => createError('NOT_FOUND', 'Entry not found');
+
+const isEntryId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
+
+type ChangeCheck =
+  | { ok: true; entry: EntryForChange }
+  | { ok: false; status: 403 | 404 | 409; body: ReturnType<typeof createError> };
+
+async function checkEntryChange(
+  id: string | undefined,
+  user: { userId: string; role: string; businessId: string }
+): Promise<ChangeCheck> {
+  if (!isEntryId(id)) {
+    return { ok: false, status: 404, body: entryNotFound() };
+  }
+  const entry = await fetchEntryForChange(id, user.businessId);
+  if (!entry) {
+    return { ok: false, status: 404, body: entryNotFound() };
+  }
+  const access = entryChangeAccess(user.role, user.userId, entry);
+  if (access === 'not_found') {
+    return { ok: false, status: 404, body: entryNotFound() };
+  }
+  if (access === 'forbidden') {
+    return { ok: false, status: 403, body: createError('FORBIDDEN', 'You cannot change this entry') };
+  }
+  if (access === 'locked') {
+    return {
+      ok: false,
+      status: 409,
+      body: createError('CONFLICT', 'Entry was already reviewed', { approval_status: entry.approval_status }),
+    };
+  }
+  return { ok: true, entry };
+}
+
+async function versionConflict(id: string, businessId: string) {
+  const current = await fetchLedgerEntryState(id, businessId);
+  if (!current) {
+    return { status: 404 as const, body: entryNotFound() };
+  }
+  return {
+    status: 409 as const,
+    body: createError('CONFLICT', 'Entry changed since it was loaded', {
+      approval_status: current.approval_status,
+      updated_at: current.updated_at,
+    }),
+  };
+}
 
 ledgersRoute.get('/', async (c) => {
   const user = c.get('user');
@@ -28,6 +89,13 @@ ledgersRoute.get('/', async (c) => {
   }
   const pendingEntries = await fetchPendingLedgers(user.businessId);
   return c.json(pendingEntries);
+});
+
+ledgersRoute.get('/mine', validateQuery(recentEntriesQuerySchema), async (c) => {
+  const user = c.get('user');
+  const { limit } = c.get('validatedQuery') as RecentEntriesQuery;
+  const entries = await fetchOwnRecentEntries(user.businessId, user.userId, limit);
+  return c.json(entries);
 });
 
 ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {
@@ -115,3 +183,84 @@ ledgersRoute.patch(
     );
   }
 );
+
+ledgersRoute.patch('/:id', validateBody(updateLedgerEntrySchema), async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const input = c.get('validatedBody') as UpdateLedgerEntryInput;
+
+  const check = await checkEntryChange(id, user);
+  if (!check.ok) {
+    return c.json(check.body, check.status);
+  }
+
+  const categoryId = input.category_id ?? check.entry.category_id;
+  const entryType = input.entry_type ?? check.entry.entry_type;
+  if (input.category_id !== undefined || input.entry_type !== undefined) {
+    const category = await fetchActiveCategory(categoryId, user.businessId);
+    if (!category) {
+      return c.json(
+        createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'category_id' }),
+        400
+      );
+    }
+    if (category.direction !== entryType) {
+      return c.json(
+        createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
+          field: 'entry_type',
+          expected: category.direction,
+        }),
+        400
+      );
+    }
+  }
+
+  const changes: Partial<Record<EditableEntryColumn, string | null>> = {};
+  if (input.category_id !== undefined) changes.category_id = input.category_id;
+  if (input.description !== undefined) changes.description = input.description;
+  if (input.amount !== undefined) changes.amount = input.amount.toFixed(2);
+  if (input.entry_type !== undefined) changes.entry_type = input.entry_type;
+  if (input.payment_method !== undefined) changes.payment_method = input.payment_method;
+  if (input.competence_date !== undefined) changes.competence_date = input.competence_date;
+  if (input.payment_date !== undefined) changes.payment_date = input.payment_date;
+
+  const updated = await updateLedgerEntry(
+    {
+      id: id as string,
+      businessId: user.businessId,
+      userId: user.userId,
+      version: input.updated_at,
+      onlyOwnPending: user.role !== 'owner',
+    },
+    changes
+  );
+  if (updated) {
+    return c.json(updated);
+  }
+  const conflict = await versionConflict(id as string, user.businessId);
+  return c.json(conflict.body, conflict.status);
+});
+
+ledgersRoute.delete('/:id', validateBody(deleteLedgerEntrySchema), async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const input = c.get('validatedBody') as DeleteLedgerEntryInput;
+
+  const check = await checkEntryChange(id, user);
+  if (!check.ok) {
+    return c.json(check.body, check.status);
+  }
+
+  const deleted = await softDeleteLedgerEntry({
+    id: id as string,
+    businessId: user.businessId,
+    userId: user.userId,
+    version: input.updated_at,
+    onlyOwnPending: user.role !== 'owner',
+  });
+  if (deleted) {
+    return c.json(deleted);
+  }
+  const conflict = await versionConflict(id as string, user.businessId);
+  return c.json(conflict.body, conflict.status);
+});
