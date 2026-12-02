@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TOKENS } from '@/design-system/tokens';
+import { RoleSwitcher } from '@/components/RoleSwitcher';
 
 export function Sidebar() {
   const [isDark, setIsDark] = useState(false);
@@ -51,6 +52,7 @@ export function Sidebar() {
         </Link>
       </nav>
       <div className={`pt-4 border-t ${TOKENS.colors.borderMuted} space-y-4`}>
+        <RoleSwitcher />
         <div className="flex items-center justify-between">
           <span className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>Modo Escuro</span>
           <label className="relative inline-flex items-center cursor-pointer">

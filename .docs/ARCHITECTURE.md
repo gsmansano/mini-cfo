@@ -39,15 +39,17 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Errors use one JSON contract: `{ "error": { "code", "message", "details" } }` (`utils/errors.ts`). [built: routes, plus `notFound` and `onError` in `index.ts`]
 - `GET /ledgers` uses strict offset/limit pagination. [target: today it returns the pending queue with no pagination]
 - Category CRUD beyond `GET /categories` and full ledger edit/delete routes are not built; category staging and soft delete exist in the schema; `fetchCategories` returns only approved, non-deleted categories. [target]
-- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. Database tests (`*.db.test.ts`, RLS) run separately with `npm run test:db` and need `make dev-db`. [built: the core tests pin the current formulas, which the dashboard settings function will replace]
+- Core unit tests with Vitest on `backend/src/core/`, as `*.test.ts` next to the code; `npm test` at the root. Frontend unit tests (Vitest, `frontend/src/lib/`) also run in `npm test`. Database tests (`*.db.test.ts`, RLS) run separately with `npm run test:db` and need `make dev-db`. [built: the core tests pin the current formulas, which the dashboard settings function will replace]
 
 ## Frontend
 - Next.js 14 App Router, TypeScript, Tailwind (`darkMode: 'class'`). [built]
-- Styles go only through `TOKENS` (`design-system/tokens.ts`) and the `<Card>` / `<Button>` primitives; no raw Tailwind strings in page layouts. [built]
+- Styles go only through `TOKENS` (`design-system/tokens.ts`) and the `<Card>`, `<Button>`, `<Field>`, `<Input>` and `<Select>` primitives; no raw Tailwind strings in page layouts. [built]
 - Theme is resolved by a blocking `<head>` script before hydration (no flash); choice is saved in `localStorage`. [built]
-- Data comes through hooks in `src/hooks/` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`). [built]
+- All API calls go through one client (`lib/api.ts`): base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), identity headers from role state, and the error contract parsed into an `ApiError`; `lib/errors.ts` maps error codes to PT-BR messages. [built]
+- Data comes through hooks in `src/hooks/` built on `useApiQuery` (`useCategories`, `useFinancialMetrics`, `useStagingQueue`); staff hooks skip owner-only endpoints. [built: no page uses them yet]
+- Money is handled in integer cents and formatted in pt-BR (`lib/format.ts`: `+R$ 120,00`, `dd/mm/aaaa`); typed amounts are parsed from pt-BR input; "today" is the device's local date. [built]
 - Five screens: quick entry (staff and owner), calendar (after handover), dashboard, ledger, review (owner, with a red `(!)` while entries are pending). Staff see only quick entry. [target: the sidebar has three links (Dashboard, Fila de Revisão, Analítico) into `app/mockpages/`]
-- Dev-only Role Switcher injects mock roles (`owner`, `staff`) into state and API headers. [target: not in the frontend; the API reads an `X-User-Role` header fallback]
+- Dev-only Role Switcher (sidebar footer) sets the mock role (`owner`, `staff`), saved in `localStorage`; the client sends that role's fixed fake `X-Business-Id` and `X-User-Id` (`lib/identity.ts`), and the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; the API's `X-User-Role` fallback remains but the frontend does not use it]
 - Layout is fluid and works on mobile browsers; quick entry is designed for phones first. [target]
 - UI copy is PT-BR; code is English. [built]
 

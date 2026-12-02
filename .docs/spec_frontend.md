@@ -31,12 +31,13 @@
 All layout wrappers exclusively consume the isolated design system to prevent styling leakage:
 - **`<Card>` Component**: Modular container implementing standardized padding, surface colors, and a CSS Grid `grid-template-rows` transition for buttery-smooth collapse interactions.
 - **`<Button>` Component**: Atomic action trigger mapping sizes and variants (`primary`, `danger`, `outline`) directly to unified `TOKENS`.
+- **`<Field>`, `<Input>`, `<Select>`**: `Field` renders the label, hint and error and wires `id`, `aria-invalid` and `aria-describedby` into the control inside it. Controls are 48px tall with 16px text (touch targets, no iOS zoom on focus); styles live in `TOKENS.forms`.
 - **FOUC Prevention**: An inline, synchronous `<head>` script instantly resolves local storage theme state before DOM hydration to eradicate light-to-dark flickering.
 
 ## 2. Role Masking
 - [target] Staff reach only the quick entry screen. The router hides and blocks every other screen for them.
 - Owner sees every screen (four in the MVP; calendar and category management after handover).
-- [target] Dev-only Role Switcher in the navigation injects mock roles (`owner`, `staff`) into global state and the `X-User-Role` API header. Not in the frontend yet.
+- Dev-only Role Switcher ("Perfil (dev)", sidebar footer) sets the mock role (`owner`, `staff`) in global state, saved in `localStorage`. API calls carry that role's fake `X-Business-Id` and `X-User-Id`; the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`.
 
 ## 3. Transaction Display Rules
 - Inflow and outflow lists are spacious chronological lines, not table grids.

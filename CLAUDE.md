@@ -39,7 +39,7 @@ Run from the repo root. `make help` lists everything.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
 - Lint: `npm run lint -w frontend` (`next lint`). No backend lint.
-- Tests: `npm test` (Vitest, `vitest run` in `backend/`), no database needed. `npm run test:db` runs the database tests (`*.db.test.ts`) against the local database; start it first with `make dev-db`. Test files sit next to the code and are excluded from the `tsc` build.
+- Tests: `npm test` (Vitest, `vitest run` in `backend/` then `frontend/`), no database needed. `npm run test:db` runs the database tests (`*.db.test.ts`) against the local database; start it first with `make dev-db`. Test files sit next to the code and are excluded from the `tsc` build.
 - API runs on port 8000.
 
 ## Architecture

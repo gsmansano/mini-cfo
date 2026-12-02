@@ -43,5 +43,16 @@ export const TOKENS = {
     thin: 'border',
     rounded: 'rounded-xl',
     roundedSm: 'rounded-lg',
-  }
+  },
+  forms: {
+    control: 'block w-full h-12 px-4 text-base rounded-lg border bg-white dark:bg-brand-bg-dark text-brand-text-light dark:text-brand-text-dark placeholder:text-brand-secondary-light dark:placeholder:text-brand-secondary-light/50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary-light dark:focus:ring-brand-primary-dark disabled:opacity-50 disabled:cursor-not-allowed',
+    controlBorder: 'border-brand-secondary-light dark:border-brand-secondary-dark/40',
+    controlInvalid: 'border-rose-400 dark:border-rose-700 focus:ring-rose-400 dark:focus:ring-rose-700',
+    select: 'appearance-none pr-10',
+    selectChevron: 'pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs text-brand-secondary-light dark:text-brand-secondary-light/60',
+    field: 'flex flex-col gap-1.5',
+    label: 'text-sm font-semibold',
+    hint: 'text-xs text-brand-secondary-light dark:text-brand-secondary-light/60',
+    error: 'text-xs font-medium text-rose-600 dark:text-rose-400',
+  },
 };
