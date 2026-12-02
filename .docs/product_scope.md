@@ -42,7 +42,7 @@ Also planned as presets: upcoming unpaid (next 7 days), fixed burn and runway (n
 Dropped: the closed-day and Sunday logic of the old productive average. "Average per day" is total divided by days in the period. A "productive" variant (days with revenue above zero) is optional.
 
 ## Future-dated and recurring entries
-Entries can be dated in the future and unpaid, for revenue and spending alike, which powers upcoming bills, expected income and runway. Recurring entries (define once, generate the expected entries) are a planned major time-saver, especially for bills. [not built: BACKLOG LED-FUT, LED-REC; quick entry today records every entry as paid on its entry date]
+Entries can be dated in the future and unpaid, for revenue and spending alike, which powers upcoming bills, expected income and runway. Recurring entries (define once, generate the expected entries) are a planned major time-saver, especially for bills. [not built: ROADMAP step 12a and after-MVP item 2; quick entry today records every entry as paid on its entry date]
 
 ## Entry quality
 Preventing bad input is a core requirement, not polish.

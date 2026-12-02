@@ -1,30 +1,35 @@
 # In development
 
-Updated: 2026-12-01. Work in flight only; loaded every session, keep it short.
+Updated: 2026-12-02. Work in flight only; loaded every session, keep it short.
 Plan: `ROADMAP.md` (17 steps to MVP, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- Stage A (steps 1 to 6) done. Steps 5 and 6 are on `feat/stage-a`, not yet merged; PR when the owner chooses.
+- Stage B (steps 7 to 10) built on `feat/stage-a`; the owner's Stage B check (phone-width staff entries, approve and reject, reload) is TBD.
+- Steps 5 to 10 are on `feat/stage-a`, not yet merged; PR when the owner chooses.
 
 ## Next up (max 3)
-- Step 7: frontend plumbing (API client, role state and dev Role Switcher, pt-BR formatting, input primitives).
-- Step 8: app shell (real routes, sidebar by role, `mockpages/` deleted).
-- Step 9: quick entry screen, mobile first.
+- Step 10a: possible-duplicate warning on quick entry (warn, never block).
+- Step 11: the owner's paginated, filtered `GET /ledgers` (edit and soft-delete routes already exist).
+- Step 12: ledger screen; then step 12a, future and unpaid entries, before Stage D.
 
 ## Blocked
 - None.
 
 ## Done recently
-- 2026-12-01: step 6, RLS enabled and forced on all business tables, `app_user` role without `DELETE`, per-request identity transaction, trigger-fed `ledger_entry_history`, 15 database tests in `npm run test:db`.
-- 2026-12-01: step 5, handover stack chosen: Supabase (Postgres and Auth) and Cloudflare (API and web); daily keep-alive from a Worker cron and a PC startup script, encrypted `pg_dump` from the PC; Supabase Pro when a business pays.
-- 2026-12-01: steps 1 to 4 merged to `main` in PR #2 (`adf8a87`).
+- 2026-12-02: roadmap additions approved: step 10a (duplicate warning), step 12a (future and unpaid entries), after-MVP item 2 (recurring entries).
+- 2026-12-02: step 10, review screen with approve, inline edit and two-tap reject; red `(!)` on Revisão and a dot on the phone menu.
+- 2026-12-02: step 9, quick entry screen; `GET /ledgers/mine`, `PATCH /ledgers/:id` and soft `DELETE /ledgers/:id` pulled forward from step 11.
+- 2026-12-02: steps 7 and 8, API client, dev Role Switcher, pt-BR formatting, form primitives, real routes and role-filtered shell; frontend tests in `npm test`.
+- 2026-12-01: steps 5 and 6, handover stack chosen; RLS, `app_user` and entry history.
 
 ## Repo state
-- `main` at `adf8a87`. Working branch `feat/stage-a` holds steps 5 and 6 plus this wrap (log `-7`), committed and pushed in this wrap.
-- After pulling: `make db-reset` (new migration), then `docker compose restart api` (hot reload missed the change, BACKLOG DEV-02).
-- Latest log: `.agents/logs/2026-12-01-7.md`.
+- `main` at `adf8a87`. Working branch `feat/stage-a` holds steps 5 to 10 plus both 2026-12-02 wraps, committed in the second wrap; not pushed.
+- `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container).
+- Local database holds three mock entries from live checks (BACKLOG DEV-03); `make db-reset` clears them.
+- Latest log: `.agents/logs/2026-12-02-2.md`.
 
 ## Active risks
 - Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients.
 - On Supabase, forced RLS may affect the seed and admin repairs if `postgres` does not bypass it (BACKLOG HND-01).
 - Nothing loads `.env`; the code defaults apply (BACKLOG DEV-ENV).
+- Every entry is recorded as paid on its entry date until step 12a; future bills cannot be entered as unpaid yet.

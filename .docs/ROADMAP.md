@@ -66,16 +66,20 @@ Sizes: S is under half a day, M is about a day, L is a few days.
    *Done when:* with the identity of business A, a raw `SELECT * FROM ledger_entries` without any `WHERE` returns only business A's rows, a hard `DELETE` fails, a staff `UPDATE` of an approved entry fails, any update leaves a history row, and these checks run in `npm test`.
 
 ### Stage B: The entry loop (first real slice)
-7. **Frontend plumbing** (M). An API client with the base URL from env, identity headers and error-contract parsing. Role state plus the dev Role Switcher (`owner`, `staff`). pt-BR money and date formatting. `Input`, `Select` and `Field` primitives in `design-system/`.
-8. **App shell** (S). Real English routes (`/entry`, `/review`, `/ledger`, `/dashboard`), sidebar filtered by role, staff redirected to `/entry`, `mockpages/` deleted (including Analítico). On a phone, navigation collapses so `/entry` fills the screen.
-9. **Quick entry screen, mobile first** (M). Designed for a phone at the counter first, then widened for desktop: one column, large touch targets, numeric keyboard for the amount, no horizontal scrolling. Today's date by default, category picker filtered by type, amount in BRL, validation messages, visible confirmation, the user's last few entries shown below with edit or undo while still `pending`.
-10. **Review screen** (S). Real pending queue with approve and reject, and a red `(!)` in the sidebar while anything is pending.
+7. **Frontend plumbing** (M) [done 2026-12-02]. An API client with the base URL from env, identity headers and error-contract parsing. Role state plus the dev Role Switcher (`owner`, `staff`). pt-BR money and date formatting. `Input`, `Select` and `Field` primitives in `design-system/`.
+8. **App shell** (S) [done 2026-12-02]. Real English routes (`/entry`, `/review`, `/ledger`, `/dashboard`), sidebar filtered by role, staff redirected to `/entry`, `mockpages/` deleted (including Analítico). On a phone, navigation collapses so `/entry` fills the screen.
+9. **Quick entry screen, mobile first** (M) [done 2026-12-02; pulled forward from step 11: `GET /ledgers/mine`, `PATCH /ledgers/:id`, `DELETE /ledgers/:id` (soft)]. Designed for a phone at the counter first, then widened for desktop: one column, large touch targets, numeric keyboard for the amount, no horizontal scrolling. Today's date by default, category picker filtered by type, amount in BRL, validation messages, visible confirmation, the user's last few entries shown below with edit or undo while still `pending`.
+10. **Review screen** (S) [done 2026-12-02; includes inline edit]. Real pending queue with approve and reject, and a red `(!)` in the sidebar while anything is pending.
     *Stage B done when:* on a phone browser as staff, add three entries; switch to owner, approve one and reject one; reload and the state persists.
+10a. **Possible-duplicate warning** (S, added 2026-12-02). Before saving, quick entry asks the API whether a non-deleted, non-rejected entry with the same amount, type and date already exists among those the caller can see (staff see only their own, which covers a shared staff login), and warns with "Salvar mesmo assim?" instead of blocking. A small route and tests, no migration.
+    *Done when:* entering the same amount, type and date twice shows the warning, and confirming saves the second entry.
 
 ### Stage C: Ledger (find and fix mistakes)
-11. **Ledger API** (M). `GET /ledgers` with pagination and filters (date range, text, category, type, status); `PATCH /ledgers/:id` to edit; `DELETE /ledgers/:id` as a soft delete that sets `deleted_at` and `deleted_by_user_id`. Edit and delete rights per decision 4. Optional: owner restore of a deleted entry.
+11. **Ledger API** (M) [partly done 2026-12-02: edit and soft-delete routes exist; left: the owner's paginated, filtered `GET /ledgers`, optional restore]. `GET /ledgers` with pagination and filters (date range, text, category, type, status); `PATCH /ledgers/:id` to edit; `DELETE /ledgers/:id` as a soft delete that sets `deleted_at` and `deleted_by_user_id`. Edit and delete rights per decision 4. Optional: owner restore of a deleted entry.
 12. **Ledger screen** (M). Notebook-style lines, search and filters (including a single day, which covers "what happened on day X" until the calendar exists), edit and delete with a confirmation. "Edit" in the review screen reuses this.
     *Done when:* find an entry by text and date range, correct its amount, delete another; the deleted one disappears from the ledger and the dashboard, and the audit columns show who did what.
+12a. **Future and unpaid entries** (M, added 2026-12-02; before Stage D so the metric engine knows paid from unpaid). Revenue and spending alike: a "not paid yet" option in quick entry (unpaid as an empty `payment_date`, to be confirmed before building), future dates allowed, an upcoming list (bills due, money expected) and a one-tap "mark as paid". Decide whether cash numbers count only paid entries. The owner sees this as an enormous time saver for bills.
+    *Done when:* a bill entered for next week as unpaid shows in the upcoming list, does not count as paid cash, and "mark as paid" moves it.
 
 ### Stage D: Dashboard (the owner's payoff)
 13. **Clinic spreadsheet session** (input, not code). Real categories (to seed by hand), which ones are fixed, and which numbers the owner actually checks.
@@ -91,6 +95,7 @@ Sizes: S is under half a day, M is about a day, L is a few days.
 
 ## After the MVP, in order
 1. **Handover** (makes the clinic pilot real): real auth wired into the RLS identity helpers (ask: `auth.ts`), hosting on the stack from step 5 (Supabase, Cloudflare), keep-alive (a Worker cron and a startup script on the owner's PC, each running a real query daily), an encrypted `pg_dump` backup from the PC script, the clinic's categories and a manual import of its spreadsheet history.
-2. **Calendar screen**: month grid with daily in/out totals and day, week and year switches; decide the future of `business_calendar_context`.
-3. **Category management**: the owner creates, edits and archives categories and sets the fixed flag.
-4. The rest lives in `BACKLOG.md` (recurring expenses, polish, viewer role, admin console).
+2. **Recurring entries** (added 2026-12-02; ideally before the clinic relies on the app) **(ask: migration)**. Revenue and spending alike (rent, salaries, subscriptions, monthly plans): define once (amount, category, day of month, start and optional end) and get the expected future entries as unpaid, built on step 12a. Decide generate-ahead vs generate-on-read, and how editing a template affects entries already generated.
+3. **Calendar screen**: month grid with daily in/out totals and day, week and year switches; decide the future of `business_calendar_context`.
+4. **Category management**: the owner creates, edits and archives categories and sets the fixed flag.
+5. The rest lives in `BACKLOG.md` (polish, viewer role, admin console).
