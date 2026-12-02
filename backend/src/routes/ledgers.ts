@@ -7,6 +7,7 @@ import {
   reviewPendingLedger,
   fetchLedgerEntryState,
   fetchOwnRecentEntries,
+  countPossibleDuplicates,
   fetchEntryForChange,
   updateLedgerEntry,
   softDeleteLedgerEntry,
@@ -27,6 +28,8 @@ import {
   DeleteLedgerEntryInput,
   recentEntriesQuerySchema,
   RecentEntriesQuery,
+  duplicateCheckQuerySchema,
+  DuplicateCheckQuery,
 } from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
@@ -96,6 +99,21 @@ ledgersRoute.get('/mine', validateQuery(recentEntriesQuerySchema), async (c) => 
   const { limit } = c.get('validatedQuery') as RecentEntriesQuery;
   const entries = await fetchOwnRecentEntries(user.businessId, user.userId, limit);
   return c.json(entries);
+});
+
+ledgersRoute.get('/duplicates', validateQuery(duplicateCheckQuerySchema), async (c) => {
+  const user = c.get('user');
+  const query = c.get('validatedQuery') as DuplicateCheckQuery;
+  const count = await countPossibleDuplicates({
+    businessId: user.businessId,
+    onlyCreatedBy: user.role === 'owner' ? null : user.userId,
+    amount: query.amount.toFixed(2),
+    entryType: query.entry_type,
+    competenceDate: query.competence_date,
+    categoryId: query.category_id,
+    description: query.description,
+  });
+  return c.json({ count });
 });
 
 ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {

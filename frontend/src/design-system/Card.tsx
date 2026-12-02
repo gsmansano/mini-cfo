@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { TOKENS } from './tokens';
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -19,31 +19,40 @@ export const Card: React.FC<CardProps> = ({
   className = '',
   ...props
 }) => {
+  const contentId = useId();
   const paddingClass = noPadding ? '' : TOKENS.spacing.paddingCard;
   const cardClasses = `${TOKENS.borders.thin} ${TOKENS.colors.border} ${TOKENS.colors.surface} ${TOKENS.borders.rounded} ${paddingClass} transition-all duration-200 ${TOKENS.colors.cardHover} ${className}`;
+  const collapsible = isCollapsible && Boolean(onToggleCollapse);
+  const showContent = !collapsible || !isCollapsed;
+  const headerSpacing = noPadding ? 'p-6 pb-4' : showContent ? 'mb-4' : '';
 
   return (
     <div className={cardClasses} {...props}>
-      {(title || isCollapsible) && (
-        <div className={`flex justify-between items-center ${noPadding ? 'p-6 pb-4' : 'mb-4'}`}>
-          {title && (
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-expanded={!isCollapsed}
+          aria-controls={showContent ? contentId : undefined}
+          className={`${TOKENS.card.toggle} ${headerSpacing}`}
+        >
+          <span className={TOKENS.typography.label}>{title}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className={`${TOKENS.card.chevron} ${isCollapsed ? '' : 'rotate-180'}`}
+          >
+            <path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      ) : (
+        title && (
+          <div className={`flex justify-between items-center ${headerSpacing}`}>
             <span className={TOKENS.typography.label}>{title}</span>
-          )}
-          {isCollapsible && onToggleCollapse && (
-            <button
-              onClick={onToggleCollapse}
-              className={`text-xs font-mono px-2 py-1 rounded transition-colors ${TOKENS.colors.cardToggle}`}
-            >
-              {isCollapsed ? '[▼]' : '[▲]'}
-            </button>
-          )}
-        </div>
+          </div>
+        )
       )}
-      <div className={`grid transition-all duration-200 ${isCollapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'}`}>
-        <div className="overflow-hidden">
-          {children}
-        </div>
-      </div>
+      {showContent && <div id={contentId}>{children}</div>}
     </div>
   );
 };

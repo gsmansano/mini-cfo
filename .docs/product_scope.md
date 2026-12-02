@@ -30,7 +30,7 @@ Two roles in the MVP. A read-only accountant (viewer) role is deferred.
 2. **Calendar** (owner): a month grid with daily totals; day, month and year views with easy moves between days, months and years. A day's entries show as notebook-style lines, and an add line on that day reuses the quick entry form with the date set. Designed for a PC screen first; it works on a phone but is not optimized for it. Staff have no calendar; they change the date on quick entry. [not built: ROADMAP step 12b, in the MVP]
 3. **Dashboard** (owner): customizable numbers. Starts from a fixed list of presets shared by everyone; user-built numbers come later.
 4. **Ledger** (owner): every entry as notebook-style text lines. Searchable and filterable. The owner edits and deletes entries here.
-5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red `(!)` while anything is pending. [open: owner to confirm this flow with real business owners]
+5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red alert icon while anything is pending. [open: owner to confirm this flow with real business owners]
 
 ## Dashboard model
 A dashboard number is a small setting: measure (total, average per day, count), flow (inflow, outflow, net), period (this week, month, quarter, year to date, last year, a specific month and year) and an optional category filter. One generic `core/` function evaluates any setting over approved entries.
@@ -49,7 +49,7 @@ Preventing bad input is a core requirement, not polish.
 - Category chosen from a picker, never free text.
 - Validated amount, date and entry type on every write (Zod on every route). [not built]
 - Quick-add defaults (today's date, last-used category and payment method).
-- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending). The recent-entries list on quick entry starts collapsed and opens with one tap: the screen is for entry first. [not built: ROADMAP step 10a]
+- Visible confirmation, and an easy undo or edit for just-entered rows (for staff, only while the entry is still pending). The recent-entries list on quick entry starts collapsed and opens with one tap: the screen is for entry first.
 - No row limits per day, month or year.
 
 ## Phases

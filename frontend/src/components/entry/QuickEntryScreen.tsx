@@ -24,15 +24,17 @@ function isStale(error: unknown): boolean {
 export function QuickEntryScreen() {
   const { role } = useRole();
   const { categories, isLoading: categoriesLoading, error: categoriesError } = useCategories();
-  const { entries, error: entriesError, isLoading: entriesLoading, refetch, createEntry, updateEntry, deleteEntry } =
+  const { entries, error: entriesError, isLoading: entriesLoading, refetch, findDuplicates, createEntry, updateEntry, deleteEntry } =
     useMyEntries();
   const [editing, setEditing] = useState<LedgerEntryView | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [recentOpen, setRecentOpen] = useState(false);
   const formRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setEditing(null);
     setNotice(null);
+    setRecentOpen(false);
   }, [role]);
 
   const categoryName = (id: string) => categories.find((category) => category.id === id)?.name;
@@ -102,6 +104,7 @@ export function QuickEntryScreen() {
             categoriesLoading={categoriesLoading}
             editing={editing}
             onCreate={handleCreate}
+            onFindDuplicates={findDuplicates}
             onUpdate={handleUpdate}
             onCancelEdit={() => setEditing(null)}
           />
@@ -119,7 +122,12 @@ export function QuickEntryScreen() {
         )}
       </div>
 
-      <Card title="Seus últimos lançamentos">
+      <Card
+        title="Seus últimos lançamentos"
+        isCollapsible
+        isCollapsed={!recentOpen}
+        onToggleCollapse={() => setRecentOpen((open) => !open)}
+      >
         <RecentEntries
           role={role}
           entries={entries}

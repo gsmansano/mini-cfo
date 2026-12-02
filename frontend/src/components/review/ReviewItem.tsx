@@ -2,14 +2,16 @@
 
 import { useState } from 'react';
 import { Button } from '@/design-system/Button';
+import { AlertIcon } from '@/design-system/AlertIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryPayload, LedgerEntryView, PendingEntryView } from '@/lib/entries';
+import { duplicateFlag } from '@/lib/entryForm';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import type { ReviewDecision } from '@/state/pending';
 
 interface ReviewItemProps {
-  entry: LedgerEntryView;
+  entry: PendingEntryView;
   categories: EntryCategory[];
   categoriesLoading: boolean;
   isEditing: boolean;
@@ -31,6 +33,7 @@ export function ReviewItem({
 }: ReviewItemProps) {
   const [busy, setBusy] = useState<ReviewDecision | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
+  const flag = duplicateFlag(entry.possible_duplicates);
 
   const decide = async (decision: ReviewDecision) => {
     if (decision === 'rejected' && !confirmingReject) {
@@ -56,6 +59,12 @@ export function ReviewItem({
             {entry.category_name && <span>· {entry.category_name}</span>}
             <span>· {entry.payment_method}</span>
           </div>
+          {flag && (
+            <p className={TOKENS.review.duplicate}>
+              <AlertIcon />
+              {flag}
+            </p>
+          )}
         </div>
         <span className={entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
           {formatSignedMoney(entry.amount, entry.entry_type)}

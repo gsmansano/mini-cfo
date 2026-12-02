@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import { duplicateCheckQuery } from '@/lib/entryForm';
 import { useApi } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
 
@@ -10,6 +11,12 @@ const RECENT_LIMIT = 5;
 export function useMyEntries() {
   const request = useApi();
   const { data, error, isLoading, refetch } = useApiQuery<LedgerEntryView[]>(`/ledgers/mine?limit=${RECENT_LIMIT}`);
+
+  const findDuplicates = useCallback(
+    async (payload: EntryPayload) =>
+      (await request<{ count: number }>(`/ledgers/duplicates?${duplicateCheckQuery(payload)}`)).count,
+    [request],
+  );
 
   const createEntry = useCallback(
     async (payload: EntryPayload) => {
@@ -48,5 +55,5 @@ export function useMyEntries() {
     [request, refetch],
   );
 
-  return { entries: data ?? [], error, isLoading, refetch, createEntry, updateEntry, deleteEntry };
+  return { entries: data ?? [], error, isLoading, refetch, findDuplicates, createEntry, updateEntry, deleteEntry };
 }

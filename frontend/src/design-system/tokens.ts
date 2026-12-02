@@ -24,7 +24,6 @@ export const TOKENS = {
     switchBgOn: 'peer-checked:bg-slate-900 dark:peer-checked:bg-slate-100',
     switchHandle: 'after:bg-white after:border-slate-300',
     cardHover: 'hover:border-slate-300 dark:hover:border-brand-secondary-dark/50',
-    cardToggle: 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 dark:bg-brand-secondary-dark/20 dark:text-brand-text-dark dark:border-brand-secondary-dark/40 dark:hover:bg-brand-secondary-dark/40',
   },
   typography: {
     title: 'text-3xl font-bold tracking-tight',
@@ -58,8 +57,15 @@ export const TOKENS = {
     navItem: 'flex items-center px-4 py-3 rounded-md',
     navItemActive: 'bg-slate-100 dark:bg-slate-800 font-semibold',
     pageHeader: 'border-b pb-4 md:pb-6 mb-6 md:mb-10',
-    navAlert: 'ml-auto font-bold text-rose-600 dark:text-rose-400',
+    navAlert: 'ml-auto inline-flex items-center text-rose-600 dark:text-rose-400',
     menuAlert: 'absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-rose-500',
+  },
+  icons: {
+    alert: 'h-4 w-4 shrink-0',
+  },
+  card: {
+    toggle: 'w-full py-1 flex justify-between items-center gap-3 text-left rounded-lg transition-colors hover:bg-slate-50 dark:hover:bg-brand-secondary-dark/20 focus:outline-none focus:ring-2 focus:ring-brand-primary-light dark:focus:ring-brand-primary-dark',
+    chevron: 'h-5 w-5 shrink-0 transition-transform duration-200 text-brand-secondary-light dark:text-brand-secondary-light/60',
   },
   entry: {
     screen: 'max-w-xl mx-auto space-y-8',
@@ -81,6 +87,7 @@ export const TOKENS = {
     amountOutflow: 'font-bold whitespace-nowrap text-rose-600 dark:text-rose-400',
   },
   review: {
+    duplicate: 'mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-200',
     actions: 'grid grid-cols-1 sm:grid-cols-3 gap-2',
   },
   status: {
@@ -93,6 +100,7 @@ export const TOKENS = {
     base: 'rounded-lg border px-4 py-3 text-sm',
     success: 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/20 dark:border-emerald-900 dark:text-emerald-300',
     error: 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/20 dark:border-rose-900 dark:text-rose-300',
+    warning: 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-200',
   },
   forms: {
     control: 'block w-full h-12 px-4 text-base rounded-lg border bg-white dark:bg-brand-bg-dark text-brand-text-light dark:text-brand-text-dark placeholder:text-brand-secondary-light dark:placeholder:text-brand-secondary-light/50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary-light dark:focus:ring-brand-primary-dark disabled:opacity-50 disabled:cursor-not-allowed',

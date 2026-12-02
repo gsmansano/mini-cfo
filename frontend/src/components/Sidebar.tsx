@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { AlertIcon } from '@/design-system/AlertIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -51,7 +52,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               {item.label}
               {item.href === REVIEW_PATH && count > 0 && (
                 <span className={TOKENS.layout.navAlert}>
-                  <span aria-hidden="true">(!)</span>
+                  <AlertIcon />
                   <span className="sr-only">{`${count} pendente${count === 1 ? '' : 's'}`}</span>
                 </span>
               )}

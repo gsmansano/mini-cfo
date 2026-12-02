@@ -20,6 +20,10 @@ export interface LedgerEntryView {
   updated_at: string;
 }
 
+export interface PendingEntryView extends LedgerEntryView {
+  possible_duplicates: number;
+}
+
 export interface EntryPayload {
   category_id: string;
   description: string;

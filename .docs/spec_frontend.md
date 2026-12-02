@@ -29,7 +29,7 @@
 
 ### Design System Primitives
 All layout wrappers exclusively consume the isolated design system to prevent styling leakage:
-- **`<Card>` Component**: Modular container implementing standardized padding, surface colors, and a CSS Grid `grid-template-rows` transition for buttery-smooth collapse interactions.
+- **`<Card>` Component**: Modular container implementing standardized padding and surface colors. A collapsible card's whole header is one button (`aria-expanded`, rotating chevron); collapsed content is not rendered, so hidden controls cannot take focus.
 - **`<Button>` Component**: Atomic action trigger mapping sizes and variants (`primary`, `danger`, `outline`) directly to unified `TOKENS`.
 - **`<Field>`, `<Input>`, `<Select>`**: `Field` renders the label, hint and error and wires `id`, `aria-invalid` and `aria-describedby` into the control inside it. Controls are 48px tall with 16px text (touch targets, no iOS zoom on focus); styles live in `TOKENS.forms`.
 - **FOUC Prevention**: An inline, synchronous `<head>` script instantly resolves local storage theme state before DOM hydration to eradicate light-to-dark flickering.
@@ -47,10 +47,10 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 ## 4. Screens
 Behavior and scope live in `product_scope.md`; this section holds layout intent.
 
-1. **Quick entry** (staff and owner): mobile first. One focused single-column form designed for a phone at the counter, then widened for desktop; large touch targets; numeric keyboard for the amount; no horizontal scrolling. Date defaults to today; category picker; amount and type; immediate confirmation. "Seus últimos lançamentos" sits below the form, collapsed by default, and opens with one tap. [target: collapse, step 10a]
+1. **Quick entry** (staff and owner): mobile first. One focused single-column form designed for a phone at the counter, then widened for desktop; large touch targets; numeric keyboard for the amount; no horizontal scrolling. Date defaults to today; category picker; amount and type; immediate confirmation. "Seus últimos lançamentos" sits below the form, collapsed by default, and opens with one tap.
 2. **Calendar** (owner, in the MVP, ROADMAP step 12b): month grid by default with each day's in and out totals, and a day, month and year switch (no week view). Previous and next buttons, "Hoje", and a quick jump to a day, month or year. Selecting a day shows its entries as notebook-style lines like the ledger (no table grid) with an add line at the bottom that reuses the quick entry form with the date set to that day. Designed for a PC first; on a phone it works but is not optimized. Optional cell shading by revenue vs cost. [target]
 3. **Dashboard** (owner): a grid of `<Card>` numbers from the preset list with a period selector (week, month, quarter, year to date, last year, specific month). A runway chart is a later preset.
 4. **Ledger** (owner): notebook-style lines, newest first or by date, with search and filters and pagination.
-5. **Review** (owner): pending staff entries, oldest first, with approve, edit (the quick entry form, inline; the entry stays pending) and reject (two taps, because a decision is final). The navigation shows a red `(!)` on Revisão while any are pending, and the phone menu button shows a red dot. The entry's author is not shown, by decision: businesses have one to three users and staff may share a login. [built]
+5. **Review** (owner): pending staff entries, oldest first, with approve, edit (the quick entry form, inline; the entry stays pending) and reject (two taps, because a decision is final). The navigation shows a red alert icon on Revisão while any are pending, and the phone menu button shows a red dot. A pending entry that may duplicate another shows an amber "Possível duplicado" tag with the same alert icon; approving stays allowed. The entry's author is not shown, by decision: businesses have one to three users and staff may share a login. [built]
 
 Categories management (create, edit, fixed-expense flag) is reachable by the owner; it comes after the MVP (`ROADMAP.md`) and its place in the navigation is undecided; until then categories are seeded by hand. System fallback categories ("Entrada Geral", "Saída Geral") would render disabled; they are not in the schema or the seed yet. [target: undecided]

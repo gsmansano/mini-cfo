@@ -8,6 +8,7 @@ vi.mock('../db/client', () => ({
   reviewPendingLedger: vi.fn(),
   fetchLedgerEntryState: vi.fn(),
   fetchOwnRecentEntries: vi.fn(),
+  countPossibleDuplicates: vi.fn(),
   fetchEntryForChange: vi.fn(),
   updateLedgerEntry: vi.fn(),
   softDeleteLedgerEntry: vi.fn(),
@@ -20,6 +21,7 @@ import {
   insertLedgerEntry,
   reviewPendingLedger,
   fetchOwnRecentEntries,
+  countPossibleDuplicates,
   fetchEntryForChange,
   updateLedgerEntry,
   softDeleteLedgerEntry,
@@ -297,6 +299,63 @@ describe('GET /ledgers/mine', () => {
       expect(res.status).toBe(400);
     }
     expect((await buildApp('staff').request('/ledgers/mine?user=x')).status).toBe(400);
+  });
+});
+
+describe('GET /ledgers/duplicates', () => {
+  const base = { amount: '150.5', entry_type: 'inflow', competence_date: '2026-06-01', category_id: CATEGORY_ID, description: '  Pão  ' };
+  const url = (params: Record<string, string>) => `/ledgers/duplicates?${new URLSearchParams(params).toString()}`;
+  const without = (key: string) => Object.fromEntries(Object.entries(base).filter(([k]) => k !== key));
+
+  beforeEach(() => {
+    vi.mocked(countPossibleDuplicates).mockReset().mockResolvedValue(0);
+  });
+
+  it('limits staff to their own entries and passes every match field', async () => {
+    const res = await buildApp('staff').request(url(base));
+    expect(res.status).toBe(200);
+    expect(countPossibleDuplicates).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      onlyCreatedBy: USER_ID,
+      amount: '150.50',
+      entryType: 'inflow',
+      competenceDate: '2026-06-01',
+      categoryId: CATEGORY_ID,
+      description: 'Pão',
+    });
+  });
+
+  it('checks the whole business for the owner', async () => {
+    const res = await buildApp('owner').request(url(base));
+    expect(res.status).toBe(200);
+    expect(vi.mocked(countPossibleDuplicates).mock.calls[0][0].onlyCreatedBy).toBeNull();
+  });
+
+  it('returns only a count', async () => {
+    vi.mocked(countPossibleDuplicates).mockResolvedValue(3);
+    const res = await buildApp('staff').request(url(base));
+    expect(await res.json()).toEqual({ count: 3 });
+  });
+
+  it('rejects bad, missing or extra parameters', async () => {
+    const bad = [
+      { ...base, amount: '0' },
+      { ...base, amount: '1.234' },
+      { ...base, amount: 'abc' },
+      { ...base, entry_type: 'both' },
+      { ...base, competence_date: '2026-13-01' },
+      { ...base, category_id: 'not-an-id' },
+      { ...base, description: '   ' },
+      { ...base, description: 'x'.repeat(256) },
+      without('category_id'),
+      without('description'),
+      { ...base, business_id: BUSINESS_ID },
+    ];
+    for (const params of bad) {
+      const res = await buildApp('staff').request(url(params));
+      expect(res.status, JSON.stringify(params)).toBe(400);
+    }
+    expect(countPossibleDuplicates).not.toHaveBeenCalled();
   });
 });
 

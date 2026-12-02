@@ -259,9 +259,59 @@ export async function fetchOwnRecentEntries(
   return result.rows;
 }
 
-export async function fetchPendingLedgers(businessId: string): Promise<LedgerEntryView[]> {
-  const result = await db().query<LedgerEntryView>(
-    `SELECT ${ENTRY_VIEW_COLUMNS}
+export type DuplicateCheck = {
+  businessId: string;
+  onlyCreatedBy: string | null;
+  amount: string;
+  entryType: 'inflow' | 'outflow';
+  competenceDate: string;
+  categoryId: string;
+  description: string;
+};
+
+export async function countPossibleDuplicates(check: DuplicateCheck): Promise<number> {
+  const result = await db().query<{ count: number }>(
+    `SELECT count(*)::int AS count
+     FROM ledger_entries le
+     WHERE le.business_id = $1
+       AND le.deleted_at IS NULL
+       AND le.approval_status <> 'rejected'
+       AND le.amount = $2::numeric
+       AND le.entry_type = $3
+       AND le.competence_date = $4::date
+       AND le.category_id = $5
+       AND ($6::uuid IS NULL OR le.created_by_user_id = $6::uuid)
+       AND (le.entry_type = 'outflow' OR app.descriptions_match(le.description, $7))`,
+    [
+      check.businessId,
+      check.amount,
+      check.entryType,
+      check.competenceDate,
+      check.categoryId,
+      check.onlyCreatedBy,
+      check.description,
+    ]
+  );
+  return result.rows[0]?.count ?? 0;
+}
+
+export type PendingEntryView = LedgerEntryView & { possible_duplicates: number };
+
+export async function fetchPendingLedgers(businessId: string): Promise<PendingEntryView[]> {
+  const result = await db().query<PendingEntryView>(
+    `SELECT ${ENTRY_VIEW_COLUMNS},
+       (SELECT count(*)::int
+        FROM ledger_entries d
+        WHERE d.business_id = le.business_id
+          AND d.id <> le.id
+          AND d.deleted_at IS NULL
+          AND d.approval_status <> 'rejected'
+          AND d.amount = le.amount
+          AND d.entry_type = le.entry_type
+          AND d.competence_date = le.competence_date
+          AND d.category_id = le.category_id
+          AND (le.entry_type = 'outflow' OR app.descriptions_match(d.description, le.description))
+       ) AS possible_duplicates
      FROM ledger_entries le
      LEFT JOIN financial_categories fc ON fc.id = le.category_id
      WHERE le.business_id = $1 AND le.approval_status = 'pending' AND le.deleted_at IS NULL

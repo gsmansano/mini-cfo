@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { LedgerEntryView } from './entries';
 import {
   buildEntryChanges,
+  duplicateCheckQuery,
+  duplicateFlag,
+  duplicateWarning,
   emptyEntryForm,
   entryToFormState,
   paymentMethodsFor,
@@ -140,5 +143,45 @@ describe('paymentMethodsFor', () => {
     expect(methods).toContain('Cartão Crédito');
     expect(validateEntryForm(filled({ paymentMethod: 'Cartão Crédito' }), categories, methods).ok).toBe(true);
     expect(paymentMethodsFor('Pix')).toHaveLength(6);
+  });
+});
+
+describe('duplicate check', () => {
+  const payload = {
+    amount: 150.5,
+    entry_type: 'inflow' as const,
+    competence_date: '2026-12-01',
+    category_id: 'cat-in',
+    description: 'Pão francês',
+  };
+
+  it('sends every match field, amount with two decimals', () => {
+    const params = new URLSearchParams(duplicateCheckQuery(payload));
+    expect(Object.fromEntries(params)).toEqual({
+      amount: '150.50',
+      entry_type: 'inflow',
+      competence_date: '2026-12-01',
+      category_id: 'cat-in',
+      description: 'Pão francês',
+    });
+  });
+
+  it('has no warning without matches', () => {
+    expect(duplicateWarning(0, payload, 'Serviço')).toBeNull();
+    expect(duplicateFlag(0)).toBeNull();
+  });
+
+  it('uses the singular for one match', () => {
+    expect(duplicateWarning(1, payload, 'Serviço')).toBe(
+      'Já existe 1 lançamento igual ou parecido de R$ 150,50 em Serviço no dia 01/12/2026. Salvar mesmo assim?',
+    );
+    expect(duplicateFlag(1)).toBe('Possível duplicado: igual ou parecido com 1 lançamento.');
+  });
+
+  it('uses the plural and the true count for more', () => {
+    expect(duplicateWarning(3, { ...payload, entry_type: 'outflow' })).toBe(
+      'Já existem 3 lançamentos iguais ou parecidos de R$ 150,50 no dia 01/12/2026. Salvar mesmo assim?',
+    );
+    expect(duplicateFlag(12)).toBe('Possível duplicado: igual ou parecido com 12 lançamentos.');
   });
 });

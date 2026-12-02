@@ -49,3 +49,17 @@ export const recentEntriesQuerySchema = z.strictObject({
 });
 
 export type RecentEntriesQuery = z.infer<typeof recentEntriesQuerySchema>;
+
+export const duplicateCheckQuerySchema = z.strictObject({
+  amount: z.coerce
+    .number()
+    .positive()
+    .max(MAX_AMOUNT)
+    .refine(hasAtMostTwoDecimals, { message: 'Amount must have at most two decimal places' }),
+  entry_type: z.enum(['inflow', 'outflow']),
+  competence_date: z.iso.date(),
+  category_id: z.guid(),
+  description: z.string().trim().min(1).max(255),
+});
+
+export type DuplicateCheckQuery = z.infer<typeof duplicateCheckQuerySchema>;

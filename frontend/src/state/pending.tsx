@@ -3,13 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { useApiQuery } from '@/hooks/useApiQuery';
 import type { ApiError } from '@/lib/api';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryPayload, LedgerEntryView, PendingEntryView } from '@/lib/entries';
 import { useApi, useRole } from '@/state/role';
 
 export type ReviewDecision = 'approved' | 'rejected';
 
 type PendingState = {
-  entries: LedgerEntryView[];
+  entries: PendingEntryView[];
   count: number;
   isEnabled: boolean;
   isLoading: boolean;
@@ -25,7 +25,7 @@ export function PendingQueueProvider({ children }: { children: React.ReactNode }
   const { role } = useRole();
   const request = useApi();
   const isEnabled = role === 'owner';
-  const { data, error, isLoading, refetch } = useApiQuery<LedgerEntryView[]>('/ledgers', { enabled: isEnabled });
+  const { data, error, isLoading, refetch } = useApiQuery<PendingEntryView[]>('/ledgers', { enabled: isEnabled });
 
   useEffect(() => {
     if (!isEnabled) return;

@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api';
 import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
 import {
   buildEntryChanges,
+  duplicateWarning,
   emptyEntryForm,
   entryToFormState,
   MAX_DESCRIPTION_LENGTH,
@@ -32,6 +33,7 @@ interface QuickEntryFormProps {
   categoriesLoading: boolean;
   editing: LedgerEntryView | null;
   onCreate: (payload: EntryPayload) => Promise<void>;
+  onFindDuplicates?: (payload: EntryPayload) => Promise<number>;
   onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
   onCancelEdit: () => void;
 }
@@ -54,6 +56,7 @@ export function QuickEntryForm({
   categoriesLoading,
   editing,
   onCreate,
+  onFindDuplicates,
   onUpdate,
   onCancelEdit,
 }: QuickEntryFormProps) {
@@ -62,6 +65,7 @@ export function QuickEntryForm({
   );
   const [errors, setErrors] = useState<EntryFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
@@ -71,10 +75,12 @@ export function QuickEntryForm({
 
   const update = <K extends keyof EntryFormState>(key: K, value: EntryFormState[K]) => {
     setState((current) => ({ ...current, [key]: value }));
+    setDuplicate(null);
     if (key in errors) setErrors((current) => ({ ...current, [key]: undefined }));
   };
 
   const changeType = (entryType: EntryType) => {
+    setDuplicate(null);
     setState((current) => {
       const category = categories.find((option) => option.id === current.categoryId);
       const categoryId = category && category.direction === entryType ? current.categoryId : '';
@@ -113,7 +119,17 @@ export function QuickEntryForm({
         await onUpdate(editing, changes);
         return;
       }
+      if (!duplicate && onFindDuplicates) {
+        const count = await onFindDuplicates(result.payload).catch(() => 0);
+        const categoryName = categories.find((option) => option.id === result.payload.category_id)?.name;
+        const warning = duplicateWarning(count, result.payload, categoryName);
+        if (warning) {
+          setDuplicate(warning);
+          return;
+        }
+      }
       await onCreate(result.payload);
+      setDuplicate(null);
       setState((current) => ({ ...current, amount: '', description: '' }));
       amountRef.current?.focus();
     } catch (error) {
@@ -187,6 +203,12 @@ export function QuickEntryForm({
         />
       </Field>
 
+      {duplicate && (
+        <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>
+          {duplicate}
+        </p>
+      )}
+
       {formError && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           {formError}
@@ -200,7 +222,7 @@ export function QuickEntryForm({
           </Button>
         )}
         <Button type="submit" size="lg" fullWidth disabled={isSaving || categoriesLoading}>
-          {isSaving ? 'Salvando...' : editing ? 'Salvar alterações' : 'Salvar lançamento'}
+          {isSaving ? 'Salvando...' : editing ? 'Salvar alterações' : duplicate ? 'Salvar mesmo assim' : 'Salvar lançamento'}
         </Button>
       </div>
     </form>

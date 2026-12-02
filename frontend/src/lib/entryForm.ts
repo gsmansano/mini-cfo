@@ -1,4 +1,13 @@
-import { centsToAmount, formatCentsInput, isValidISODate, parseMoneyInput, toCents, type EntryType } from './format';
+import {
+  centsToAmount,
+  formatCentsInput,
+  formatDate,
+  formatMoney,
+  isValidISODate,
+  parseMoneyInput,
+  toCents,
+  type EntryType,
+} from './format';
 import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryPayload, type LedgerEntryView } from './entries';
 
 export const MAX_DESCRIPTION_LENGTH = 255;
@@ -110,4 +119,31 @@ export function buildEntryChanges(original: LedgerEntryView, payload: EntryPaylo
     if (original.payment_date?.slice(0, 10) === originalDate) changes.payment_date = payload.competence_date;
   }
   return changes;
+}
+
+type DuplicateFields = Pick<EntryPayload, 'amount' | 'entry_type' | 'competence_date' | 'category_id' | 'description'>;
+
+export function duplicateCheckQuery(payload: DuplicateFields): string {
+  const params = new URLSearchParams({
+    amount: (Math.round(payload.amount * 100) / 100).toFixed(2),
+    entry_type: payload.entry_type,
+    competence_date: payload.competence_date,
+    category_id: payload.category_id,
+    description: payload.description,
+  });
+  return params.toString();
+}
+
+export function duplicateWarning(count: number, payload: DuplicateFields, categoryName?: string): string | null {
+  if (count < 1) return null;
+  const lead = count === 1 ? 'Já existe 1 lançamento igual ou parecido' : `Já existem ${count} lançamentos iguais ou parecidos`;
+  const category = categoryName ? ` em ${categoryName}` : '';
+  return `${lead} de ${formatMoney(payload.amount)}${category} no dia ${formatDate(payload.competence_date)}. Salvar mesmo assim?`;
+}
+
+export function duplicateFlag(count: number): string | null {
+  if (count < 1) return null;
+  return count === 1
+    ? 'Possível duplicado: igual ou parecido com 1 lançamento.'
+    : `Possível duplicado: igual ou parecido com ${count} lançamentos.`;
 }
