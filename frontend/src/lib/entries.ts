@@ -4,11 +4,22 @@ import type { Role } from './identity';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
+export type ExpenseType = 'fixed' | 'variable' | 'exceptional';
+
+export const EXPENSE_TYPES: readonly ExpenseType[] = ['fixed', 'variable', 'exceptional'];
+
+export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
+  fixed: 'Fixa',
+  variable: 'Variável',
+  exceptional: 'Excepcional',
+};
+
 export interface EntryItemView {
   id: string;
   category_id: string;
   category_name: string | null;
   amount: string;
+  expense_type: ExpenseType | null;
 }
 
 export interface EntryPaymentView {
@@ -41,6 +52,7 @@ export interface EntryItemPayload {
   id?: string;
   category_id: string;
   amount: number;
+  expense_type?: ExpenseType;
 }
 
 export interface EntryPaymentPayload {

@@ -8,7 +8,7 @@ import {
   toCents,
   type EntryType,
 } from './format';
-import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryGroupView, type EntryPayload } from './entries';
+import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryGroupView, type EntryPayload, type ExpenseType } from './entries';
 
 export const MAX_DESCRIPTION_LENGTH = 255;
 export const MAX_ITEM_LINES = 20;
@@ -21,6 +21,7 @@ export interface ItemLine {
   id?: string;
   categoryId: string;
   amount: string;
+  expenseType: ExpenseType | '';
 }
 
 export interface PaymentLine {
@@ -54,6 +55,11 @@ export interface CategoryOption {
   id: string;
   name: string;
   direction: EntryType;
+  expense_type?: ExpenseType | null;
+}
+
+export function categoryExpenseType(categoryId: string, categories: CategoryOption[]): ExpenseType | '' {
+  return categories.find((option) => option.id === categoryId)?.expense_type ?? '';
 }
 
 export type EntryFormResult = { ok: true; payload: EntryPayload } | { ok: false; errors: EntryFormErrors };
@@ -61,7 +67,7 @@ export type EntryFormResult = { ok: true; payload: EntryPayload } | { ok: false;
 let lineCounter = 0;
 const nextKey = () => `line-${++lineCounter}`;
 
-export const emptyItemLine = (): ItemLine => ({ key: nextKey(), categoryId: '', amount: '' });
+export const emptyItemLine = (): ItemLine => ({ key: nextKey(), categoryId: '', amount: '', expenseType: '' });
 export const emptyPaymentLine = (method: string = DEFAULT_PAYMENT_METHOD): PaymentLine => ({
   key: nextKey(),
   method,
@@ -111,6 +117,7 @@ export function entryToFormState(entry: EntryGroupView): EntryFormState {
       id: item.id,
       categoryId: item.category_id,
       amount: centsInput(item.amount),
+      expenseType: item.expense_type ?? '',
     })),
     payments:
       entry.payments.length > 0
@@ -235,11 +242,15 @@ export function validateEntryForm(
       entry_type: state.entryType,
       competence_date: state.date,
       payment_date: paymentDateOf(state),
-      items: items.map(({ line, cents, category }) => ({
-        ...(line.id ? { id: line.id } : {}),
-        category_id: category!.id,
-        amount: centsToAmount(cents as number),
-      })),
+      items: items.map(({ line, cents, category }) => {
+        const expenseType = state.entryType === 'outflow' ? line.expenseType || category!.expense_type || null : null;
+        return {
+          ...(line.id ? { id: line.id } : {}),
+          category_id: category!.id,
+          amount: centsToAmount(cents as number),
+          ...(expenseType ? { expense_type: expenseType } : {}),
+        };
+      }),
       payments: payments.map(({ line, cents }) => ({
         payment_method: line.method,
         amount: centsToAmount(cents as number),
@@ -305,7 +316,12 @@ export function isSameEntry(original: EntryGroupView, payload: EntryPayload): bo
     payload.items.length === original.items.length &&
     payload.items.every((item, index) => {
       const stored = original.items[index];
-      return item.id === stored.id && item.category_id === stored.category_id && centsOf(item.amount) === centsOf(stored.amount);
+      return (
+        item.id === stored.id &&
+        item.category_id === stored.category_id &&
+        centsOf(item.amount) === centsOf(stored.amount) &&
+        (item.expense_type ?? null) === (stored.expense_type ?? null)
+      );
     }) &&
     payload.payments.length === original.payments.length &&
     payload.payments.every((payment, index) => {

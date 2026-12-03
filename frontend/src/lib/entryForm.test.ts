@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemsLabel, markPaidLabel, openState, paidOnLabel, paymentsLabel, type EntryGroupView } from './entries';
 import {
   balanceMessage,
+  categoryExpenseType,
   dateLabel,
   dayEntryForm,
   duplicateCheckBody,
@@ -24,7 +25,8 @@ import {
 const categories = [
   { id: 'cat-in', name: 'Consulta', direction: 'inflow' as const },
   { id: 'cat-in-2', name: 'Vacina', direction: 'inflow' as const },
-  { id: 'cat-out', name: 'Aluguel', direction: 'outflow' as const },
+  { id: 'cat-out', name: 'Aluguel', direction: 'outflow' as const, expense_type: 'fixed' as const },
+  { id: 'cat-out-2', name: 'Manutenção', direction: 'outflow' as const, expense_type: 'variable' as const },
 ];
 
 const filled = (overrides: Partial<EntryFormState> = {}, amount = '150,00', categoryId = 'cat-in'): EntryFormState => {
@@ -56,7 +58,7 @@ const stored: EntryGroupView = {
   payment_date: '2026-12-01',
   approval_status: 'pending',
   total: '150.00',
-  items: [{ id: 'e1', category_id: 'cat-in', category_name: 'Consulta', amount: '150.00' }],
+  items: [{ id: 'e1', category_id: 'cat-in', category_name: 'Consulta', amount: '150.00', expense_type: null }],
   payments: [{ id: 'p1', payment_method: 'Pix', amount: '150.00' }],
   created_by_user_id: 'u1',
   created_at: '2026-12-01T10:00:00.000Z',
@@ -215,6 +217,42 @@ describe('editing', () => {
     const paidLater = { ...stored, payment_date: '2027-01-10' };
     const kept = validateEntryForm({ ...entryToFormState(paidLater), date: '2026-12-03' }, categories);
     expect(kept.ok && kept.payload.payment_date).toBe('2027-01-10');
+  });
+});
+
+describe('expense type', () => {
+  const bill = (expenseType: '' | 'fixed' | 'variable' | 'exceptional') =>
+    filled({ entryType: 'outflow', items: [{ ...emptyItemLine(), categoryId: 'cat-out-2', amount: '300,00', expenseType }] });
+
+  it('takes the category type for an expense item left as is', () => {
+    expect(categoryExpenseType('cat-out', categories)).toBe('fixed');
+    expect(categoryExpenseType('cat-in', categories)).toBe('');
+    const result = validateEntryForm(bill(''), categories);
+    expect(result.ok && result.payload.items).toEqual([{ category_id: 'cat-out-2', amount: 300, expense_type: 'variable' }]);
+  });
+
+  it('keeps a type changed on the entry', () => {
+    const result = validateEntryForm(bill('exceptional'), categories);
+    expect(result.ok && result.payload.items[0].expense_type).toBe('exceptional');
+  });
+
+  it('sends no type for income items', () => {
+    const result = validateEntryForm(filled({ items: [{ ...emptyItemLine(), categoryId: 'cat-in', amount: '150,00', expenseType: 'fixed' }] }), categories);
+    expect(result.ok && result.payload.items).toEqual([{ category_id: 'cat-in', amount: 150 }]);
+  });
+
+  it('reopens an entry with its saved type and sees a type change as a change', () => {
+    const saved: EntryGroupView = {
+      ...stored,
+      entry_type: 'outflow',
+      items: [{ id: 'e1', category_id: 'cat-out-2', category_name: 'Manutenção', amount: '150.00', expense_type: 'exceptional' }],
+    };
+    const state = entryToFormState(saved);
+    expect(state.items[0].expenseType).toBe('exceptional');
+    const same = validateEntryForm(state, categories);
+    expect(same.ok && isSameEntry(saved, same.payload)).toBe(true);
+    const changed = validateEntryForm({ ...state, items: [{ ...state.items[0], expenseType: 'variable' }] }, categories);
+    expect(changed.ok && isSameEntry(saved, changed.payload)).toBe(false);
   });
 });
 

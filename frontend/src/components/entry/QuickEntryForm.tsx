@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import {
   balanceMessage,
+  categoryExpenseType,
   dateLabel,
   dayEntryForm,
   duplicateWarning,
@@ -115,7 +116,14 @@ export function QuickEntryForm({
 
   const updateItem = (key: string, changes: Partial<ItemLine>) =>
     edit(
-      (current) => ({ ...current, items: current.items.map((item) => (item.key === key ? { ...item, ...changes } : item)) }),
+      (current) => ({
+        ...current,
+        items: current.items.map((item) => {
+          if (item.key !== key) return item;
+          const typed = changes.categoryId !== undefined ? { expenseType: categoryExpenseType(changes.categoryId, categories) } : {};
+          return { ...item, ...changes, ...typed };
+        }),
+      }),
       (current) => ({ ...current, payments: undefined, items: { ...current.items, [key]: {} } }),
     );
 
@@ -168,7 +176,7 @@ export function QuickEntryForm({
       entryType,
       items: current.items.map((item) => {
         const category = categories.find((option) => option.id === item.categoryId);
-        return category && category.direction === entryType ? item : { ...item, categoryId: '' };
+        return category && category.direction === entryType ? item : { ...item, categoryId: '', expenseType: '' };
       }),
     }));
   };
@@ -259,6 +267,7 @@ export function QuickEntryForm({
       </Field>
 
       <ItemLines
+        entryType={state.entryType}
         items={state.items}
         errors={errors.items}
         categoryGroups={categoryGroups}

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ExpenseType } from '@/lib/entries';
 import type { EntryType } from '@/lib/format';
 import { useApiQuery } from './useApiQuery';
 
@@ -8,6 +9,7 @@ export interface Category {
   name: string;
   direction: EntryType;
   macro_group: string;
+  expense_type: ExpenseType | null;
 }
 
 export function useCategories() {
