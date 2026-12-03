@@ -253,7 +253,7 @@ function paymentDateOf(state: EntryFormState): string | null {
 const centsOf = (amount: number | string) => toCents(amount);
 
 export function dateLabel(state: Pick<EntryFormState, 'entryType' | 'timing'>): string {
-  if (state.timing === 'other_day') return 'Data do lançamento';
+  if (state.timing === 'other_day') return state.entryType === 'inflow' ? 'Data da venda' : 'Data da despesa';
   if (state.timing === 'same_day') return 'Data';
   return state.entryType === 'inflow' ? 'Recebe em' : 'Vence em';
 }

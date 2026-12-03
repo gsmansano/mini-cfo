@@ -319,7 +319,8 @@ describe('payment timing', () => {
 
   it('names each date by what it means', () => {
     expect(dateLabel({ entryType: 'inflow', timing: 'same_day' })).toBe('Data');
-    expect(dateLabel({ entryType: 'outflow', timing: 'other_day' })).toBe('Data do lançamento');
+    expect(dateLabel({ entryType: 'outflow', timing: 'other_day' })).toBe('Data da despesa');
+    expect(dateLabel({ entryType: 'inflow', timing: 'other_day' })).toBe('Data da venda');
     expect(dateLabel({ entryType: 'inflow', timing: 'unpaid' })).toBe('Recebe em');
     expect(dateLabel({ entryType: 'outflow', timing: 'unpaid' })).toBe('Vence em');
     expect(paymentDateLabel('outflow')).toBe('Pago em');
