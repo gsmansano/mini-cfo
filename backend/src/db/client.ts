@@ -84,10 +84,10 @@ export async function fetchLedgerEntries(businessId: string, startDate: string, 
   const result = await db().query<LedgerEntry>(
     `SELECT * FROM ledger_entries 
      WHERE business_id = $1
-     AND competence_date >= $2 AND competence_date <= $3
+     AND payment_date >= $2 AND payment_date <= $3
      AND deleted_at IS NULL
      AND approval_status = 'approved'
-     ORDER BY competence_date ASC`,
+     ORDER BY payment_date ASC`,
     [businessId, startDate, endDate]
   );
   return result.rows;

@@ -34,7 +34,7 @@ metricsRoute.get('/', async (c) => {
   const productiveTransactions = ledgerEntries
     .filter(e => e.entry_type === 'inflow')
     .map(e => {
-      const d = new Date(e.competence_date);
+      const d = new Date(e.payment_date as Date);
       return {
         date: d.toISOString().split('T')[0],
         revenue: Number(e.amount)
@@ -51,7 +51,7 @@ metricsRoute.get('/', async (c) => {
   const dailyTotalsMap = new Map<string, number>();
   
   ledgerEntries.forEach(e => {
-    const dateObj = e.payment_date ? new Date(e.payment_date) : new Date(e.competence_date);
+    const dateObj = new Date(e.payment_date as Date);
     const dateStr = dateObj.toISOString().split('T')[0];
     const amount = Number(e.amount) * (e.entry_type === 'inflow' ? 1 : -1);
     

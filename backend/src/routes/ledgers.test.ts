@@ -13,6 +13,7 @@ vi.mock('../db/entry_groups', () => ({
   reviewEntryGroup: vi.fn(),
   replaceEntryGroup: vi.fn(),
   softDeleteEntryGroup: vi.fn(),
+  setEntryGroupPaymentDate: vi.fn(),
 }));
 
 import {
@@ -27,6 +28,7 @@ import {
   reviewEntryGroup,
   replaceEntryGroup,
   softDeleteEntryGroup,
+  setEntryGroupPaymentDate,
   type LockedGroup,
 } from '../db/entry_groups';
 import { ledgersRoute } from './ledgers';
@@ -122,6 +124,7 @@ beforeEach(() => {
   vi.mocked(reviewEntryGroup).mockReset().mockResolvedValue();
   vi.mocked(replaceEntryGroup).mockReset().mockResolvedValue();
   vi.mocked(softDeleteEntryGroup).mockReset().mockResolvedValue();
+  vi.mocked(setEntryGroupPaymentDate).mockReset().mockResolvedValue();
 });
 
 describe('POST /ledgers validation', () => {
@@ -283,13 +286,15 @@ describe('GET /ledgers', () => {
       categoryId: null,
       entryType: null,
       status: null,
+      payment: null,
+      order: 'newest',
       includeDeleted: false,
     });
   });
 
   it('passes every filter through', async () => {
     const res = await list(
-      `?limit=20&offset=40&from=2026-06-01&to=2026-06-30&q=%20p%C3%A3o%20&category_id=${CATEGORY_ID}&entry_type=inflow&status=rejected&include_deleted=true`
+      `?limit=20&offset=40&from=2026-06-01&to=2026-06-30&q=%20p%C3%A3o%20&category_id=${CATEGORY_ID}&entry_type=inflow&status=rejected&payment=open&order=oldest&include_deleted=true`
     );
     expect(res.status).toBe(200);
     expect(fetchLedgerPage).toHaveBeenCalledWith({
@@ -302,6 +307,8 @@ describe('GET /ledgers', () => {
       categoryId: CATEGORY_ID,
       entryType: 'inflow',
       status: 'rejected',
+      payment: 'open',
+      order: 'oldest',
       includeDeleted: true,
     });
   });
@@ -329,6 +336,8 @@ describe('GET /ledgers', () => {
       '?include_deleted=yes',
       '?business_id=00000000-0000-0000-0000-000000000002',
       '?order=amount',
+      '?payment=unpaid',
+      '?payment=',
     ]) {
       const res = await list(query);
       expect(res.status, query).toBe(400);
@@ -614,5 +623,56 @@ describe('DELETE /ledgers/:id', () => {
     vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ versionMatches: false }));
     await expectError(await remove({ updated_at: VERSION }), 409, 'CONFLICT');
     expect(softDeleteEntryGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe('PATCH /ledgers/:id/payment', () => {
+  const pay = (body: unknown, role = 'staff', id = GROUP_ID) => send('PATCH', `/ledgers/${id}/payment`, body, role);
+  const target = { businessId: BUSINESS_ID, groupId: GROUP_ID, userId: USER_ID };
+
+  it('marks the caller own pending group as paid, or back to open', async () => {
+    const res = await pay({ payment_date: '2026-06-10', updated_at: VERSION });
+    expect(res.status).toBe(200);
+    expect(setEntryGroupPaymentDate).toHaveBeenCalledWith(target, '2026-06-10');
+    expect(await res.json()).toEqual({ entry_group_id: GROUP_ID });
+
+    expect((await pay({ payment_date: null, updated_at: VERSION })).status).toBe(200);
+    expect(setEntryGroupPaymentDate).toHaveBeenLastCalledWith(target, null);
+  });
+
+  it('requires a valid date or null, the version and nothing else', async () => {
+    for (const body of [
+      { updated_at: VERSION },
+      { payment_date: '2026-02-30', updated_at: VERSION },
+      { payment_date: '10/06/2026', updated_at: VERSION },
+      { payment_date: '2026-06-10' },
+      { payment_date: '2026-06-10', updated_at: VERSION, approval_status: 'approved' },
+    ]) {
+      await expectError(await pay(body), 400, 'VALIDATION_ERROR');
+    }
+    expect(setEntryGroupPaymentDate).not.toHaveBeenCalled();
+  });
+
+  it('follows the edit rule: staff only on their own pending group', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ approvalStatus: 'approved' }));
+    await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }), 409, 'CONFLICT');
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ createdByUserId: OTHER_USER_ID }));
+    await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }), 404, 'NOT_FOUND');
+    await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }, 'viewer'), 403, 'FORBIDDEN');
+    await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }, 'staff', 'abc'), 404, 'NOT_FOUND');
+    expect(setEntryGroupPaymentDate).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner mark an approved group of anyone', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(
+      lockedGroup({ approvalStatus: 'approved', createdByUserId: OTHER_USER_ID })
+    );
+    expect((await pay({ payment_date: '2026-06-10', updated_at: VERSION }, 'owner')).status).toBe(200);
+  });
+
+  it('returns 409 when the version changed', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ versionMatches: false }));
+    await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }), 409, 'CONFLICT');
+    expect(setEntryGroupPaymentDate).not.toHaveBeenCalled();
   });
 });

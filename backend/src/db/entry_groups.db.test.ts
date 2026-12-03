@@ -237,6 +237,8 @@ describe('group lifecycle', () => {
         categoryId: null,
         entryType: null,
         status: null,
+        payment: null,
+        order: 'newest',
         includeDeleted: true,
       })
     );

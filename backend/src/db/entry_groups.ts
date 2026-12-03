@@ -167,6 +167,8 @@ export type LedgerListFilter = {
   categoryId: string | null;
   entryType: EntryType | null;
   status: ApprovalStatus | null;
+  payment: 'paid' | 'open' | null;
+  order: 'newest' | 'oldest';
   includeDeleted: boolean;
 };
 
@@ -186,7 +188,15 @@ const LEDGER_LIST_WHERE = `
   AND ($6::text IS NULL OR g.approval_status = $6::text)
   AND ($7::text IS NULL
        OR strpos(app.normalize_description(g.description), app.normalize_description($7::text)) > 0
-       OR strpos(app.normalize_description(g.category_names), app.normalize_description($7::text)) > 0)`;
+       OR strpos(app.normalize_description(g.category_names), app.normalize_description($7::text)) > 0)
+  AND ($9::text IS NULL
+       OR ($9::text = 'paid' AND g.payment_date IS NOT NULL)
+       OR ($9::text = 'open' AND g.payment_date IS NULL AND g.approval_status <> 'rejected' AND NOT g.is_deleted))`;
+
+const LEDGER_ORDER = {
+  newest: 'g.competence_date DESC, g.created_at DESC, g.entry_group_id DESC',
+  oldest: 'g.competence_date ASC, g.created_at ASC, g.entry_group_id ASC',
+} as const;
 
 export async function fetchLedgerPage(filter: LedgerListFilter): Promise<LedgerPage> {
   const params = [
@@ -198,6 +208,7 @@ export async function fetchLedgerPage(filter: LedgerListFilter): Promise<LedgerP
     filter.status,
     filter.text,
     filter.includeDeleted,
+    filter.payment,
   ];
   const items = await db().query<AuditedEntryGroupView>(
     `WITH ${GROUP_VIEW_CTE}
@@ -205,8 +216,8 @@ export async function fetchLedgerPage(filter: LedgerListFilter): Promise<LedgerP
      FROM group_view g
      ${AUDIT_JOINS}
      WHERE ${LEDGER_LIST_WHERE}
-     ORDER BY g.competence_date DESC, g.created_at DESC, g.entry_group_id DESC
-     LIMIT $9 OFFSET $10`,
+     ORDER BY ${LEDGER_ORDER[filter.order]}
+     LIMIT $10 OFFSET $11`,
     [...params, filter.limit, filter.offset]
   );
   const total = await db().query<{ total: number }>(
@@ -530,6 +541,15 @@ export async function replaceEntryGroup(
     await softDeletePayments(target);
     await insertPayments(target.businessId, target.groupId, target.userId, replacement.payments);
   }
+}
+
+export async function setEntryGroupPaymentDate(target: GroupTarget, paymentDate: string | null): Promise<void> {
+  await db().query(
+    `UPDATE ledger_entries
+     SET payment_date = $1, updated_by_user_id = $2, updated_at = NOW()
+     WHERE business_id = $3 AND entry_group_id = $4 AND deleted_at IS NULL`,
+    [paymentDate, target.userId, target.businessId, target.groupId]
+  );
 }
 
 export async function softDeleteEntryGroup(target: GroupTarget): Promise<void> {

@@ -71,6 +71,13 @@ export const deleteEntryGroupSchema = z.strictObject({
 
 export type DeleteEntryGroupInput = z.infer<typeof deleteEntryGroupSchema>;
 
+export const entryPaymentDateSchema = z.strictObject({
+  payment_date: z.iso.date().nullable(),
+  updated_at: versionField,
+});
+
+export type EntryPaymentDateInput = z.infer<typeof entryPaymentDateSchema>;
+
 export const recentEntriesQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(20).default(5),
 });
@@ -90,6 +97,8 @@ export const ledgerListQuerySchema = z
     category_id: z.guid().optional(),
     entry_type: z.enum(['inflow', 'outflow']).optional(),
     status: z.enum(['pending', 'approved', 'rejected']).optional(),
+    payment: z.enum(['paid', 'open']).optional(),
+    order: z.enum(['newest', 'oldest']).default('newest'),
     include_deleted: z
       .enum(['true', 'false'])
       .default('false')

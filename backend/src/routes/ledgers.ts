@@ -12,6 +12,7 @@ import {
   reviewEntryGroup,
   replaceEntryGroup,
   softDeleteEntryGroup,
+  setEntryGroupPaymentDate,
   GroupTarget,
   LockedGroup,
 } from '../db/entry_groups';
@@ -34,6 +35,8 @@ import {
   ReviewEntryGroupInput,
   deleteEntryGroupSchema,
   DeleteEntryGroupInput,
+  entryPaymentDateSchema,
+  EntryPaymentDateInput,
   recentEntriesQuerySchema,
   RecentEntriesQuery,
   duplicateCheckSchema,
@@ -176,6 +179,8 @@ ledgersRoute.get('/', ownerOnly, validateQuery(ledgerListQuerySchema), async (c)
     categoryId: query.category_id ?? null,
     entryType: query.entry_type ?? null,
     status: query.status ?? null,
+    payment: query.payment ?? null,
+    order: query.order,
     includeDeleted: query.include_deleted,
   });
   return c.json(page);
@@ -235,6 +240,19 @@ ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema
   }
 
   await reviewEntryGroup(check.target, input.status);
+  return respondWithGroup(c, check.target);
+});
+
+ledgersRoute.patch('/:id/payment', validateBody(entryPaymentDateSchema), async (c) => {
+  const user = c.get('user');
+  const input = c.get('validatedBody') as EntryPaymentDateInput;
+
+  const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
+  if (!check.ok) {
+    return c.json(check.failure.body, check.failure.status);
+  }
+
+  await setEntryGroupPaymentDate(check.target, input.payment_date);
   return respondWithGroup(c, check.target);
 });
 

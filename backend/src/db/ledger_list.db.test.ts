@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
 import { db, pool, withIdentity } from './client';
-import { fetchLedgerPage, type LedgerListFilter } from './entry_groups';
+import { fetchLedgerPage, setEntryGroupPaymentDate, type LedgerListFilter } from './entry_groups';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -62,6 +62,8 @@ const list = (overrides: Partial<LedgerListFilter> = {}, businessId = ids.busine
       categoryId: null,
       entryType: null,
       status: null,
+      payment: null,
+      order: 'newest',
       includeDeleted: false,
       ...overrides,
     })
@@ -301,3 +303,39 @@ describe('member names under RLS', () => {
     ).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('fetchLedgerPage payment filter', () => {
+  beforeAll(async () => {
+    await admin.query(`UPDATE ledger_entries SET payment_date = competence_date WHERE id = ANY($1::uuid[])`, [
+      [ids.bread, ids.rent],
+    ]);
+  });
+
+  it('lists open entries oldest first, leaving out paid, rejected and deleted ones', async () => {
+    expect(await idsOf({ payment: 'open', order: 'oldest', to: '2026-06-30' })).toEqual([ids.cake, ids.percent, ids.power]);
+    expect(await idsOf({ payment: 'open', order: 'oldest', to: '2026-06-30', includeDeleted: true })).toEqual([
+      ids.cake,
+      ids.percent,
+      ids.power,
+    ]);
+    expect((await list({ payment: 'open', to: '2026-06-30' })).total).toBe(3);
+  });
+
+  it('lists paid entries, newest first by default', async () => {
+    expect(await idsOf({ payment: 'paid' })).toEqual([ids.rent, ids.bread]);
+  });
+
+  it('marks a whole group as paid and back to open through the API role', async () => {
+    const target = { businessId: ids.businessA, groupId: ids.power, userId: ids.ownerA };
+    await withIdentity({ userId: ids.ownerA, businessId: ids.businessA }, () =>
+      setEntryGroupPaymentDate(target, '2026-06-10')
+    );
+    const paid = (await list({ payment: 'paid' })).items.find((row) => row.entry_group_id === ids.power);
+    expect(paid?.payment_date).toBe('2026-06-10');
+    expect(paid?.updated_by_user_id).toBe(ids.ownerA);
+
+    await withIdentity({ userId: ids.ownerA, businessId: ids.businessA }, () => setEntryGroupPaymentDate(target, null));
+    expect(await idsOf({ payment: 'open', order: 'oldest', to: '2026-06-30' })).toContain(ids.power);
+  });
+});
+
