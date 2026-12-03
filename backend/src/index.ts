@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { metricsRoute } from './routes/metrics';
 import { ledgersRoute } from './routes/ledgers';
 import { categoriesRoute } from './routes/categories';
+import { calendarRoute } from './routes/calendar';
 import { authMiddleware } from './middleware/auth';
 import { createError } from './utils/errors';
 
@@ -16,6 +17,7 @@ app.get('/', (c) => c.text('Personal CFO API Running'));
 app.route('/metrics', metricsRoute);
 app.route('/ledgers', ledgersRoute);
 app.route('/categories', categoriesRoute);
+app.route('/calendar', calendarRoute);
 
 app.notFound((c) => c.json(createError('NOT_FOUND', 'Route not found'), 404));
 app.onError((err, c) => {
