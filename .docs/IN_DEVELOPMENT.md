@@ -21,7 +21,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - 2026-12-02: step 10a, duplicate warning on quick entry and a duplicate flag on Revisão.
 
 ## Repo state
-- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `5d883f8`), committed with this session's wrap; not pushed (TBD: push when the owner says).
+- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `5d883f8`), pushed to `origin` with this session's wrap.
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container); not run this session.
 - Local database holds mock entries from live checks, including "Teste conta futura" (BACKLOG DEV-03); `make db-reset` clears them.
 - Latest log: `.agents/logs/2026-12-03-3.md`.
