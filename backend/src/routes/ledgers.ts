@@ -1,92 +1,56 @@
 import { Context, Hono, Next } from 'hono';
 import { z } from 'zod';
 import {
-  insertLedgerEntry,
-  fetchPendingLedgers,
+  insertEntryGroup,
+  fetchEntryGroup,
+  fetchPendingGroups,
   fetchLedgerPage,
-  fetchActiveCategory,
-  reviewPendingLedger,
-  fetchLedgerEntryState,
-  fetchOwnRecentEntries,
-  countPossibleDuplicates,
-  fetchEntryForChange,
-  updateLedgerEntry,
-  softDeleteLedgerEntry,
-  EntryForChange,
-  EditableEntryColumn,
-} from '../db/client';
+  fetchOwnRecentGroups,
+  fetchActiveCategories,
+  countDuplicateGroups,
+  lockEntryGroup,
+  reviewEntryGroup,
+  replaceEntryGroup,
+  softDeleteEntryGroup,
+  GroupTarget,
+  LockedGroup,
+} from '../db/entry_groups';
 import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
+import {
+  centsToDecimal,
+  itemPaymentMethod,
+  paymentsMatchItems,
+  samePayments,
+  sumCents,
+} from '../core/finance/entry_group';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import {
-  createLedgerEntrySchema,
-  CreateLedgerEntryInput,
-  reviewLedgerEntrySchema,
-  ReviewLedgerEntryInput,
-  updateLedgerEntrySchema,
-  UpdateLedgerEntryInput,
-  deleteLedgerEntrySchema,
-  DeleteLedgerEntryInput,
+  createEntryGroupSchema,
+  CreateEntryGroupInput,
+  updateEntryGroupSchema,
+  UpdateEntryGroupInput,
+  reviewEntryGroupSchema,
+  ReviewEntryGroupInput,
+  deleteEntryGroupSchema,
+  DeleteEntryGroupInput,
   recentEntriesQuerySchema,
   RecentEntriesQuery,
-  duplicateCheckQuerySchema,
-  DuplicateCheckQuery,
+  duplicateCheckSchema,
+  DuplicateCheckInput,
   ledgerListQuerySchema,
   LedgerListQuery,
 } from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
 
+type User = { userId: string; role: string; businessId: string };
+type Failure = { status: 400 | 403 | 404 | 409; body: ReturnType<typeof createError> };
+
 const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
-const entryNotFound = () => createError('NOT_FOUND', 'Entry not found');
+const entryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Entry not found') });
 
-const isEntryId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
-
-type ChangeCheck =
-  | { ok: true; entry: EntryForChange }
-  | { ok: false; status: 403 | 404 | 409; body: ReturnType<typeof createError> };
-
-async function checkEntryChange(
-  id: string | undefined,
-  user: { userId: string; role: string; businessId: string }
-): Promise<ChangeCheck> {
-  if (!isEntryId(id)) {
-    return { ok: false, status: 404, body: entryNotFound() };
-  }
-  const entry = await fetchEntryForChange(id, user.businessId);
-  if (!entry) {
-    return { ok: false, status: 404, body: entryNotFound() };
-  }
-  const access = entryChangeAccess(user.role, user.userId, entry);
-  if (access === 'not_found') {
-    return { ok: false, status: 404, body: entryNotFound() };
-  }
-  if (access === 'forbidden') {
-    return { ok: false, status: 403, body: createError('FORBIDDEN', 'You cannot change this entry') };
-  }
-  if (access === 'locked') {
-    return {
-      ok: false,
-      status: 409,
-      body: createError('CONFLICT', 'Entry was already reviewed', { approval_status: entry.approval_status }),
-    };
-  }
-  return { ok: true, entry };
-}
-
-async function versionConflict(id: string, businessId: string) {
-  const current = await fetchLedgerEntryState(id, businessId);
-  if (!current) {
-    return { status: 404 as const, body: entryNotFound() };
-  }
-  return {
-    status: 409 as const,
-    body: createError('CONFLICT', 'Entry changed since it was loaded', {
-      approval_status: current.approval_status,
-      updated_at: current.updated_at,
-    }),
-  };
-}
+const isGroupId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
 
 const ownerOnly = async (c: Context, next: Next) => {
   if (!canReviewEntries(c.get('user').role)) {
@@ -94,6 +58,110 @@ const ownerOnly = async (c: Context, next: Next) => {
   }
   await next();
 };
+
+async function checkCategories(
+  businessId: string,
+  entryType: 'inflow' | 'outflow',
+  items: { category_id: string }[]
+): Promise<Failure | null> {
+  const wanted = [...new Set(items.map((item) => item.category_id.toLowerCase()))];
+  const found = await fetchActiveCategories(businessId, wanted);
+  if (found.length !== wanted.length) {
+    return {
+      status: 400,
+      body: createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'items' }),
+    };
+  }
+  if (found.some((category) => category.direction !== entryType)) {
+    return {
+      status: 400,
+      body: createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
+        field: 'entry_type',
+      }),
+    };
+  }
+  return null;
+}
+
+function checkTotals(input: { items: { amount: number }[]; payments: { payment_method: string; amount: number }[] }): Failure | null {
+  if (paymentsMatchItems(input.items, input.payments)) {
+    return null;
+  }
+  return {
+    status: 400,
+    body: createError('VALIDATION_ERROR', 'Payments must add up to the items total', {
+      field: 'payments',
+      items_total: centsToDecimal(sumCents(input.items)),
+      payments_total: centsToDecimal(sumCents(input.payments)),
+    }),
+  };
+}
+
+async function checkGroupChange(
+  id: string | undefined,
+  user: User,
+  version: string,
+  mustBePending = false
+): Promise<{ ok: true; locked: LockedGroup; target: GroupTarget } | { ok: false; failure: Failure }> {
+  if (!isGroupId(id)) {
+    return { ok: false, failure: entryNotFound() };
+  }
+  const locked = await lockEntryGroup(user.businessId, id, version);
+  if (!locked) {
+    return { ok: false, failure: entryNotFound() };
+  }
+  const access = entryChangeAccess(user.role, user.userId, {
+    created_by_user_id: locked.createdByUserId,
+    approval_status: locked.approvalStatus,
+  });
+  if (access === 'not_found') {
+    return { ok: false, failure: entryNotFound() };
+  }
+  if (access === 'forbidden') {
+    return { ok: false, failure: { status: 403, body: createError('FORBIDDEN', 'You cannot change this entry') } };
+  }
+  if (access === 'locked' || (mustBePending && locked.approvalStatus !== 'pending')) {
+    return {
+      ok: false,
+      failure: {
+        status: 409,
+        body: createError('CONFLICT', 'Entry was already reviewed', {
+          approval_status: locked.approvalStatus,
+          updated_at: locked.updatedAt,
+        }),
+      },
+    };
+  }
+  if (!locked.versionMatches) {
+    return {
+      ok: false,
+      failure: {
+        status: 409,
+        body: createError('CONFLICT', 'Entry changed since it was loaded', {
+          approval_status: locked.approvalStatus,
+          updated_at: locked.updatedAt,
+        }),
+      },
+    };
+  }
+  return { ok: true, locked, target: { businessId: user.businessId, groupId: id, userId: user.userId } };
+}
+
+async function respondWithGroup(c: Context, target: GroupTarget) {
+  const group = await fetchEntryGroup(target.businessId, target.groupId);
+  return group ? c.json(group) : c.json(entryNotFound().body, 404);
+}
+
+const toFields = (input: CreateEntryGroupInput | UpdateEntryGroupInput) => ({
+  description: input.description,
+  entryType: input.entry_type,
+  competenceDate: input.competence_date,
+  paymentDate: input.payment_date ?? null,
+  itemPaymentMethod: itemPaymentMethod(input.payments),
+});
+
+const toPayments = (payments: { payment_method: string; amount: number }[]) =>
+  payments.map((payment) => ({ paymentMethod: payment.payment_method, amount: payment.amount.toFixed(2) }));
 
 ledgersRoute.get('/', ownerOnly, validateQuery(ledgerListQuerySchema), async (c) => {
   const user = c.get('user');
@@ -114,190 +182,114 @@ ledgersRoute.get('/', ownerOnly, validateQuery(ledgerListQuerySchema), async (c)
 });
 
 ledgersRoute.get('/pending', ownerOnly, async (c) => {
-  const pendingEntries = await fetchPendingLedgers(c.get('user').businessId);
-  return c.json(pendingEntries);
+  return c.json(await fetchPendingGroups(c.get('user').businessId));
 });
 
 ledgersRoute.get('/mine', validateQuery(recentEntriesQuerySchema), async (c) => {
   const user = c.get('user');
   const { limit } = c.get('validatedQuery') as RecentEntriesQuery;
-  const entries = await fetchOwnRecentEntries(user.businessId, user.userId, limit);
-  return c.json(entries);
+  return c.json(await fetchOwnRecentGroups(user.businessId, user.userId, limit));
 });
 
-ledgersRoute.get('/duplicates', validateQuery(duplicateCheckQuerySchema), async (c) => {
+ledgersRoute.post('/duplicates', validateBody(duplicateCheckSchema), async (c) => {
   const user = c.get('user');
-  const query = c.get('validatedQuery') as DuplicateCheckQuery;
-  const count = await countPossibleDuplicates({
+  const input = c.get('validatedBody') as DuplicateCheckInput;
+  const count = await countDuplicateGroups({
     businessId: user.businessId,
     onlyCreatedBy: user.role === 'owner' ? null : user.userId,
-    amount: query.amount.toFixed(2),
-    entryType: query.entry_type,
-    competenceDate: query.competence_date,
-    categoryId: query.category_id,
-    description: query.description,
+    entryType: input.entry_type,
+    competenceDate: input.competence_date,
+    description: input.description,
+    items: input.items.map((item) => ({ categoryId: item.category_id, amount: item.amount.toFixed(2) })),
   });
   return c.json({ count });
 });
 
-ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {
+ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
   const user = c.get('user');
-  const input = c.get('validatedBody') as CreateLedgerEntryInput;
+  const input = c.get('validatedBody') as CreateEntryGroupInput;
 
-  const category = await fetchActiveCategory(input.category_id, user.businessId);
-  if (!category) {
-    return c.json(
-      createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'category_id' }),
-      400
-    );
-  }
-  if (category.direction !== input.entry_type) {
-    return c.json(
-      createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
-        field: 'entry_type',
-        expected: category.direction,
-      }),
-      400
-    );
+  const failure = checkTotals(input) ?? (await checkCategories(user.businessId, input.entry_type, input.items));
+  if (failure) {
+    return c.json(failure.body, failure.status);
   }
 
-  const newEntry = await insertLedgerEntry({
-    business_id: user.businessId,
-    category_id: input.category_id,
-    description: input.description,
-    amount: input.amount.toFixed(2),
-    entry_type: input.entry_type,
-    payment_method: input.payment_method,
-    competence_date: input.competence_date,
-    payment_date: input.payment_date ?? null,
-    approval_status: determineInitialApprovalStatus(user.role),
-    created_by_user_id: user.userId,
-  });
-
-  return c.json(newEntry, 201);
-});
-
-ledgersRoute.patch(
-  '/:id/review',
-  ownerOnly,
-  validateBody(reviewLedgerEntrySchema),
-  async (c) => {
-    const user = c.get('user');
-    const id = c.req.param('id') ?? '';
-    const input = c.get('validatedBody') as ReviewLedgerEntryInput;
-    const notFound = createError('NOT_FOUND', 'Entry not found');
-
-    if (!z.guid().safeParse(id).success) {
-      return c.json(notFound, 404);
-    }
-
-    const reviewed = await reviewPendingLedger({
-      id,
-      businessId: user.businessId,
-      status: input.status,
-      version: input.updated_at,
-      reviewerId: user.userId,
-    });
-    if (reviewed) {
-      return c.json(reviewed);
-    }
-
-    const current = await fetchLedgerEntryState(id, user.businessId);
-    if (!current) {
-      return c.json(notFound, 404);
-    }
-
-    const message =
-      current.approval_status === 'pending'
-        ? 'Entry changed since it was loaded'
-        : 'Entry was already reviewed';
-    return c.json(
-      createError('CONFLICT', message, {
-        approval_status: current.approval_status,
-        updated_at: current.updated_at,
-      }),
-      409
-    );
-  }
-);
-
-ledgersRoute.patch('/:id', validateBody(updateLedgerEntrySchema), async (c) => {
-  const user = c.get('user');
-  const id = c.req.param('id');
-  const input = c.get('validatedBody') as UpdateLedgerEntryInput;
-
-  const check = await checkEntryChange(id, user);
-  if (!check.ok) {
-    return c.json(check.body, check.status);
-  }
-
-  const categoryId = input.category_id ?? check.entry.category_id;
-  const entryType = input.entry_type ?? check.entry.entry_type;
-  if (input.category_id !== undefined || input.entry_type !== undefined) {
-    const category = await fetchActiveCategory(categoryId, user.businessId);
-    if (!category) {
-      return c.json(
-        createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'category_id' }),
-        400
-      );
-    }
-    if (category.direction !== entryType) {
-      return c.json(
-        createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
-          field: 'entry_type',
-          expected: category.direction,
-        }),
-        400
-      );
-    }
-  }
-
-  const changes: Partial<Record<EditableEntryColumn, string | null>> = {};
-  if (input.category_id !== undefined) changes.category_id = input.category_id;
-  if (input.description !== undefined) changes.description = input.description;
-  if (input.amount !== undefined) changes.amount = input.amount.toFixed(2);
-  if (input.entry_type !== undefined) changes.entry_type = input.entry_type;
-  if (input.payment_method !== undefined) changes.payment_method = input.payment_method;
-  if (input.competence_date !== undefined) changes.competence_date = input.competence_date;
-  if (input.payment_date !== undefined) changes.payment_date = input.payment_date;
-
-  const updated = await updateLedgerEntry(
-    {
-      id: id as string,
-      businessId: user.businessId,
-      userId: user.userId,
-      version: input.updated_at,
-      onlyOwnPending: user.role !== 'owner',
-    },
-    changes
-  );
-  if (updated) {
-    return c.json(updated);
-  }
-  const conflict = await versionConflict(id as string, user.businessId);
-  return c.json(conflict.body, conflict.status);
-});
-
-ledgersRoute.delete('/:id', validateBody(deleteLedgerEntrySchema), async (c) => {
-  const user = c.get('user');
-  const id = c.req.param('id');
-  const input = c.get('validatedBody') as DeleteLedgerEntryInput;
-
-  const check = await checkEntryChange(id, user);
-  if (!check.ok) {
-    return c.json(check.body, check.status);
-  }
-
-  const deleted = await softDeleteLedgerEntry({
-    id: id as string,
+  const created = await insertEntryGroup({
     businessId: user.businessId,
     userId: user.userId,
-    version: input.updated_at,
-    onlyOwnPending: user.role !== 'owner',
+    approvalStatus: determineInitialApprovalStatus(user.role),
+    fields: toFields(input),
+    items: input.items.map((item) => ({ categoryId: item.category_id, amount: item.amount.toFixed(2) })),
+    payments: toPayments(input.payments),
   });
-  if (deleted) {
-    return c.json(deleted);
+  return c.json(created, 201);
+});
+
+ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema), async (c) => {
+  const user = c.get('user');
+  const input = c.get('validatedBody') as ReviewEntryGroupInput;
+
+  const check = await checkGroupChange(c.req.param('id'), user, input.updated_at, true);
+  if (!check.ok) {
+    return c.json(check.failure.body, check.failure.status);
   }
-  const conflict = await versionConflict(id as string, user.businessId);
-  return c.json(conflict.body, conflict.status);
+
+  await reviewEntryGroup(check.target, input.status);
+  return respondWithGroup(c, check.target);
+});
+
+ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
+  const user = c.get('user');
+  const input = c.get('validatedBody') as UpdateEntryGroupInput;
+
+  const totals = checkTotals(input);
+  if (totals) {
+    return c.json(totals.body, totals.status);
+  }
+
+  const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
+  if (!check.ok) {
+    return c.json(check.failure.body, check.failure.status);
+  }
+
+  const groupRowIds = new Set(check.locked.rows.map((row) => row.id.toLowerCase()));
+  if (input.items.some((item) => item.id && !groupRowIds.has(item.id.toLowerCase()))) {
+    return c.json(
+      createError('VALIDATION_ERROR', 'An item does not belong to this entry', { field: 'items' }),
+      400
+    );
+  }
+
+  const categories = await checkCategories(user.businessId, input.entry_type, input.items);
+  if (categories) {
+    return c.json(categories.body, categories.status);
+  }
+
+  const lockedPayments = check.locked.payments.map((payment) => ({
+    payment_method: payment.payment_method,
+    amount: Number(payment.amount),
+  }));
+  await replaceEntryGroup(check.target, check.locked, {
+    fields: toFields(input),
+    items: input.items.map((item) => ({
+      id: item.id?.toLowerCase(),
+      categoryId: item.category_id,
+      amount: item.amount.toFixed(2),
+    })),
+    payments: samePayments(lockedPayments, input.payments) ? null : toPayments(input.payments),
+  });
+  return respondWithGroup(c, check.target);
+});
+
+ledgersRoute.delete('/:id', validateBody(deleteEntryGroupSchema), async (c) => {
+  const user = c.get('user');
+  const input = c.get('validatedBody') as DeleteEntryGroupInput;
+
+  const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
+  if (!check.ok) {
+    return c.json(check.failure.body, check.failure.status);
+  }
+
+  await softDeleteEntryGroup(check.target);
+  return c.json({ entry_group_id: check.target.groupId, deleted: true });
 });

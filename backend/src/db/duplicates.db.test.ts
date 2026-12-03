@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
-import { countPossibleDuplicates, fetchPendingLedgers, pool, withIdentity, type DuplicateCheck } from './client';
+import { pool, withIdentity } from './client';
+import { countDuplicateGroups, fetchPendingGroups, type DuplicateGroupCheck } from './entry_groups';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -30,41 +31,50 @@ const ids = {
   rejected: randomUUID(),
   deleted: randomUUID(),
   breadB: randomUUID(),
+  visit: randomUUID(),
+  visitAgain: randomUUID(),
+  visitPart: randomUUID(),
 };
 
 const DATE = '2026-06-01';
 
 const as = <T>(userId: string, businessId: string, fn: () => Promise<T>) => withIdentity({ userId, businessId }, fn);
 
-const check = (overrides: Partial<DuplicateCheck>): DuplicateCheck => ({
+type CheckOverrides = Partial<Omit<DuplicateGroupCheck, 'items'>> & {
+  amount?: string;
+  categoryId?: string;
+  items?: DuplicateGroupCheck['items'];
+};
+
+const check = ({ amount, categoryId, items, ...overrides }: CheckOverrides): DuplicateGroupCheck => ({
   businessId: ids.businessA,
   onlyCreatedBy: null,
-  amount: '150.00',
   entryType: 'inflow',
   competenceDate: DATE,
-  categoryId: ids.salesA,
   description: 'Pão Francês',
+  items: items ?? [{ categoryId: categoryId ?? ids.salesA, amount: amount ?? '150.00' }],
   ...overrides,
 });
 
-const ownerCount = (overrides: Partial<DuplicateCheck>) =>
-  as(ids.ownerA, ids.businessA, () => countPossibleDuplicates(check(overrides)));
+const ownerCount = (overrides: CheckOverrides) =>
+  as(ids.ownerA, ids.businessA, () => countDuplicateGroups(check(overrides)));
 
-const staffCount = (overrides: Partial<DuplicateCheck>) =>
-  as(ids.staffA, ids.businessA, () => countPossibleDuplicates(check({ onlyCreatedBy: ids.staffA, ...overrides })));
+const staffCount = (overrides: CheckOverrides) =>
+  as(ids.staffA, ids.businessA, () => countDuplicateGroups(check({ onlyCreatedBy: ids.staffA, ...overrides })));
 
 async function insertEntry(
   id: string,
   businessId: string,
   categoryId: string,
   createdBy: string,
-  entry: { amount: string; type: 'inflow' | 'outflow'; description: string; status: string; deleted?: boolean }
+  entry: { amount: string; type: 'inflow' | 'outflow'; description: string; status: string; deleted?: boolean },
+  groupId = id
 ) {
   await admin.query(
-    `INSERT INTO ledger_entries (id, business_id, category_id, description, amount, entry_type, payment_method,
-       competence_date, approval_status, created_by_user_id, deleted_at)
-     VALUES ($1, $2, $3, $4, $5, $6, 'Pix', $7, $8, $9, $10)`,
-    [id, businessId, categoryId, entry.description, entry.amount, entry.type, DATE, entry.status, createdBy, entry.deleted ? new Date() : null]
+    `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
+       payment_method, competence_date, approval_status, created_by_user_id, deleted_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'Pix', $8, $9, $10, $11)`,
+    [id, groupId, businessId, categoryId, entry.description, entry.amount, entry.type, DATE, entry.status, createdBy, entry.deleted ? new Date() : null]
   );
 }
 
@@ -101,6 +111,12 @@ beforeAll(async () => {
   await insertEntry(ids.rejected, ids.businessA, ids.salesA, ids.ownerA, { amount: '30', type: inflow, description: 'Rejeitado', status: 'rejected' });
   await insertEntry(ids.deleted, ids.businessA, ids.salesA, ids.ownerA, { amount: '40', type: inflow, description: 'Apagado', status: 'approved', deleted: true });
   await insertEntry(ids.breadB, ids.businessB, ids.salesB, ids.ownerB, { amount: '150', type: inflow, description: 'Pão Francês', status: 'approved' });
+  const visit = { type: inflow, description: 'Consulta e vacina', status: 'approved' };
+  await insertEntry(randomUUID(), ids.businessA, ids.salesA, ids.ownerA, { ...visit, amount: '120' }, ids.visit);
+  await insertEntry(randomUUID(), ids.businessA, ids.otherSalesA, ids.ownerA, { ...visit, amount: '50' }, ids.visit);
+  await insertEntry(randomUUID(), ids.businessA, ids.otherSalesA, ids.staffA, { ...visit, amount: '50', status: 'pending' }, ids.visitAgain);
+  await insertEntry(randomUUID(), ids.businessA, ids.salesA, ids.staffA, { ...visit, amount: '120', status: 'pending' }, ids.visitAgain);
+  await insertEntry(randomUUID(), ids.businessA, ids.salesA, ids.otherStaffA, { ...visit, amount: '120', status: 'pending' }, ids.visitPart);
 });
 
 afterAll(async () => {
@@ -158,21 +174,42 @@ describe('who sees what', () => {
 
   it('never counts another business', async () => {
     const count = await as(ids.ownerA, ids.businessA, () =>
-      countPossibleDuplicates(check({ businessId: ids.businessB, categoryId: ids.salesB }))
+      countDuplicateGroups(check({ businessId: ids.businessB, categoryId: ids.salesB }))
     );
     expect(count).toBe(0);
   });
 });
 
+describe('grouped entries', () => {
+  const visitItems = [
+    { categoryId: ids.otherSalesA, amount: '50.00' },
+    { categoryId: ids.salesA, amount: '120.00' },
+  ];
+
+  it('matches a whole group, whatever the item order', async () => {
+    expect(await ownerCount({ description: 'consulta e vacina', items: visitItems })).toBe(2);
+    expect(await ownerCount({ description: 'consulta e vacina', items: [...visitItems].reverse() })).toBe(2);
+  });
+
+  it('does not match a group that shares only some items', async () => {
+    expect(await ownerCount({ description: 'Consulta e vacina', amount: '120.00' })).toBe(1);
+    expect(
+      await ownerCount({ description: 'Consulta e vacina', items: [...visitItems, { categoryId: ids.salesA, amount: '1.00' }] })
+    ).toBe(0);
+  });
+});
+
 describe('review queue', () => {
-  it('flags pending entries against every live entry of the business', async () => {
-    const rows = await as(ids.ownerA, ids.businessA, () => fetchPendingLedgers(ids.businessA));
-    const flags = Object.fromEntries(rows.map((row) => [row.id, row.possible_duplicates]));
+  it('flags pending groups against every live group of the business', async () => {
+    const rows = await as(ids.ownerA, ids.businessA, () => fetchPendingGroups(ids.businessA));
+    const flags = Object.fromEntries(rows.map((row) => [row.entry_group_id, row.possible_duplicates]));
     expect(flags).toEqual({
       [ids.staffBread]: 1,
       [ids.staffMeal]: 0,
       [ids.otherRent]: 1,
       [ids.staffRent]: 1,
+      [ids.visitAgain]: 1,
+      [ids.visitPart]: 0,
     });
   });
 });

@@ -1,16 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
-import {
-  db,
-  fetchEntryForChange,
-  fetchOwnRecentEntries,
-  fetchPendingLedgers,
-  pool,
-  softDeleteLedgerEntry,
-  updateLedgerEntry,
-  withIdentity,
-} from './client';
+import { db, pool, withIdentity } from './client';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -48,10 +39,15 @@ async function expectDenied(fn: () => Promise<unknown>) {
 
 async function insertEntry(id: string, businessId: string, categoryId: string, createdBy: string, status: string) {
   await admin.query(
-    `INSERT INTO ledger_entries (id, business_id, category_id, description, amount, entry_type, payment_method,
-       competence_date, approval_status, created_by_user_id)
-     VALUES ($1, $2, $3, 'RLS test', 10, 'inflow', 'Pix', '2026-06-01', $4, $5)`,
+    `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
+       payment_method, competence_date, approval_status, created_by_user_id)
+     VALUES ($1, $1, $2, $3, 'RLS test', 10, 'inflow', 'Pix', '2026-06-01', $4, $5)`,
     [id, businessId, categoryId, status, createdBy]
+  );
+  await admin.query(
+    `INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount, created_by_user_id)
+     VALUES ($1, $2, 'Pix', 10, $3)`,
+    [businessId, id, createdBy]
   );
 }
 
@@ -89,6 +85,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const businesses = [ids.businessA, ids.businessB];
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
+  await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
@@ -240,77 +237,70 @@ describe('deletes and history', () => {
   });
 });
 
-describe('entry edit and soft delete queries', () => {
-  const versionOf = async (id: string) =>
-    (await admin.query(`SELECT updated_at FROM ledger_entries WHERE id = $1`, [id])).rows[0].updated_at.toISOString();
+describe('payment lines', () => {
+  const paymentGroups = async (run: <T>(fn: () => Promise<T>) => Promise<T>) =>
+    run(async () => (await db().query('SELECT entry_group_id FROM ledger_entry_payments')).rows.map((row) => row.entry_group_id));
 
-  const target = (id: string, version: string, userId = ids.staffA, onlyOwnPending = true) => ({
-    id,
-    businessId: ids.businessA,
-    userId,
-    version,
-    onlyOwnPending,
-  });
-
-  it('lists only the caller own entries, with dates and amounts as text', async () => {
-    const rows = await staffA(() => fetchOwnRecentEntries(ids.businessA, ids.staffA, 20));
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((row) => row.created_by_user_id === ids.staffA)).toBe(true);
-    expect(rows[0].competence_date).toBe('2026-06-01');
-    expect(typeof rows[0].amount).toBe('string');
-    expect(rows[0].category_name).toBe('RLS category');
-  });
-
-  it('edits a staff pending entry only with the current version', async () => {
-    const id = randomUUID();
-    await insertEntry(id, ids.businessA, ids.categoryA, ids.staffA, 'pending');
-    const version = await versionOf(id);
-
-    const stale = await staffA(() => updateLedgerEntry(target(id, '2000-01-01T00:00:00.000Z'), { amount: '42.50' }));
-    expect(stale).toBeNull();
-
-    const updated = await staffA(() => updateLedgerEntry(target(id, version), { amount: '42.50', payment_date: null }));
-    expect(updated).toMatchObject({ amount: '42.50', payment_date: null, approval_status: 'pending' });
-  });
-
-  it('refuses a staff edit or delete of an approved entry', async () => {
-    const version = await versionOf(ids.staffApprovedA);
-    expect(await staffA(() => updateLedgerEntry(target(ids.staffApprovedA, version), { description: 'x' }))).toBeNull();
-    expect(await staffA(() => softDeleteLedgerEntry(target(ids.staffApprovedA, version)))).toBeNull();
-  });
-
-  it('soft-deletes a pending entry, hides it and keeps its history', async () => {
-    const id = randomUUID();
-    await insertEntry(id, ids.businessA, ids.categoryA, ids.staffA, 'pending');
-    const version = await versionOf(id);
-    const deleted = await staffA(() => softDeleteLedgerEntry(target(id, version)));
-    expect(deleted?.id).toBe(id);
-
-    expect(await staffA(() => fetchEntryForChange(id, ids.businessA))).toBeNull();
-    const row = (await admin.query(`SELECT deleted_by_user_id FROM ledger_entries WHERE id = $1`, [id])).rows[0];
-    expect(row.deleted_by_user_id).toBe(ids.staffA);
-    const history = (await admin.query(`SELECT 1 FROM ledger_entry_history WHERE ledger_entry_id = $1`, [id])).rows;
-    expect(history).toHaveLength(1);
-  });
-
-  it('lets the owner edit an approved entry and keeps it approved', async () => {
-    const version = await versionOf(ids.staffApprovedA);
-    const updated = await ownerA(() =>
-      updateLedgerEntry(target(ids.staffApprovedA, version, ids.ownerA, false), { description: 'Corrigido' })
+  const insertPayment = (groupId: string, createdBy: string, businessId = ids.businessA) =>
+    db().query(
+      `INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount, created_by_user_id)
+       VALUES ($1, $2, 'Dinheiro', 5, $3)`,
+      [businessId, groupId, createdBy]
     );
-    expect(updated).toMatchObject({ description: 'Corrigido', approval_status: 'approved' });
+
+  it('shows the owner only their business lines and staff only lines of their own groups', async () => {
+    const owner = await paymentGroups(ownerA);
+    expect(owner.sort()).toEqual([ids.staffPendingA, ids.staffApprovedA, ids.otherStaffPendingA, ids.ownerEntryA].sort());
+    const staff = await paymentGroups(staffA);
+    expect(staff.sort()).toEqual([ids.staffPendingA, ids.staffApprovedA].sort());
+  });
+
+  it('lets staff add a line only to their own pending group', async () => {
+    const added = await staffA(() => insertPayment(ids.staffPendingA, ids.staffA));
+    expect(added.rowCount).toBe(1);
+    await expectDenied(() => staffA(() => insertPayment(ids.staffApprovedA, ids.staffA)));
+    await expectDenied(() => staffA(() => insertPayment(ids.otherStaffPendingA, ids.staffA)));
+    await expectDenied(() => staffA(() => insertPayment(ids.staffPendingA, ids.ownerA)));
+  });
+
+  it('blocks a staff change to the lines of a reviewed group', async () => {
+    const result = await staffA(() =>
+      db().query(`UPDATE ledger_entry_payments SET deleted_at = NOW() WHERE entry_group_id = $1`, [ids.staffApprovedA])
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  it('keeps lines inside the caller business, even for the owner', async () => {
+    await expectDenied(() => ownerA(() => insertPayment(ids.entryB, ids.ownerA, ids.businessB)));
+    const result = await ownerA(() =>
+      db().query(`UPDATE ledger_entry_payments SET amount = 1 WHERE entry_group_id = $1`, [ids.entryB])
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  it('rejects a hard DELETE and a zero amount', async () => {
+    await expectDenied(() => ownerA(() => db().query(`DELETE FROM ledger_entry_payments WHERE entry_group_id = $1`, [ids.ownerEntryA])));
+    await expect(
+      ownerA(() =>
+        db().query(
+          `INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount, created_by_user_id)
+           VALUES ($1, $2, 'Pix', 0, $3)`,
+          [ids.businessA, ids.ownerEntryA, ids.ownerA]
+        )
+      )
+    ).rejects.toMatchObject({ code: '23514' });
   });
 });
 
-describe('pending queue', () => {
-  it('lists only pending, non-deleted entries of the business, oldest first, in the view shape', async () => {
-    const rows = await ownerA(() => fetchPendingLedgers(ids.businessA));
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((row) => row.approval_status === 'pending' && row.business_id === ids.businessA)).toBe(true);
-    expect(rows.map((row) => row.id)).not.toContain(ids.ownerEntryA);
-    const dates = rows.map((row) => row.competence_date);
-    expect([...dates].sort()).toEqual(dates);
-    expect(rows[0]).toHaveProperty('category_name');
-    expect(rows[0].competence_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+describe('category ownership', () => {
+  it('refuses an entry whose category belongs to another business, even for a superuser', async () => {
+    await expect(
+      admin.query(
+        `INSERT INTO ledger_entries (business_id, category_id, description, amount, entry_type, payment_method,
+           competence_date, approval_status, created_by_user_id)
+         VALUES ($1, $2, 'x', 1, 'inflow', 'Pix', '2026-06-01', 'approved', $3)`,
+        [ids.businessA, ids.categoryB, ids.ownerA]
+      )
+    ).rejects.toMatchObject({ code: '23503' });
   });
 });

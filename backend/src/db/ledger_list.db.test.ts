@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
-import { db, fetchLedgerPage, pool, withIdentity, type LedgerListFilter } from './client';
+import { db, pool, withIdentity } from './client';
+import { fetchLedgerPage, type LedgerListFilter } from './entry_groups';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -66,7 +67,8 @@ const list = (overrides: Partial<LedgerListFilter> = {}, businessId = ids.busine
     })
   );
 
-const idsOf = async (overrides: Partial<LedgerListFilter> = {}) => (await list(overrides)).items.map((row) => row.id);
+const idsOf = async (overrides: Partial<LedgerListFilter> = {}) =>
+  (await list(overrides)).items.map((row) => row.entry_group_id);
 
 beforeAll(async () => {
   await admin.query(`INSERT INTO businesses (id, name) VALUES ($1, 'List A'), ($2, 'List B')`, [ids.businessA, ids.businessB]);
@@ -91,9 +93,9 @@ beforeAll(async () => {
   }
   for (const [id, businessId, categoryId, createdBy, description, type, amount, date, status, deleted] of entries) {
     await admin.query(
-      `INSERT INTO ledger_entries (id, business_id, category_id, description, amount, entry_type, payment_method,
-         competence_date, approval_status, created_by_user_id, deleted_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'Pix', $7, $8, $9, $10)`,
+      `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
+         payment_method, competence_date, approval_status, created_by_user_id, deleted_at)
+       VALUES ($1, $1, $2, $3, $4, $5, $6, 'Pix', $7, $8, $9, $10)`,
       [id, businessId, categoryId, description, amount, type, date, status, createdBy, deleted ? new Date() : null]
     );
   }
@@ -109,6 +111,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const businesses = [ids.businessA, ids.businessB];
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
+  await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
@@ -130,9 +133,9 @@ describe('owner ledger list', () => {
       '2026-06-02',
       '2026-06-01',
     ]);
-    expect(page.items.map((row) => row.id)).not.toContain(ids.deleted);
-    expect(page.items.map((row) => row.id)).toContain(ids.rejected);
-    expect(page.items[0]).toMatchObject({ amount: expect.any(String), category_name: expect.any(String) });
+    expect(page.items.map((row) => row.entry_group_id)).not.toContain(ids.deleted);
+    expect(page.items.map((row) => row.entry_group_id)).toContain(ids.rejected);
+    expect(page.items[0]).toMatchObject({ total: expect.any(String), items: [{ category_name: expect.any(String) }] });
   });
 
   it('pages with a stable order and a total that ignores the page', async () => {
@@ -141,7 +144,7 @@ describe('owner ledger list', () => {
     const second = await list({ limit: 4, offset: 4 });
     expect(first.total).toBe(6);
     expect(second.total).toBe(6);
-    expect([...first.items, ...second.items].map((row) => row.id)).toEqual(all);
+    expect([...first.items, ...second.items].map((row) => row.entry_group_id)).toEqual(all);
     const beyond = await list({ offset: 100 });
     expect(beyond).toMatchObject({ items: [], total: 6 });
   });
@@ -183,11 +186,65 @@ describe('owner ledger list', () => {
   });
 });
 
+describe('grouped entries in the list', () => {
+  const groupId = randomUUID();
+  const firstItem = randomUUID();
+  const secondItem = randomUUID();
+  const removedItem = randomUUID();
+  const businessA = () => ids.businessA;
+
+  beforeAll(async () => {
+    for (const [id, categoryId, amount, createdOffset, deleted] of [
+      [firstItem, ids.salesA, '120', 1, false],
+      [secondItem, ids.billsA, '50', 2, false],
+      [removedItem, ids.salesA, '7', 3, true],
+    ] as const) {
+      await admin.query(
+        `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
+           payment_method, competence_date, approval_status, created_by_user_id, created_at, deleted_at)
+         VALUES ($1, $2, $3, $4, 'Visita completa', $5, 'inflow', NULL, '2026-07-01', 'approved', $6,
+           NOW() + make_interval(secs => $7), $8)`,
+        [id, groupId, businessA(), categoryId, amount, ids.ownerA, createdOffset, deleted ? new Date('2026-07-02') : null]
+      );
+    }
+    for (const [method, amount] of [['Dinheiro', '85'], ['Cartão Crédito', '85']]) {
+      await admin.query(
+        `INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount, created_by_user_id)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [businessA(), groupId, method, amount, ids.ownerA]
+      );
+    }
+  });
+
+  it('shows a group as one line with its live items, payments and total', async () => {
+    const page = await list({ from: '2026-07-01' });
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
+      entry_group_id: groupId,
+      description: 'Visita completa',
+      total: '170.00',
+      items: [
+        { id: firstItem, category_name: 'Vendas balcão', amount: '120.00' },
+        { id: secondItem, category_name: 'Contas da casa', amount: '50.00' },
+      ],
+    });
+    expect(page.items[0].payments.map((payment) => [payment.payment_method, payment.amount]).sort()).toEqual([
+      ['Cartão Crédito', '85.00'],
+      ['Dinheiro', '85.00'],
+    ]);
+  });
+
+  it('finds a group by the category of any item', async () => {
+    expect(await idsOf({ from: '2026-07-01', categoryId: ids.billsA })).toEqual([groupId]);
+    expect(await idsOf({ from: '2026-07-01', text: 'contas da casa' })).toEqual([groupId]);
+  });
+});
+
 describe('owner audit view', () => {
   it('names who created, changed and approved each entry', async () => {
     const page = await list();
-    const bread = page.items.find((row) => row.id === ids.bread);
-    const cake = page.items.find((row) => row.id === ids.cake);
+    const bread = page.items.find((row) => row.entry_group_id === ids.bread);
+    const cake = page.items.find((row) => row.entry_group_id === ids.cake);
     expect(bread).toMatchObject({
       created_by_name: 'Dona A',
       approved_by_user_id: ids.ownerA,
@@ -201,9 +258,9 @@ describe('owner audit view', () => {
   });
 
   it('adds deleted entries, with who deleted them, only when asked', async () => {
-    const page = await list({ includeDeleted: true });
+    const page = await list({ includeDeleted: true, to: '2026-06-30' });
     expect(page.total).toBe(7);
-    const deleted = page.items.find((row) => row.id === ids.deleted);
+    const deleted = page.items.find((row) => row.entry_group_id === ids.deleted);
     expect(deleted).toMatchObject({ deleted_by_user_id: ids.ownerA, deleted_by_name: 'Dona A' });
     expect(deleted?.deleted_at).not.toBeNull();
     expect(await idsOf({ includeDeleted: true, text: 'apagado' })).toEqual([ids.deleted]);

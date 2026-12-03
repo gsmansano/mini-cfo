@@ -1,47 +1,64 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 
-vi.mock('../db/client', () => ({
-  insertLedgerEntry: vi.fn(),
-  fetchActiveCategory: vi.fn(),
-  fetchPendingLedgers: vi.fn(),
+vi.mock('../db/entry_groups', () => ({
+  insertEntryGroup: vi.fn(),
+  fetchEntryGroup: vi.fn(),
+  fetchPendingGroups: vi.fn(),
   fetchLedgerPage: vi.fn(),
-  reviewPendingLedger: vi.fn(),
-  fetchLedgerEntryState: vi.fn(),
-  fetchOwnRecentEntries: vi.fn(),
-  countPossibleDuplicates: vi.fn(),
-  fetchEntryForChange: vi.fn(),
-  updateLedgerEntry: vi.fn(),
-  softDeleteLedgerEntry: vi.fn(),
+  fetchOwnRecentGroups: vi.fn(),
+  fetchActiveCategories: vi.fn(),
+  countDuplicateGroups: vi.fn(),
+  lockEntryGroup: vi.fn(),
+  reviewEntryGroup: vi.fn(),
+  replaceEntryGroup: vi.fn(),
+  softDeleteEntryGroup: vi.fn(),
 }));
 
 import {
-  fetchActiveCategory,
-  fetchLedgerEntryState,
-  fetchPendingLedgers,
+  insertEntryGroup,
+  fetchEntryGroup,
+  fetchPendingGroups,
   fetchLedgerPage,
-  insertLedgerEntry,
-  reviewPendingLedger,
-  fetchOwnRecentEntries,
-  countPossibleDuplicates,
-  fetchEntryForChange,
-  updateLedgerEntry,
-  softDeleteLedgerEntry,
-} from '../db/client';
+  fetchOwnRecentGroups,
+  fetchActiveCategories,
+  countDuplicateGroups,
+  lockEntryGroup,
+  reviewEntryGroup,
+  replaceEntryGroup,
+  softDeleteEntryGroup,
+  type LockedGroup,
+} from '../db/entry_groups';
 import { ledgersRoute } from './ledgers';
 
 const BUSINESS_ID = '00000000-0000-0000-0000-000000000001';
 const USER_ID = '33333333-cccc-3333-cccc-333333333333';
+const OTHER_USER_ID = '22222222-bbbb-2222-bbbb-222222222222';
 const CATEGORY_ID = '44444444-4444-4444-4444-444444444444';
+const OTHER_CATEGORY_ID = '11111111-1111-1111-1111-111111111111';
+const GROUP_ID = '66666666-6666-6666-6666-666666666666';
+const ROW_ID = '77777777-7777-7777-7777-777777777777';
+const VERSION = '2026-06-01T12:00:00.000Z';
 
 const validBody = {
-  category_id: CATEGORY_ID,
   description: 'Serviço Básico',
-  amount: 150.5,
   entry_type: 'inflow',
-  payment_method: 'Pix',
   competence_date: '2026-06-01',
   payment_date: '2026-06-01',
+  items: [{ category_id: CATEGORY_ID, amount: 150.5 }],
+  payments: [{ payment_method: 'Pix', amount: 150.5 }],
+};
+
+const splitBody = {
+  ...validBody,
+  items: [
+    { category_id: CATEGORY_ID, amount: 120 },
+    { category_id: OTHER_CATEGORY_ID, amount: 50 },
+  ],
+  payments: [
+    { payment_method: 'Dinheiro', amount: 85 },
+    { payment_method: 'Cartão Crédito', amount: 85 },
+  ],
 };
 
 function buildApp(role: string) {
@@ -54,134 +71,183 @@ function buildApp(role: string) {
   return app;
 }
 
-function post(body: unknown, role = 'staff') {
-  return buildApp(role).request('/ledgers', {
-    method: 'POST',
+function send(method: string, path: string, body: unknown, role: string) {
+  return buildApp(role).request(path, {
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
 }
 
-async function expectValidationError(res: Response) {
-  expect(res.status).toBe(400);
+const post = (body: unknown, role = 'staff') => send('POST', '/ledgers', body, role);
+
+async function expectError(res: Response, status: number, code: string) {
+  expect(res.status).toBe(status);
   const json = await res.json();
-  expect(json.error.code).toBe('VALIDATION_ERROR');
+  expect(json.error.code).toBe(code);
   expect(json.error).toHaveProperty('message');
   expect(json.error).toHaveProperty('details');
-  expect(insertLedgerEntry).not.toHaveBeenCalled();
+  return json;
+}
+
+function lockedGroup(overrides: Partial<LockedGroup> = {}): LockedGroup {
+  return {
+    rows: [
+      {
+        id: ROW_ID,
+        category_id: CATEGORY_ID,
+        amount: '150.50',
+        created_by_user_id: USER_ID,
+        approval_status: 'pending',
+        approved_by_user_id: null,
+        approved_at: null,
+      },
+    ],
+    payments: [{ payment_method: 'Pix', amount: '150.50' }],
+    versionMatches: true,
+    approvalStatus: 'pending',
+    createdByUserId: USER_ID,
+    updatedAt: new Date(VERSION),
+    ...overrides,
+  };
 }
 
 beforeEach(() => {
-  vi.mocked(fetchActiveCategory).mockReset().mockResolvedValue({ id: CATEGORY_ID, direction: 'inflow' });
-  vi.mocked(insertLedgerEntry).mockReset().mockImplementation(async (entry) => ({ id: 'new-id', ...entry }) as never);
+  vi.mocked(fetchActiveCategories)
+    .mockReset()
+    .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, direction: 'inflow' })));
+  vi.mocked(insertEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
+  vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
+  vi.mocked(lockEntryGroup).mockReset().mockResolvedValue(lockedGroup());
+  vi.mocked(reviewEntryGroup).mockReset().mockResolvedValue();
+  vi.mocked(replaceEntryGroup).mockReset().mockResolvedValue();
+  vi.mocked(softDeleteEntryGroup).mockReset().mockResolvedValue();
 });
 
 describe('POST /ledgers validation', () => {
-  it('rejects unknown fields', async () => {
-    await expectValidationError(await post({ ...validBody, approval_status: 'approved' }));
+  const expectInvalid = async (body: unknown) => {
+    await expectError(await post(body), 400, 'VALIDATION_ERROR');
+    expect(insertEntryGroup).not.toHaveBeenCalled();
+  };
+
+  it('rejects unknown fields, at the top and inside lines', async () => {
+    await expectInvalid({ ...validBody, approval_status: 'approved' });
+    await expectInvalid({ ...validBody, 'amount) VALUES (1); --': 1 });
+    await expectInvalid({ ...validBody, items: [{ ...validBody.items[0], business_id: BUSINESS_ID }] });
+    await expectInvalid({ ...validBody, items: [{ ...validBody.items[0], id: ROW_ID }] });
+    await expectInvalid({ ...validBody, payments: [{ ...validBody.payments[0], entry_group_id: GROUP_ID }] });
   });
 
-  it('rejects a column name injected as a key', async () => {
-    await expectValidationError(await post({ ...validBody, 'amount) VALUES (1); --': 1 }));
-  });
-
-  it('rejects zero, negative and non-numeric amounts', async () => {
-    await expectValidationError(await post({ ...validBody, amount: 0 }));
-    await expectValidationError(await post({ ...validBody, amount: -10 }));
-    await expectValidationError(await post({ ...validBody, amount: '150' }));
-  });
-
-  it('rejects amounts with more than two decimals or above the column limit', async () => {
-    await expectValidationError(await post({ ...validBody, amount: 1.005 }));
-    await expectValidationError(await post({ ...validBody, amount: 1e14 }));
+  it('rejects zero, negative, non-numeric and over-precise amounts on items and payments', async () => {
+    for (const amount of [0, -10, '150', 1.005, 1e14]) {
+      await expectInvalid({ ...validBody, items: [{ category_id: CATEGORY_ID, amount }] });
+      await expectInvalid({ ...validBody, payments: [{ payment_method: 'Pix', amount }] });
+    }
   });
 
   it('rejects invalid dates', async () => {
-    await expectValidationError(await post({ ...validBody, competence_date: '2026-02-30' }));
-    await expectValidationError(await post({ ...validBody, competence_date: '01/06/2026' }));
-    await expectValidationError(await post({ ...validBody, payment_date: 'tomorrow' }));
+    await expectInvalid({ ...validBody, competence_date: '2026-02-30' });
+    await expectInvalid({ ...validBody, competence_date: '01/06/2026' });
+    await expectInvalid({ ...validBody, payment_date: 'tomorrow' });
   });
 
-  it('rejects missing fields and blank text', async () => {
-    const { category_id: _omit, ...withoutCategory } = validBody;
-    await expectValidationError(await post(withoutCategory));
-    await expectValidationError(await post({ ...validBody, description: '   ' }));
+  it('rejects missing or empty lines and blank text', async () => {
+    const { items: _items, ...withoutItems } = validBody;
+    await expectInvalid(withoutItems);
+    await expectInvalid({ ...validBody, items: [] });
+    await expectInvalid({ ...validBody, payments: [] });
+    await expectInvalid({ ...validBody, description: '   ' });
+    await expectInvalid({ ...validBody, payments: [{ payment_method: '  ', amount: 150.5 }] });
+  });
+
+  it('caps the number of item and payment lines', async () => {
+    await expectInvalid({ ...validBody, items: Array(21).fill({ category_id: CATEGORY_ID, amount: 1 }) });
+    await expectInvalid({ ...validBody, payments: Array(11).fill({ payment_method: 'Pix', amount: 1 }) });
   });
 
   it('rejects an unknown entry type', async () => {
-    await expectValidationError(await post({ ...validBody, entry_type: 'transfer' }));
+    await expectInvalid({ ...validBody, entry_type: 'transfer' });
   });
 
   it('rejects a body that is not JSON', async () => {
-    const res = await post('not json');
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.code).toBe('BAD_REQUEST');
+    await expectError(await post('not json'), 400, 'BAD_REQUEST');
   });
 });
 
-describe('POST /ledgers category checks', () => {
-  it('rejects a category from another business or not active', async () => {
-    vi.mocked(fetchActiveCategory).mockResolvedValue(null);
-    await expectValidationError(await post(validBody));
-    expect(fetchActiveCategory).toHaveBeenCalledWith(CATEGORY_ID, BUSINESS_ID);
+describe('POST /ledgers totals and categories', () => {
+  it('blocks payments that do not add up to the items, with both totals', async () => {
+    const json = await expectError(
+      await post({ ...splitBody, payments: [{ payment_method: 'Pix', amount: 169.99 }] }),
+      400,
+      'VALIDATION_ERROR'
+    );
+    expect(json.error.details).toEqual({ field: 'payments', items_total: '170.00', payments_total: '169.99' });
+    expect(insertEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('rejects an entry type that does not match the category direction', async () => {
-    await expectValidationError(await post({ ...validBody, entry_type: 'outflow' }));
+  it('rejects a category from another business or not active', async () => {
+    vi.mocked(fetchActiveCategories).mockResolvedValue([{ id: CATEGORY_ID, direction: 'inflow' }]);
+    await expectError(await post(splitBody), 400, 'VALIDATION_ERROR');
+    expect(fetchActiveCategories).toHaveBeenCalledWith(BUSINESS_ID, [CATEGORY_ID, OTHER_CATEGORY_ID]);
+    expect(insertEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('rejects an item whose category direction does not match the entry type', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
+      ids.map((id) => ({ id, direction: id === OTHER_CATEGORY_ID ? 'outflow' : 'inflow' }))
+    );
+    await expectError(await post(splitBody), 400, 'VALIDATION_ERROR');
+    expect(insertEntryGroup).not.toHaveBeenCalled();
   });
 });
 
 describe('POST /ledgers insert', () => {
-  it('inserts only the allowed fields with server-set identity and status', async () => {
-    const res = await post(validBody, 'staff');
+  it('saves a split entry in one go, leaving the item payment method empty', async () => {
+    const res = await post(splitBody);
     expect(res.status).toBe(201);
-    expect(insertLedgerEntry).toHaveBeenCalledWith({
-      business_id: BUSINESS_ID,
-      category_id: CATEGORY_ID,
-      description: 'Serviço Básico',
-      amount: '150.50',
-      entry_type: 'inflow',
-      payment_method: 'Pix',
-      competence_date: '2026-06-01',
-      payment_date: '2026-06-01',
-      approval_status: 'pending',
-      created_by_user_id: USER_ID,
+    expect(insertEntryGroup).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      userId: USER_ID,
+      approvalStatus: 'pending',
+      fields: {
+        description: 'Serviço Básico',
+        entryType: 'inflow',
+        competenceDate: '2026-06-01',
+        paymentDate: '2026-06-01',
+        itemPaymentMethod: null,
+      },
+      items: [
+        { categoryId: CATEGORY_ID, amount: '120.00' },
+        { categoryId: OTHER_CATEGORY_ID, amount: '50.00' },
+      ],
+      payments: [
+        { paymentMethod: 'Dinheiro', amount: '85.00' },
+        { paymentMethod: 'Cartão Crédito', amount: '85.00' },
+      ],
     });
   });
 
-  it('starts owner entries approved and defaults payment_date to null', async () => {
+  it('keeps the single payment method on the item and starts owner entries approved', async () => {
     const { payment_date: _omit, ...withoutPaymentDate } = validBody;
-    const res = await post(withoutPaymentDate, 'owner');
-    expect(res.status).toBe(201);
-    expect(insertLedgerEntry).toHaveBeenCalledWith(
-      expect.objectContaining({ approval_status: 'approved', payment_date: null })
-    );
+    expect((await post(withoutPaymentDate, 'owner')).status).toBe(201);
+    const call = vi.mocked(insertEntryGroup).mock.calls[0][0];
+    expect(call.approvalStatus).toBe('approved');
+    expect(call.fields.itemPaymentMethod).toBe('Pix');
+    expect(call.fields.paymentDate).toBeNull();
   });
 });
 
-const ENTRY_ID = '55555555-5555-5555-5555-555555555555';
-const VERSION = '2026-06-01T12:00:00.123Z';
-
-function review(body: unknown, role = 'owner', id = ENTRY_ID) {
-  return buildApp(role).request(`/ledgers/${id}/review`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
 describe('GET /ledgers/pending', () => {
   it('forbids staff', async () => {
-    const res = await buildApp('staff').request('/ledgers/pending');
-    expect(res.status).toBe(403);
-    expect((await res.json()).error.code).toBe('FORBIDDEN');
+    vi.mocked(fetchPendingGroups).mockReset();
+    await expectError(await buildApp('staff').request('/ledgers/pending'), 403, 'FORBIDDEN');
+    expect(fetchPendingGroups).not.toHaveBeenCalled();
   });
 
   it('scopes the pending queue to the caller business', async () => {
-    vi.mocked(fetchPendingLedgers).mockResolvedValue([]);
-    const res = await buildApp('owner').request('/ledgers/pending');
-    expect(res.status).toBe(200);
-    expect(fetchPendingLedgers).toHaveBeenCalledWith(BUSINESS_ID);
+    vi.mocked(fetchPendingGroups).mockReset().mockResolvedValue([]);
+    expect((await buildApp('owner').request('/ledgers/pending')).status).toBe(200);
+    expect(fetchPendingGroups).toHaveBeenCalledWith(BUSINESS_ID);
   });
 });
 
@@ -273,311 +339,280 @@ describe('GET /ledgers', () => {
 });
 
 describe('PATCH /ledgers/:id/review', () => {
-  beforeEach(() => {
-    vi.mocked(reviewPendingLedger).mockReset();
-    vi.mocked(fetchLedgerEntryState).mockReset();
-  });
+  const review = (body: unknown, role = 'owner', id = GROUP_ID) =>
+    send('PATCH', `/ledgers/${id}/review`, body, role);
 
   it('forbids staff and former admin roles before reading the body', async () => {
-    for (const role of ['staff', 'admin', 'viewer']) {
-      const res = await review({ status: 'approved', updated_at: VERSION }, role);
-      expect(res.status).toBe(403);
+    for (const role of ['staff', 'admin']) {
+      await expectError(await review('not json', role), 403, 'FORBIDDEN');
     }
-    expect(reviewPendingLedger).not.toHaveBeenCalled();
+    expect(lockEntryGroup).not.toHaveBeenCalled();
   });
 
   it('requires a valid status and the version the owner saw', async () => {
-    for (const body of [
-      { status: 'approved' },
-      { status: 'pending', updated_at: VERSION },
-      { status: 'approved', updated_at: 'yesterday' },
-      { status: 'approved', updated_at: VERSION, approved_by_user_id: USER_ID },
-    ]) {
-      const res = await review(body);
-      expect(res.status).toBe(400);
-      expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
-    }
-    expect(reviewPendingLedger).not.toHaveBeenCalled();
+    await expectError(await review({ status: 'approved' }), 400, 'VALIDATION_ERROR');
+    await expectError(await review({ status: 'pending', updated_at: VERSION }), 400, 'VALIDATION_ERROR');
+    await expectError(await review({ status: 'approved', updated_at: 'yesterday' }), 400, 'VALIDATION_ERROR');
+    expect(reviewEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('reviews within the caller business at the given version', async () => {
-    vi.mocked(reviewPendingLedger).mockResolvedValue({ id: ENTRY_ID, approval_status: 'approved' } as never);
-    const res = await review({ status: 'approved', updated_at: VERSION });
+  it('reviews the whole group within the caller business at the given version', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValue(lockedGroup({ createdByUserId: OTHER_USER_ID }));
+    const res = await review({ status: 'rejected', updated_at: VERSION });
     expect(res.status).toBe(200);
-    expect(reviewPendingLedger).toHaveBeenCalledWith({
-      id: ENTRY_ID,
-      businessId: BUSINESS_ID,
-      status: 'approved',
-      version: VERSION,
-      reviewerId: USER_ID,
-    });
+    expect(lockEntryGroup).toHaveBeenCalledWith(BUSINESS_ID, GROUP_ID, VERSION);
+    expect(reviewEntryGroup).toHaveBeenCalledWith(
+      { businessId: BUSINESS_ID, groupId: GROUP_ID, userId: USER_ID },
+      'rejected'
+    );
+    expect(fetchEntryGroup).toHaveBeenCalledWith(BUSINESS_ID, GROUP_ID);
   });
 
-  it('returns 404 for an entry outside the business or a malformed id', async () => {
-    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
-    vi.mocked(fetchLedgerEntryState).mockResolvedValue(null);
-    let res = await review({ status: 'approved', updated_at: VERSION });
-    expect(res.status).toBe(404);
-    expect((await res.json()).error.code).toBe('NOT_FOUND');
-    expect(fetchLedgerEntryState).toHaveBeenCalledWith(ENTRY_ID, BUSINESS_ID);
-
-    res = await review({ status: 'approved', updated_at: VERSION }, 'owner', 'not-a-uuid');
-    expect(res.status).toBe(404);
+  it('returns 404 for a group outside the business or a malformed id', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValue(null);
+    await expectError(await review({ status: 'approved', updated_at: VERSION }), 404, 'NOT_FOUND');
+    await expectError(await review({ status: 'approved', updated_at: VERSION }, 'owner', 'abc'), 404, 'NOT_FOUND');
+    expect(reviewEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('returns 409 for an entry already reviewed', async () => {
-    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
-    vi.mocked(fetchLedgerEntryState).mockResolvedValue({ approval_status: 'rejected', updated_at: new Date(VERSION) });
-    const res = await review({ status: 'approved', updated_at: VERSION });
-    expect(res.status).toBe(409);
-    const json = await res.json();
-    expect(json.error.code).toBe('CONFLICT');
-    expect(json.error.details.approval_status).toBe('rejected');
+  it('returns 409 "already reviewed" even when the version also changed', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValue(lockedGroup({ approvalStatus: 'approved', versionMatches: false }));
+    const json = await expectError(await review({ status: 'rejected', updated_at: VERSION }), 409, 'CONFLICT');
+    expect(json.error.message).toBe('Entry was already reviewed');
+    expect(json.error.details.approval_status).toBe('approved');
+    expect(reviewEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('returns 409 for a pending entry that changed since it was loaded', async () => {
-    vi.mocked(reviewPendingLedger).mockResolvedValue(null);
-    vi.mocked(fetchLedgerEntryState).mockResolvedValue({
-      approval_status: 'pending',
-      updated_at: new Date('2026-06-01T12:05:00.000Z'),
-    });
-    const res = await review({ status: 'approved', updated_at: VERSION });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toBe('Entry changed since it was loaded');
+  it('returns 409 for a pending group that changed since it was loaded', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValue(lockedGroup({ versionMatches: false }));
+    const json = await expectError(await review({ status: 'approved', updated_at: VERSION }), 409, 'CONFLICT');
+    expect(json.error.message).toBe('Entry changed since it was loaded');
+    expect(json.error.details).toEqual({ approval_status: 'pending', updated_at: VERSION });
+    expect(reviewEntryGroup).not.toHaveBeenCalled();
   });
 });
 
-const OTHER_USER_ID = '55555555-eeee-5555-eeee-555555555555';
-const OUTFLOW_CATEGORY_ID = '66666666-6666-6666-6666-666666666666';
-
-function send(method: 'PATCH' | 'DELETE', body: unknown, role = 'staff', id = ENTRY_ID) {
-  return buildApp(role).request(`/ledgers/${id}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
-function storedEntry(overrides: Partial<{ created_by_user_id: string; approval_status: string }> = {}) {
-  return {
-    created_by_user_id: USER_ID,
-    approval_status: 'pending',
-    category_id: CATEGORY_ID,
-    entry_type: 'inflow',
-    updated_at: new Date(VERSION),
-    ...overrides,
-  } as never;
-}
-
 describe('GET /ledgers/mine', () => {
+  const mine = (query = '') => buildApp('staff').request(`/ledgers/mine${query}`);
+
   beforeEach(() => {
-    vi.mocked(fetchOwnRecentEntries).mockReset().mockResolvedValue([]);
+    vi.mocked(fetchOwnRecentGroups).mockReset().mockResolvedValue([]);
   });
 
-  it('returns the caller own entries for staff, with a default limit', async () => {
-    const res = await buildApp('staff').request('/ledgers/mine');
-    expect(res.status).toBe(200);
-    expect(fetchOwnRecentEntries).toHaveBeenCalledWith(BUSINESS_ID, USER_ID, 5);
+  it('returns the caller own groups for staff, with a default limit', async () => {
+    expect((await mine()).status).toBe(200);
+    expect(fetchOwnRecentGroups).toHaveBeenCalledWith(BUSINESS_ID, USER_ID, 5);
   });
 
   it('accepts a limit up to 20 and rejects anything else', async () => {
-    expect((await buildApp('owner').request('/ledgers/mine?limit=20')).status).toBe(200);
-    expect(fetchOwnRecentEntries).toHaveBeenLastCalledWith(BUSINESS_ID, USER_ID, 20);
-    for (const bad of ['0', '21', 'abc', '2.5']) {
-      const res = await buildApp('staff').request(`/ledgers/mine?limit=${bad}`);
-      expect(res.status).toBe(400);
+    expect((await mine('?limit=20')).status).toBe(200);
+    for (const query of ['?limit=0', '?limit=21', '?limit=abc', '?user_id=x']) {
+      expect((await mine(query)).status, query).toBe(400);
     }
-    expect((await buildApp('staff').request('/ledgers/mine?user=x')).status).toBe(400);
   });
 });
 
-describe('GET /ledgers/duplicates', () => {
-  const base = { amount: '150.5', entry_type: 'inflow', competence_date: '2026-06-01', category_id: CATEGORY_ID, description: '  Pão  ' };
-  const url = (params: Record<string, string>) => `/ledgers/duplicates?${new URLSearchParams(params).toString()}`;
-  const without = (key: string) => Object.fromEntries(Object.entries(base).filter(([k]) => k !== key));
+describe('POST /ledgers/duplicates', () => {
+  const body = {
+    entry_type: 'inflow',
+    competence_date: '2026-06-01',
+    description: 'Pão',
+    items: [
+      { category_id: CATEGORY_ID, amount: 120 },
+      { category_id: OTHER_CATEGORY_ID, amount: 50 },
+    ],
+  };
+  const check = (input: unknown, role = 'staff') => send('POST', '/ledgers/duplicates', input, role);
 
   beforeEach(() => {
-    vi.mocked(countPossibleDuplicates).mockReset().mockResolvedValue(0);
+    vi.mocked(countDuplicateGroups).mockReset().mockResolvedValue(2);
   });
 
-  it('limits staff to their own entries and passes every match field', async () => {
-    const res = await buildApp('staff').request(url(base));
+  it('limits staff to their own groups and passes the whole item list', async () => {
+    const res = await check(body);
     expect(res.status).toBe(200);
-    expect(countPossibleDuplicates).toHaveBeenCalledWith({
+    expect(await res.json()).toEqual({ count: 2 });
+    expect(countDuplicateGroups).toHaveBeenCalledWith({
       businessId: BUSINESS_ID,
       onlyCreatedBy: USER_ID,
-      amount: '150.50',
       entryType: 'inflow',
       competenceDate: '2026-06-01',
-      categoryId: CATEGORY_ID,
       description: 'Pão',
+      items: [
+        { categoryId: CATEGORY_ID, amount: '120.00' },
+        { categoryId: OTHER_CATEGORY_ID, amount: '50.00' },
+      ],
     });
   });
 
   it('checks the whole business for the owner', async () => {
-    const res = await buildApp('owner').request(url(base));
-    expect(res.status).toBe(200);
-    expect(vi.mocked(countPossibleDuplicates).mock.calls[0][0].onlyCreatedBy).toBeNull();
+    await check(body, 'owner');
+    expect(vi.mocked(countDuplicateGroups).mock.calls[0][0].onlyCreatedBy).toBeNull();
   });
 
-  it('returns only a count', async () => {
-    vi.mocked(countPossibleDuplicates).mockResolvedValue(3);
-    const res = await buildApp('staff').request(url(base));
-    expect(await res.json()).toEqual({ count: 3 });
-  });
-
-  it('rejects bad, missing or extra parameters', async () => {
-    const bad = [
-      { ...base, amount: '0' },
-      { ...base, amount: '1.234' },
-      { ...base, amount: 'abc' },
-      { ...base, entry_type: 'both' },
-      { ...base, competence_date: '2026-13-01' },
-      { ...base, category_id: 'not-an-id' },
-      { ...base, description: '   ' },
-      { ...base, description: 'x'.repeat(256) },
-      without('category_id'),
-      without('description'),
-      { ...base, business_id: BUSINESS_ID },
-    ];
-    for (const params of bad) {
-      const res = await buildApp('staff').request(url(params));
-      expect(res.status, JSON.stringify(params)).toBe(400);
+  it('rejects bad, missing or extra fields', async () => {
+    for (const input of [
+      { ...body, items: [] },
+      { ...body, items: [{ category_id: 'x', amount: 1 }] },
+      { ...body, entry_type: 'transfer' },
+      { ...body, description: ' ' },
+      { ...body, business_id: BUSINESS_ID },
+    ]) {
+      await expectError(await check(input), 400, 'VALIDATION_ERROR');
     }
-    expect(countPossibleDuplicates).not.toHaveBeenCalled();
+    expect(countDuplicateGroups).not.toHaveBeenCalled();
   });
 });
 
 describe('PATCH /ledgers/:id', () => {
-  beforeEach(() => {
-    vi.mocked(fetchActiveCategory).mockReset().mockResolvedValue({ id: CATEGORY_ID, direction: 'inflow' });
-    vi.mocked(fetchEntryForChange).mockReset().mockResolvedValue(storedEntry());
-    vi.mocked(updateLedgerEntry).mockReset().mockResolvedValue({ id: ENTRY_ID } as never);
-    vi.mocked(fetchLedgerEntryState).mockReset();
-  });
+  const edit = (body: unknown, role = 'staff', id = GROUP_ID) => send('PATCH', `/ledgers/${id}`, body, role);
+  const editBody = {
+    ...validBody,
+    items: [{ id: ROW_ID, category_id: CATEGORY_ID, amount: 150.5 }],
+    updated_at: VERSION,
+  };
 
-  it('lets staff edit their own pending entry with only the fixed columns', async () => {
-    const res = await send('PATCH', { updated_at: VERSION, amount: 99.9, description: '  Ajuste  ' });
+  it('lets staff edit their own pending group, keeping unchanged payments', async () => {
+    const res = await edit({ ...editBody, description: 'Serviço Completo' });
     expect(res.status).toBe(200);
-    expect(updateLedgerEntry).toHaveBeenCalledWith(
-      { id: ENTRY_ID, businessId: BUSINESS_ID, userId: USER_ID, version: VERSION, onlyOwnPending: true },
-      { amount: '99.90', description: 'Ajuste' }
+    expect(replaceEntryGroup).toHaveBeenCalledWith(
+      { businessId: BUSINESS_ID, groupId: GROUP_ID, userId: USER_ID },
+      expect.objectContaining({ approvalStatus: 'pending' }),
+      {
+        fields: {
+          description: 'Serviço Completo',
+          entryType: 'inflow',
+          competenceDate: '2026-06-01',
+          paymentDate: '2026-06-01',
+          itemPaymentMethod: 'Pix',
+        },
+        items: [{ id: ROW_ID, categoryId: CATEGORY_ID, amount: '150.50' }],
+        payments: null,
+      }
     );
-    expect(fetchActiveCategory).not.toHaveBeenCalled();
   });
 
-  it('does not restrict the owner to pending entries', async () => {
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ created_by_user_id: OTHER_USER_ID, approval_status: 'approved' }));
-    const res = await send('PATCH', { updated_at: VERSION, payment_date: null }, 'owner');
+  it('adds an item and replaces changed payments', async () => {
+    const res = await edit({
+      ...editBody,
+      items: [...editBody.items, { category_id: OTHER_CATEGORY_ID, amount: 19.5 }],
+      payments: [
+        { payment_method: 'Pix', amount: 100 },
+        { payment_method: 'Dinheiro', amount: 70 },
+      ],
+    });
     expect(res.status).toBe(200);
-    expect(vi.mocked(updateLedgerEntry).mock.calls[0][0].onlyOwnPending).toBe(false);
-    expect(vi.mocked(updateLedgerEntry).mock.calls[0][1]).toEqual({ payment_date: null });
+    const replacement = vi.mocked(replaceEntryGroup).mock.calls[0][2];
+    expect(replacement.items[1]).toEqual({ id: undefined, categoryId: OTHER_CATEGORY_ID, amount: '19.50' });
+    expect(replacement.fields.itemPaymentMethod).toBeNull();
+    expect(replacement.payments).toEqual([
+      { paymentMethod: 'Pix', amount: '100.00' },
+      { paymentMethod: 'Dinheiro', amount: '70.00' },
+    ]);
   });
 
-  it('rejects unknown fields, status changes, an empty edit and bad values', async () => {
+  it('refuses an item id from another group and a repeated item id', async () => {
+    await expectError(
+      await edit({ ...editBody, items: [{ id: GROUP_ID, category_id: CATEGORY_ID, amount: 150.5 }] }),
+      400,
+      'VALIDATION_ERROR'
+    );
+    await expectError(
+      await edit({
+        ...editBody,
+        items: [editBody.items[0], { ...editBody.items[0], amount: 1 }],
+        payments: [{ payment_method: 'Pix', amount: 151.5 }],
+      }),
+      400,
+      'VALIDATION_ERROR'
+    );
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing version, status changes, unknown fields and mismatched totals', async () => {
+    const { updated_at: _omit, ...withoutVersion } = editBody;
     for (const body of [
-      { updated_at: VERSION, approval_status: 'approved' },
-      { updated_at: VERSION, business_id: BUSINESS_ID },
-      { updated_at: VERSION },
-      { amount: 10 },
-      { updated_at: VERSION, amount: -1 },
-      { updated_at: VERSION, competence_date: '2026-02-30' },
+      withoutVersion,
+      { ...editBody, approval_status: 'approved' },
+      { ...editBody, created_by_user_id: OTHER_USER_ID },
+      { ...editBody, payments: [{ payment_method: 'Pix', amount: 150 }] },
     ]) {
-      const res = await send('PATCH', body);
-      expect(res.status).toBe(400);
-      expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
+      await expectError(await edit(body), 400, 'VALIDATION_ERROR');
     }
-    expect(updateLedgerEntry).not.toHaveBeenCalled();
+    expect(lockEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('checks the category against the resulting entry type', async () => {
-    vi.mocked(fetchActiveCategory).mockResolvedValue({ id: OUTFLOW_CATEGORY_ID, direction: 'outflow' });
-    let res = await send('PATCH', { updated_at: VERSION, category_id: OUTFLOW_CATEGORY_ID });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.details.field).toBe('entry_type');
-
-    res = await send('PATCH', { updated_at: VERSION, category_id: OUTFLOW_CATEGORY_ID, entry_type: 'outflow' });
-    expect(res.status).toBe(200);
-    expect(fetchActiveCategory).toHaveBeenLastCalledWith(OUTFLOW_CATEGORY_ID, BUSINESS_ID);
-
-    vi.mocked(fetchActiveCategory).mockResolvedValue(null);
-    res = await send('PATCH', { updated_at: VERSION, entry_type: 'outflow' });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.details.field).toBe('category_id');
+  it('checks every category against the entry type', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) => ids.map((id) => ({ id, direction: 'outflow' })));
+    await expectError(await edit(editBody), 400, 'VALIDATION_ERROR');
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('returns 404 for a missing entry, a bad id or another staff member entry', async () => {
-    vi.mocked(fetchEntryForChange).mockResolvedValue(null);
-    expect((await send('PATCH', { updated_at: VERSION, amount: 1 })).status).toBe(404);
-    expect((await send('PATCH', { updated_at: VERSION, amount: 1 }, 'staff', 'not-a-uuid')).status).toBe(404);
-
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ created_by_user_id: OTHER_USER_ID }));
-    expect((await send('PATCH', { updated_at: VERSION, amount: 1 })).status).toBe(404);
-    expect(updateLedgerEntry).not.toHaveBeenCalled();
+  it('returns 404 for a missing group, a bad id or another staff member group', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(null);
+    await expectError(await edit(editBody), 404, 'NOT_FOUND');
+    await expectError(await edit(editBody, 'staff', 'abc'), 404, 'NOT_FOUND');
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ createdByUserId: OTHER_USER_ID }));
+    await expectError(await edit(editBody), 404, 'NOT_FOUND');
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('returns 409 when staff edit a reviewed entry and 403 for viewers', async () => {
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ approval_status: 'approved' }));
-    let res = await send('PATCH', { updated_at: VERSION, amount: 1 });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toBe('Entry was already reviewed');
+  it('returns 409 when staff edit a reviewed group and 403 for viewers', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ approvalStatus: 'approved' }));
+    const json = await expectError(await edit(editBody), 409, 'CONFLICT');
+    expect(json.error.message).toBe('Entry was already reviewed');
+    await expectError(await edit(editBody, 'viewer'), 403, 'FORBIDDEN');
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
+  });
 
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry());
-    res = await send('PATCH', { updated_at: VERSION, amount: 1 }, 'viewer');
-    expect(res.status).toBe(403);
-    expect(updateLedgerEntry).not.toHaveBeenCalled();
+  it('lets the owner edit an approved group of anyone', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(
+      lockedGroup({ approvalStatus: 'approved', createdByUserId: OTHER_USER_ID })
+    );
+    expect((await edit(editBody, 'owner')).status).toBe(200);
+    expect(replaceEntryGroup).toHaveBeenCalled();
   });
 
   it('returns 409 when the version changed', async () => {
-    vi.mocked(updateLedgerEntry).mockResolvedValue(null);
-    vi.mocked(fetchLedgerEntryState).mockResolvedValue({ approval_status: 'pending', updated_at: new Date('2026-06-01T12:05:00.000Z') });
-    const res = await send('PATCH', { updated_at: VERSION, amount: 1 });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toBe('Entry changed since it was loaded');
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ versionMatches: false }));
+    const json = await expectError(await edit(editBody), 409, 'CONFLICT');
+    expect(json.error.message).toBe('Entry changed since it was loaded');
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
   });
 });
 
 describe('DELETE /ledgers/:id', () => {
-  beforeEach(() => {
-    vi.mocked(fetchEntryForChange).mockReset().mockResolvedValue(storedEntry());
-    vi.mocked(softDeleteLedgerEntry).mockReset().mockResolvedValue({ id: ENTRY_ID } as never);
-    vi.mocked(fetchLedgerEntryState).mockReset();
-  });
+  const remove = (body: unknown, role = 'staff', id = GROUP_ID) => send('DELETE', `/ledgers/${id}`, body, role);
 
-  it('soft-deletes the caller own pending entry', async () => {
-    const res = await send('DELETE', { updated_at: VERSION });
+  it('soft-deletes the caller own pending group', async () => {
+    const res = await remove({ updated_at: VERSION });
     expect(res.status).toBe(200);
-    expect(softDeleteLedgerEntry).toHaveBeenCalledWith({
-      id: ENTRY_ID,
-      businessId: BUSINESS_ID,
-      userId: USER_ID,
-      version: VERSION,
-      onlyOwnPending: true,
-    });
+    expect(await res.json()).toEqual({ entry_group_id: GROUP_ID, deleted: true });
+    expect(softDeleteEntryGroup).toHaveBeenCalledWith({ businessId: BUSINESS_ID, groupId: GROUP_ID, userId: USER_ID });
   });
 
   it('requires the version and nothing else', async () => {
-    expect((await send('DELETE', {})).status).toBe(400);
-    expect((await send('DELETE', { updated_at: VERSION, hard: true })).status).toBe(400);
-    expect(softDeleteLedgerEntry).not.toHaveBeenCalled();
+    await expectError(await remove({}), 400, 'VALIDATION_ERROR');
+    await expectError(await remove({ updated_at: VERSION, hard: true }), 400, 'VALIDATION_ERROR');
+    expect(softDeleteEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('blocks staff on reviewed or foreign entries', async () => {
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ approval_status: 'rejected' }));
-    expect((await send('DELETE', { updated_at: VERSION })).status).toBe(409);
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ created_by_user_id: OTHER_USER_ID }));
-    expect((await send('DELETE', { updated_at: VERSION })).status).toBe(404);
-    expect(softDeleteLedgerEntry).not.toHaveBeenCalled();
+  it('blocks staff on reviewed or foreign groups', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ approvalStatus: 'rejected' }));
+    await expectError(await remove({ updated_at: VERSION }), 409, 'CONFLICT');
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ createdByUserId: OTHER_USER_ID }));
+    await expectError(await remove({ updated_at: VERSION }), 404, 'NOT_FOUND');
+    expect(softDeleteEntryGroup).not.toHaveBeenCalled();
   });
 
-  it('lets the owner delete an approved entry', async () => {
-    vi.mocked(fetchEntryForChange).mockResolvedValue(storedEntry({ created_by_user_id: OTHER_USER_ID, approval_status: 'approved' }));
-    expect((await send('DELETE', { updated_at: VERSION }, 'owner')).status).toBe(200);
+  it('lets the owner delete an approved group', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ approvalStatus: 'approved' }));
+    expect((await remove({ updated_at: VERSION }, 'owner')).status).toBe(200);
   });
 
-  it('returns 404 when the entry disappeared before the delete', async () => {
-    vi.mocked(softDeleteLedgerEntry).mockResolvedValue(null);
-    vi.mocked(fetchLedgerEntryState).mockResolvedValue(null);
-    expect((await send('DELETE', { updated_at: VERSION })).status).toBe(404);
+  it('returns 409 when the version changed', async () => {
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(lockedGroup({ versionMatches: false }));
+    await expectError(await remove({ updated_at: VERSION }), 409, 'CONFLICT');
+    expect(softDeleteEntryGroup).not.toHaveBeenCalled();
   });
 });

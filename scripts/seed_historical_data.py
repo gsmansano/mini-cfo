@@ -125,6 +125,21 @@ def main():
             cat_id, desc, amount, entry_type, comp_date
         ))
 
+    cursor.execute("""
+        INSERT INTO ledger_entry_payments (
+            business_id, entry_group_id, payment_method, amount, created_by_user_id
+        )
+        SELECT le.business_id, le.entry_group_id, le.payment_method, le.amount, le.created_by_user_id
+        FROM ledger_entries le
+        WHERE le.business_id = '00000000-0000-0000-0000-000000000001'
+          AND le.deleted_at IS NULL
+          AND le.payment_method IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM ledger_entry_payments p
+              WHERE p.business_id = le.business_id AND p.entry_group_id = le.entry_group_id
+          );
+    """)
+
     print("Historical mock data successfully seeded!")
 
     cursor.close()
