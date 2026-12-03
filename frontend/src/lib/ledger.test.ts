@@ -17,14 +17,13 @@ const EDITED = '2026-03-15T18:45:00.000Z';
 const DELETED = '2026-03-20T08:00:00.000Z';
 
 const base: AuditedEntryView = {
-  id: 'e1',
+  entry_group_id: 'g1',
   business_id: 'b1',
-  category_id: 'c1',
-  category_name: 'Vendas',
   description: 'Marmita',
-  amount: '20.00',
+  total: '20.00',
+  items: [{ id: 'e1', category_id: 'c1', category_name: 'Vendas', amount: '20.00' }],
+  payments: [{ id: 'p1', payment_method: 'Pix', amount: '20.00' }],
   entry_type: 'inflow',
-  payment_method: 'Pix',
   competence_date: '2026-03-10',
   payment_date: null,
   approval_status: 'pending',

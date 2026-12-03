@@ -7,7 +7,7 @@ import { TOKENS } from '@/design-system/tokens';
 import { ReviewItem } from '@/components/review/ReviewItem';
 import { useCategories } from '@/hooks/useCategories';
 import { ApiError } from '@/lib/api';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatSignedMoney } from '@/lib/format';
 import { usePendingQueue, type ReviewDecision } from '@/state/pending';
@@ -26,11 +26,11 @@ export function ReviewScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const handleReview = async (entry: LedgerEntryView, decision: ReviewDecision) => {
+  const handleReview = async (entry: EntryGroupView, decision: ReviewDecision) => {
     setNotice(null);
     try {
       await review(entry, decision);
-      const amount = formatSignedMoney(entry.amount, entry.entry_type);
+      const amount = formatSignedMoney(entry.total, entry.entry_type);
       setNotice({
         kind: 'success',
         text: decision === 'approved' ? `Aprovado: ${amount} · ${entry.description}.` : `Recusado: ${amount} · ${entry.description}.`,
@@ -40,10 +40,10 @@ export function ReviewScreen() {
     }
   };
 
-  const handleUpdate = async (entry: LedgerEntryView, changes: Partial<EntryPayload>) => {
+  const handleUpdate = async (entry: EntryGroupView, payload: EntryPayload) => {
     setNotice(null);
     try {
-      await update(entry, changes);
+      await update(entry, payload);
       setEditingId(null);
       setNotice({ kind: 'success', text: 'Alterações salvas. O lançamento continua aguardando sua decisão.' });
     } catch (cause) {
@@ -74,14 +74,14 @@ export function ReviewScreen() {
       <ul className={TOKENS.entry.list}>
         {entries.map((entry) => (
           <ReviewItem
-            key={entry.id}
+            key={entry.entry_group_id}
             entry={entry}
             categories={categories}
             categoriesLoading={categoriesLoading}
-            isEditing={editingId === entry.id}
+            isEditing={editingId === entry.entry_group_id}
             onEdit={() => {
               setNotice(null);
-              setEditingId(entry.id);
+              setEditingId(entry.entry_group_id);
             }}
             onCancelEdit={() => setEditingId(null)}
             onUpdate={handleUpdate}

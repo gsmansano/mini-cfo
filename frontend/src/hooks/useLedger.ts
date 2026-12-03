@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from 'react';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { ledgerQuery, type LedgerFilters, type LedgerPage } from '@/lib/ledger';
 import { usePendingQueue } from '@/state/pending';
 import { useApi, useRole } from '@/state/role';
@@ -20,11 +20,11 @@ export function useLedger(filters: LedgerFilters, offset: number, includeDeleted
   }, [refetch, refetchPending]);
 
   const updateEntry = useCallback(
-    async (entry: LedgerEntryView, changes: Partial<EntryPayload>) => {
+    async (entry: EntryGroupView, payload: EntryPayload) => {
       try {
-        return await request<LedgerEntryView>(`/ledgers/${encodeURIComponent(entry.id)}`, {
+        return await request<EntryGroupView>(`/ledgers/${encodeURIComponent(entry.entry_group_id)}`, {
           method: 'PATCH',
-          body: { ...changes, updated_at: entry.updated_at },
+          body: { ...payload, updated_at: entry.updated_at },
         });
       } finally {
         await refresh();
@@ -34,9 +34,9 @@ export function useLedger(filters: LedgerFilters, offset: number, includeDeleted
   );
 
   const deleteEntry = useCallback(
-    async (entry: LedgerEntryView) => {
+    async (entry: EntryGroupView) => {
       try {
-        return await request<LedgerEntryView>(`/ledgers/${encodeURIComponent(entry.id)}`, {
+        return await request(`/ledgers/${encodeURIComponent(entry.entry_group_id)}`, {
           method: 'DELETE',
           body: { updated_at: entry.updated_at },
         });

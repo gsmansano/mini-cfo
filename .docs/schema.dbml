@@ -44,12 +44,13 @@ Table memberships {
 Table ledger_entries {
   id uuid [pk, default: `gen_random_uuid()`]
   business_id uuid [not null, ref: > businesses.id]
-  category_id uuid [not null, ref: > financial_categories.id]
+  entry_group_id uuid [not null, default: `gen_random_uuid()`, note: 'item rows of one entry share it']
+  category_id uuid [not null, ref: > financial_categories.id, note: 'composite FK (business_id, category_id) -> financial_categories (business_id, id)']
   
   description varchar [not null]
   amount decimal(15,2) [not null]
   entry_type varchar [not null] // 'inflow', 'outflow'
-  payment_method varchar [not null] // 'Pix', 'Dinheiro', 'Cartão Crédito', 'Cartão Débito'
+  payment_method varchar // the method when one payment; null when the payment is split (see ledger_entry_payments)
   
   competence_date date [not null]
   payment_date date // Null means Unpaid/Expected
@@ -75,7 +76,25 @@ Table ledger_entries {
     (business_id, payment_date)
     (business_id, competence_date)
     (business_id, external_id)
+    (business_id, entry_group_id)
   }
+}
+
+Table ledger_entry_payments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  entry_group_id uuid [not null, note: 'matches ledger_entries.entry_group_id']
+  payment_method varchar [not null]
+  amount decimal(15,2) [not null, note: 'check: > 0; the group payments add up to its items (API rule)']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  deleted_at timestamptz
+  deleted_by_user_id uuid [ref: > users.id]
+
+  indexes {
+    (business_id, entry_group_id)
+  }
+  Note: 'RLS: owner reads and changes all; staff only lines of their own pending groups (app.can_change_entry_group). No DELETE grant.'
 }
 
 Table ledger_entry_history {

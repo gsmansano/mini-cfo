@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback } from 'react';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
-import { duplicateCheckQuery } from '@/lib/entryForm';
+import type { EntryGroupView, EntryPayload } from '@/lib/entries';
+import { duplicateCheckBody } from '@/lib/entryForm';
 import { useApi } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
 
@@ -10,17 +10,17 @@ const RECENT_LIMIT = 5;
 
 export function useMyEntries() {
   const request = useApi();
-  const { data, error, isLoading, refetch } = useApiQuery<LedgerEntryView[]>(`/ledgers/mine?limit=${RECENT_LIMIT}`);
+  const { data, error, isLoading, refetch } = useApiQuery<EntryGroupView[]>(`/ledgers/mine?limit=${RECENT_LIMIT}`);
 
   const findDuplicates = useCallback(
     async (payload: EntryPayload) =>
-      (await request<{ count: number }>(`/ledgers/duplicates?${duplicateCheckQuery(payload)}`)).count,
+      (await request<{ count: number }>('/ledgers/duplicates', { method: 'POST', body: duplicateCheckBody(payload) })).count,
     [request],
   );
 
   const createEntry = useCallback(
     async (payload: EntryPayload) => {
-      const created = await request<LedgerEntryView>('/ledgers', { method: 'POST', body: payload });
+      const created = await request<EntryGroupView>('/ledgers', { method: 'POST', body: payload });
       await refetch();
       return created;
     },
@@ -28,11 +28,11 @@ export function useMyEntries() {
   );
 
   const updateEntry = useCallback(
-    async (entry: LedgerEntryView, changes: Partial<EntryPayload>) => {
+    async (entry: EntryGroupView, payload: EntryPayload) => {
       try {
-        return await request<LedgerEntryView>(`/ledgers/${encodeURIComponent(entry.id)}`, {
+        return await request<EntryGroupView>(`/ledgers/${encodeURIComponent(entry.entry_group_id)}`, {
           method: 'PATCH',
-          body: { ...changes, updated_at: entry.updated_at },
+          body: { ...payload, updated_at: entry.updated_at },
         });
       } finally {
         await refetch();
@@ -42,9 +42,9 @@ export function useMyEntries() {
   );
 
   const deleteEntry = useCallback(
-    async (entry: LedgerEntryView) => {
+    async (entry: EntryGroupView) => {
       try {
-        return await request<LedgerEntryView>(`/ledgers/${encodeURIComponent(entry.id)}`, {
+        return await request(`/ledgers/${encodeURIComponent(entry.entry_group_id)}`, {
           method: 'DELETE',
           body: { updated_at: entry.updated_at },
         });

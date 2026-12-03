@@ -1,8 +1,8 @@
-import type { ApprovalStatus, LedgerEntryView } from './entries';
+import type { ApprovalStatus, EntryGroupView } from './entries';
 import type { EntryType } from './format';
 import { formatDateTime, isValidISODate } from './format';
 
-export interface AuditedEntryView extends LedgerEntryView {
+export interface AuditedEntryView extends EntryGroupView {
   created_by_name: string | null;
   updated_by_user_id: string | null;
   updated_by_name: string | null;

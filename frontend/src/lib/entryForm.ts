@@ -1,30 +1,49 @@
 import {
   centsToAmount,
+  formatCents,
   formatCentsInput,
   formatDate,
-  formatMoney,
   isValidISODate,
   parseMoneyInput,
   toCents,
   type EntryType,
 } from './format';
-import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryPayload, type LedgerEntryView } from './entries';
+import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryGroupView, type EntryPayload } from './entries';
 
 export const MAX_DESCRIPTION_LENGTH = 255;
+export const MAX_ITEM_LINES = 20;
+export const MAX_PAYMENT_LINES = 10;
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2099;
 
-export interface EntryFormState {
-  entryType: EntryType;
-  amount: string;
+export interface ItemLine {
+  key: string;
+  id?: string;
   categoryId: string;
-  description: string;
-  paymentMethod: string;
-  date: string;
+  amount: string;
 }
 
-export type EntryFormField = 'amount' | 'categoryId' | 'description' | 'paymentMethod' | 'date';
-export type EntryFormErrors = Partial<Record<EntryFormField, string>>;
+export interface PaymentLine {
+  key: string;
+  method: string;
+  amount: string;
+}
+
+export interface EntryFormState {
+  entryType: EntryType;
+  description: string;
+  date: string;
+  items: ItemLine[];
+  payments: PaymentLine[];
+}
+
+export interface EntryFormErrors {
+  date?: string;
+  description?: string;
+  payments?: string;
+  items?: Record<string, { amount?: string; categoryId?: string }>;
+  paymentLines?: Record<string, { amount?: string; method?: string }>;
+}
 
 export interface CategoryOption {
   id: string;
@@ -34,33 +53,97 @@ export interface CategoryOption {
 
 export type EntryFormResult = { ok: true; payload: EntryPayload } | { ok: false; errors: EntryFormErrors };
 
+let lineCounter = 0;
+const nextKey = () => `line-${++lineCounter}`;
+
+export const emptyItemLine = (): ItemLine => ({ key: nextKey(), categoryId: '', amount: '' });
+export const emptyPaymentLine = (method: string = DEFAULT_PAYMENT_METHOD): PaymentLine => ({
+  key: nextKey(),
+  method,
+  amount: '',
+});
+
 export function emptyEntryForm(today: string): EntryFormState {
   return {
     entryType: 'inflow',
-    amount: '',
-    categoryId: '',
     description: '',
-    paymentMethod: DEFAULT_PAYMENT_METHOD,
     date: today,
+    items: [emptyItemLine()],
+    payments: [emptyPaymentLine()],
   };
 }
 
-export function entryToFormState(entry: LedgerEntryView): EntryFormState {
-  const cents = toCents(entry.amount);
+const centsInput = (amount: string) => {
+  const cents = toCents(amount);
+  return cents === null ? '' : formatCentsInput(cents);
+};
+
+export function entryToFormState(entry: EntryGroupView): EntryFormState {
   return {
     entryType: entry.entry_type,
-    amount: cents === null ? '' : formatCentsInput(cents),
-    categoryId: entry.category_id,
     description: entry.description,
-    paymentMethod: entry.payment_method,
     date: entry.competence_date.slice(0, 10),
+    items: entry.items.map((item) => ({
+      key: nextKey(),
+      id: item.id,
+      categoryId: item.category_id,
+      amount: centsInput(item.amount),
+    })),
+    payments:
+      entry.payments.length > 0
+        ? entry.payments.map((payment) => ({
+            key: nextKey(),
+            method: payment.payment_method,
+            amount: centsInput(payment.amount),
+          }))
+        : [emptyPaymentLine()],
   };
 }
 
-export function paymentMethodsFor(current?: string): string[] {
+export function isSplitPayment(state: Pick<EntryFormState, 'payments'>): boolean {
+  return state.payments.length > 1;
+}
+
+export function paymentMethodsFor(current: string[] = []): string[] {
   const methods: string[] = [...PAYMENT_METHODS];
-  if (current && !methods.includes(current)) methods.push(current);
+  for (const method of current) {
+    if (method && !methods.includes(method)) methods.push(method);
+  }
   return methods;
+}
+
+function sumParsed(amounts: string[]): number | null {
+  let total = 0;
+  for (const amount of amounts) {
+    const cents = parseMoneyInput(amount);
+    if (cents === null || cents <= 0) return null;
+    total += cents;
+  }
+  return total;
+}
+
+export type PaymentBalance = { itemsCents: number; paymentsCents: number; differenceCents: number };
+
+export function paymentBalance(state: EntryFormState): PaymentBalance | null {
+  if (!isSplitPayment(state)) return null;
+  const itemsCents = sumParsed(state.items.map((item) => item.amount));
+  if (itemsCents === null) return null;
+  const paymentsCents = state.payments.reduce((total, payment) => {
+    const cents = parseMoneyInput(payment.amount);
+    return total + (cents !== null && cents > 0 ? cents : 0);
+  }, 0);
+  return { itemsCents, paymentsCents, differenceCents: itemsCents - paymentsCents };
+}
+
+export function balanceMessage(balance: PaymentBalance | null): string | null {
+  if (!balance || balance.differenceCents === 0) return null;
+  return balance.differenceCents > 0
+    ? `Falta dividir ${formatCents(balance.differenceCents)}.`
+    : `Os pagamentos passaram ${formatCents(-balance.differenceCents)} do total.`;
+}
+
+function fallbackDescription(names: string[]): string {
+  return names.join(', ').slice(0, MAX_DESCRIPTION_LENGTH);
 }
 
 export function validateEntryForm(
@@ -69,76 +152,125 @@ export function validateEntryForm(
   paymentMethods: readonly string[] = PAYMENT_METHODS,
 ): EntryFormResult {
   const errors: EntryFormErrors = {};
+  const itemErrors: NonNullable<EntryFormErrors['items']> = {};
+  const paymentErrors: NonNullable<EntryFormErrors['paymentLines']> = {};
 
-  const cents = parseMoneyInput(state.amount);
-  if (cents === null) errors.amount = 'Informe um valor válido, como 150,00.';
-  else if (cents <= 0) errors.amount = 'O valor precisa ser maior que zero.';
+  const items = state.items.map((line) => {
+    const cents = parseMoneyInput(line.amount);
+    const category = categories.find((option) => option.id === line.categoryId);
+    const lineErrors: { amount?: string; categoryId?: string } = {};
+    if (cents === null) lineErrors.amount = 'Informe um valor válido, como 150,00.';
+    else if (cents <= 0) lineErrors.amount = 'O valor precisa ser maior que zero.';
+    if (!category || category.direction !== state.entryType) lineErrors.categoryId = 'Escolha uma categoria.';
+    if (Object.keys(lineErrors).length > 0) itemErrors[line.key] = lineErrors;
+    return { line, cents, category };
+  });
+  if (Object.keys(itemErrors).length > 0) errors.items = itemErrors;
 
-  const category = categories.find((option) => option.id === state.categoryId);
-  if (!category || category.direction !== state.entryType) errors.categoryId = 'Escolha uma categoria.';
+  const itemsCents = items.every((item) => item.cents !== null && item.cents > 0)
+    ? items.reduce((total, item) => total + (item.cents as number), 0)
+    : null;
+
+  const split = isSplitPayment(state);
+  const payments = state.payments.map((line) => {
+    const lineErrors: { amount?: string; method?: string } = {};
+    if (!paymentMethods.includes(line.method)) lineErrors.method = 'Escolha a forma de pagamento.';
+    let cents: number | null = itemsCents;
+    if (split) {
+      cents = parseMoneyInput(line.amount);
+      if (cents === null) lineErrors.amount = 'Informe um valor válido.';
+      else if (cents <= 0) lineErrors.amount = 'O valor precisa ser maior que zero.';
+    }
+    if (Object.keys(lineErrors).length > 0) paymentErrors[line.key] = lineErrors;
+    return { line, cents };
+  });
+  if (Object.keys(paymentErrors).length > 0) errors.paymentLines = paymentErrors;
+
+  if (split && itemsCents !== null && !errors.paymentLines) {
+    const paymentsCents = payments.reduce((total, payment) => total + (payment.cents as number), 0);
+    if (paymentsCents !== itemsCents) {
+      errors.payments = `Os pagamentos somam ${formatCents(paymentsCents)}, mas os itens somam ${formatCents(itemsCents)}.`;
+    }
+  }
 
   const year = Number(state.date.slice(0, 4));
   if (!isValidISODate(state.date) || year < MIN_YEAR || year > MAX_YEAR) errors.date = 'Informe uma data válida.';
-
-  if (!paymentMethods.includes(state.paymentMethod)) {
-    errors.paymentMethod = 'Escolha a forma de pagamento.';
-  }
 
   const description = state.description.trim();
   if (description.length > MAX_DESCRIPTION_LENGTH) {
     errors.description = `Use no máximo ${MAX_DESCRIPTION_LENGTH} caracteres.`;
   }
 
-  if (Object.keys(errors).length > 0 || cents === null || !category) return { ok: false, errors };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
 
   return {
     ok: true,
     payload: {
-      category_id: category.id,
-      description: description || category.name,
-      amount: centsToAmount(cents),
+      description: description || fallbackDescription(items.map((item) => item.category!.name)),
       entry_type: state.entryType,
-      payment_method: state.paymentMethod,
       competence_date: state.date,
       payment_date: state.date,
+      items: items.map(({ line, cents, category }) => ({
+        ...(line.id ? { id: line.id } : {}),
+        category_id: category!.id,
+        amount: centsToAmount(cents as number),
+      })),
+      payments: payments.map(({ line, cents }) => ({
+        payment_method: line.method,
+        amount: centsToAmount(cents as number),
+      })),
     },
   };
 }
 
-export function buildEntryChanges(original: LedgerEntryView, payload: EntryPayload): Partial<EntryPayload> {
-  const changes: Partial<EntryPayload> = {};
-  if (payload.category_id !== original.category_id) changes.category_id = payload.category_id;
-  if (payload.description !== original.description) changes.description = payload.description;
-  if (Math.round(payload.amount * 100) !== toCents(original.amount)) changes.amount = payload.amount;
-  if (payload.entry_type !== original.entry_type) changes.entry_type = payload.entry_type;
-  if (payload.payment_method !== original.payment_method) changes.payment_method = payload.payment_method;
-
+export function toEditPayload(original: EntryGroupView, payload: EntryPayload): EntryPayload {
   const originalDate = original.competence_date.slice(0, 10);
-  if (payload.competence_date !== originalDate) {
-    changes.competence_date = payload.competence_date;
-    if (original.payment_date?.slice(0, 10) === originalDate) changes.payment_date = payload.competence_date;
-  }
-  return changes;
+  const followsDate = original.payment_date?.slice(0, 10) === originalDate;
+  return { ...payload, payment_date: followsDate ? payload.competence_date : original.payment_date };
 }
 
-type DuplicateFields = Pick<EntryPayload, 'amount' | 'entry_type' | 'competence_date' | 'category_id' | 'description'>;
+const centsOf = (amount: number | string) => toCents(amount);
 
-export function duplicateCheckQuery(payload: DuplicateFields): string {
-  const params = new URLSearchParams({
-    amount: (Math.round(payload.amount * 100) / 100).toFixed(2),
+export function isSameEntry(original: EntryGroupView, payload: EntryPayload): boolean {
+  return (
+    payload.description === original.description &&
+    payload.entry_type === original.entry_type &&
+    payload.competence_date === original.competence_date.slice(0, 10) &&
+    payload.payment_date === (original.payment_date?.slice(0, 10) ?? null) &&
+    payload.items.length === original.items.length &&
+    payload.items.every((item, index) => {
+      const stored = original.items[index];
+      return item.id === stored.id && item.category_id === stored.category_id && centsOf(item.amount) === centsOf(stored.amount);
+    }) &&
+    payload.payments.length === original.payments.length &&
+    payload.payments.every((payment, index) => {
+      const stored = original.payments[index];
+      return payment.payment_method === stored.payment_method && centsOf(payment.amount) === centsOf(stored.amount);
+    })
+  );
+}
+
+type DuplicateFields = Pick<EntryPayload, 'entry_type' | 'competence_date' | 'description' | 'items'>;
+
+export function duplicateCheckBody(payload: DuplicateFields) {
+  return {
     entry_type: payload.entry_type,
     competence_date: payload.competence_date,
-    category_id: payload.category_id,
     description: payload.description,
-  });
-  return params.toString();
+    items: payload.items.map((item) => ({ category_id: item.category_id, amount: item.amount })),
+  };
+}
+
+export function payloadTotalCents(payload: Pick<EntryPayload, 'items'>): number {
+  return payload.items.reduce((total, item) => total + Math.round(item.amount * 100), 0);
 }
 
 export function duplicateWarning(count: number, payload: DuplicateFields, categoryName?: string): string | null {
   if (count < 1) return null;
   const lead = count === 1 ? 'Já existe 1 lançamento igual ou parecido' : `Já existem ${count} lançamentos iguais ou parecidos`;
-  const category = categoryName ? ` em ${categoryName}` : '';
-  return `${lead} de ${formatMoney(payload.amount)}${category} no dia ${formatDate(payload.competence_date)}. Salvar mesmo assim?`;
+  const where =
+    payload.items.length > 1 ? ` com os mesmos ${payload.items.length} itens` : categoryName ? ` em ${categoryName}` : '';
+  return `${lead} de ${formatCents(payloadTotalCents(payload))}${where} no dia ${formatDate(payload.competence_date)}. Salvar mesmo assim?`;
 }
 
 export function duplicateFlag(count: number): string | null {

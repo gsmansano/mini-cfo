@@ -4,22 +4,32 @@ import { useMemo, useRef, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { Input } from '@/design-system/Input';
-import { Select, type SelectGroup } from '@/design-system/Select';
+import type { SelectGroup } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import { EntryTypeToggle } from '@/components/entry/EntryTypeToggle';
+import { ItemLines } from '@/components/entry/ItemLines';
+import { PaymentLines } from '@/components/entry/PaymentLines';
 import { ApiError } from '@/lib/api';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import {
-  buildEntryChanges,
+  balanceMessage,
   duplicateWarning,
   emptyEntryForm,
+  emptyItemLine,
+  emptyPaymentLine,
   entryToFormState,
+  isSameEntry,
+  isSplitPayment,
   MAX_DESCRIPTION_LENGTH,
+  paymentBalance,
   paymentMethodsFor,
+  toEditPayload,
   validateEntryForm,
   type CategoryOption,
   type EntryFormErrors,
   type EntryFormState,
+  type ItemLine,
+  type PaymentLine,
 } from '@/lib/entryForm';
 import { describeError } from '@/lib/errors';
 import { todayISO, type EntryType } from '@/lib/format';
@@ -31,10 +41,10 @@ export interface EntryCategory extends CategoryOption {
 interface QuickEntryFormProps {
   categories: EntryCategory[];
   categoriesLoading: boolean;
-  editing: LedgerEntryView | null;
+  editing: EntryGroupView | null;
   onCreate: (payload: EntryPayload) => Promise<void>;
   onFindDuplicates?: (payload: EntryPayload) => Promise<number>;
-  onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
+  onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
   onCancelEdit: () => void;
 }
 
@@ -69,30 +79,86 @@ export function QuickEntryForm({
   const [isSaving, setIsSaving] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
-  const paymentMethods = useMemo(() => paymentMethodsFor(editing?.payment_method), [editing]);
+  const paymentMethods = useMemo(
+    () => paymentMethodsFor(editing?.payments.map((payment) => payment.payment_method)),
+    [editing],
+  );
   const paymentOptions = useMemo(() => paymentMethods.map((method) => ({ value: method, label: method })), [paymentMethods]);
   const categoryGroups = useMemo(() => groupCategories(categories, state.entryType), [categories, state.entryType]);
+  const split = isSplitPayment(state);
+  const balance = balanceMessage(paymentBalance(state));
 
-  const update = <K extends keyof EntryFormState>(key: K, value: EntryFormState[K]) => {
-    setState((current) => ({ ...current, [key]: value }));
+  const edit = (change: (current: EntryFormState) => EntryFormState, clear: (current: EntryFormErrors) => EntryFormErrors) => {
+    setState(change);
     setDuplicate(null);
-    if (key in errors) setErrors((current) => ({ ...current, [key]: undefined }));
+    setErrors(clear);
   };
+
+  const updateField = <K extends 'description' | 'date'>(key: K, value: EntryFormState[K]) =>
+    edit(
+      (current) => ({ ...current, [key]: value }),
+      (current) => ({ ...current, [key]: undefined }),
+    );
+
+  const updateItem = (key: string, changes: Partial<ItemLine>) =>
+    edit(
+      (current) => ({ ...current, items: current.items.map((item) => (item.key === key ? { ...item, ...changes } : item)) }),
+      (current) => ({ ...current, payments: undefined, items: { ...current.items, [key]: {} } }),
+    );
+
+  const updatePayment = (key: string, changes: Partial<PaymentLine>) =>
+    edit(
+      (current) => ({
+        ...current,
+        payments: current.payments.map((payment) => (payment.key === key ? { ...payment, ...changes } : payment)),
+      }),
+      (current) => ({ ...current, payments: undefined, paymentLines: { ...current.paymentLines, [key]: {} } }),
+    );
+
+  const addItem = () => edit((current) => ({ ...current, items: [...current.items, emptyItemLine()] }), (current) => current);
+
+  const removeItem = (key: string) =>
+    edit(
+      (current) => ({ ...current, items: current.items.filter((item) => item.key !== key) }),
+      (current) => ({ ...current, payments: undefined }),
+    );
+
+  const addPayment = () =>
+    edit(
+      (current) => {
+        const unused = paymentMethods.find((method) => !current.payments.some((payment) => payment.method === method));
+        return { ...current, payments: [...current.payments, emptyPaymentLine(unused ?? paymentMethods[0])] };
+      },
+      (current) => ({ ...current, payments: undefined }),
+    );
+
+  const removePayment = (key: string) =>
+    edit(
+      (current) => ({ ...current, payments: current.payments.filter((payment) => payment.key !== key) }),
+      (current) => ({ ...current, payments: undefined }),
+    );
 
   const changeType = (entryType: EntryType) => {
     setDuplicate(null);
-    setState((current) => {
-      const category = categories.find((option) => option.id === current.categoryId);
-      const categoryId = category && category.direction === entryType ? current.categoryId : '';
-      return { ...current, entryType, categoryId };
-    });
+    setState((current) => ({
+      ...current,
+      entryType,
+      items: current.items.map((item) => {
+        const category = categories.find((option) => option.id === item.categoryId);
+        return category && category.direction === entryType ? item : { ...item, categoryId: '' };
+      }),
+    }));
   };
 
   const showServerError = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'VALIDATION_ERROR') {
       const field = (error.details as { field?: string } | null)?.field;
-      if (field === 'category_id' || field === 'entry_type') {
-        setErrors((current) => ({ ...current, categoryId: 'Esta categoria não está disponível. Escolha outra.' }));
+      if (field === 'items' || field === 'entry_type') {
+        setFormError('Uma das categorias não está mais disponível. Escolha outra.');
+        return;
+      }
+      if (field === 'payments') {
+        setErrors((current) => ({ ...current, payments: 'Os pagamentos precisam somar o total dos itens.' }));
         return;
       }
     }
@@ -111,17 +177,17 @@ export function QuickEntryForm({
     setIsSaving(true);
     try {
       if (editing) {
-        const changes = buildEntryChanges(editing, result.payload);
-        if (Object.keys(changes).length === 0) {
+        const payload = toEditPayload(editing, result.payload);
+        if (isSameEntry(editing, payload)) {
           onCancelEdit();
           return;
         }
-        await onUpdate(editing, changes);
+        await onUpdate(editing, payload);
         return;
       }
       if (!duplicate && onFindDuplicates) {
         const count = await onFindDuplicates(result.payload).catch(() => 0);
-        const categoryName = categories.find((option) => option.id === result.payload.category_id)?.name;
+        const categoryName = categories.find((option) => option.id === result.payload.items[0].category_id)?.name;
         const warning = duplicateWarning(count, result.payload, categoryName);
         if (warning) {
           setDuplicate(warning);
@@ -130,7 +196,12 @@ export function QuickEntryForm({
       }
       await onCreate(result.payload);
       setDuplicate(null);
-      setState((current) => ({ ...current, amount: '', description: '' }));
+      setState((current) => ({
+        ...current,
+        description: '',
+        items: [emptyItemLine()],
+        payments: [emptyPaymentLine(current.payments[0]?.method)],
+      }));
       amountRef.current?.focus();
     } catch (error) {
       showServerError(error);
@@ -149,48 +220,41 @@ export function QuickEntryForm({
     <form onSubmit={submit} noValidate className={TOKENS.entry.form}>
       <EntryTypeToggle value={state.entryType} onChange={changeType} disabled={isSaving} />
 
-      <Field label="Valor (R$)" error={errors.amount} required>
-        <Input
-          ref={amountRef}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          value={state.amount}
-          onChange={(event) => update('amount', event.target.value)}
-          disabled={isSaving}
-        />
-      </Field>
+      <ItemLines
+        items={state.items}
+        errors={errors.items}
+        categoryGroups={categoryGroups}
+        categoryPlaceholder={categoryPlaceholder}
+        disabled={isSaving}
+        categoriesDisabled={categoriesLoading}
+        firstAmountRef={amountRef}
+        onChange={updateItem}
+        onAdd={addItem}
+        onRemove={removeItem}
+      />
 
-      <Field label="Categoria" error={errors.categoryId} required>
-        <Select
-          value={state.categoryId}
-          placeholder={categoryPlaceholder}
-          groups={categoryGroups}
-          onChange={(event) => update('categoryId', event.target.value)}
-          disabled={isSaving || categoriesLoading}
-        />
-      </Field>
-
-      <div className={TOKENS.entry.twoColumns}>
+      <div className={split ? TOKENS.entry.form : TOKENS.entry.twoColumns}>
         <Field label="Data" error={errors.date} required>
           <Input
             type="date"
             value={state.date}
             min="2000-01-01"
             max="2099-12-31"
-            onChange={(event) => update('date', event.target.value)}
+            onChange={(event) => updateField('date', event.target.value)}
             disabled={isSaving}
           />
         </Field>
-        <Field label="Forma de pagamento" error={errors.paymentMethod} required>
-          <Select
-            value={state.paymentMethod}
-            options={paymentOptions}
-            onChange={(event) => update('paymentMethod', event.target.value)}
-            disabled={isSaving}
-          />
-        </Field>
+        <PaymentLines
+          payments={state.payments}
+          errors={errors.paymentLines}
+          totalError={errors.payments}
+          balance={balance}
+          options={paymentOptions}
+          disabled={isSaving}
+          onChange={updatePayment}
+          onAdd={addPayment}
+          onRemove={removePayment}
+        />
       </div>
 
       <Field label="Descrição" hint="Opcional. Se ficar em branco, usamos o nome da categoria." error={errors.description}>
@@ -198,7 +262,7 @@ export function QuickEntryForm({
           type="text"
           maxLength={MAX_DESCRIPTION_LENGTH}
           value={state.description}
-          onChange={(event) => update('description', event.target.value)}
+          onChange={(event) => updateField('description', event.target.value)}
           disabled={isSaving}
         />
       </Field>

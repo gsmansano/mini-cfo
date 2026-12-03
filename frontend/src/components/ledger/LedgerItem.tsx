@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActionMenu } from '@/design-system/ActionMenu';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
-import { STATUS_LABELS, type EntryPayload, type LedgerEntryView } from '@/lib/entries';
+import { itemsLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import { auditTrail, type AuditedEntryView } from '@/lib/ledger';
 
@@ -16,7 +16,7 @@ interface LedgerItemProps {
   isEditing: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
-  onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
+  onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
   onDelete: (entry: AuditedEntryView) => Promise<void>;
 }
 
@@ -35,7 +35,7 @@ export function LedgerItem({
   const [deleting, setDeleting] = useState(false);
   const isDeleted = entry.deleted_at !== null;
   const struck = isDeleted ? TOKENS.ledger.textDeleted : '';
-  const meta = [entry.category_name, entry.payment_method].filter(Boolean).join(' · ');
+  const meta = [itemsLabel(entry), paymentsLabel(entry)].filter(Boolean).join(' · ');
 
   const remove = async () => {
     if (!confirmingDelete) {
@@ -70,7 +70,7 @@ export function LedgerItem({
           </span>
         )}
         <span className={`${entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow} ${struck}`}>
-          {formatSignedMoney(entry.amount, entry.entry_type)}
+          {formatSignedMoney(entry.total, entry.entry_type)}
         </span>
         {isDeleted ? (
           <span aria-hidden="true" className={TOKENS.menu.placeholder} />

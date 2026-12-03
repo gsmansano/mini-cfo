@@ -5,20 +5,20 @@ import { Button } from '@/design-system/Button';
 import { AlertIcon } from '@/design-system/AlertIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
-import type { EntryPayload, LedgerEntryView, PendingEntryView } from '@/lib/entries';
+import { itemsLabel, paymentsLabel, type EntryGroupView, type EntryPayload, type PendingEntryGroupView } from '@/lib/entries';
 import { duplicateFlag } from '@/lib/entryForm';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import type { ReviewDecision } from '@/state/pending';
 
 interface ReviewItemProps {
-  entry: PendingEntryView;
+  entry: PendingEntryGroupView;
   categories: EntryCategory[];
   categoriesLoading: boolean;
   isEditing: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
-  onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
-  onReview: (entry: LedgerEntryView, decision: ReviewDecision) => Promise<void>;
+  onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
+  onReview: (entry: EntryGroupView, decision: ReviewDecision) => Promise<void>;
 }
 
 export function ReviewItem({
@@ -34,6 +34,7 @@ export function ReviewItem({
   const [busy, setBusy] = useState<ReviewDecision | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
   const flag = duplicateFlag(entry.possible_duplicates);
+  const items = itemsLabel(entry);
 
   const decide = async (decision: ReviewDecision) => {
     if (decision === 'rejected' && !confirmingReject) {
@@ -56,8 +57,8 @@ export function ReviewItem({
           <p className={TOKENS.typography.body}>{entry.description}</p>
           <div className={TOKENS.entry.rowMeta}>
             <span>{formatDate(entry.competence_date)}</span>
-            {entry.category_name && <span>· {entry.category_name}</span>}
-            <span>· {entry.payment_method}</span>
+            {items && <span>· {items}</span>}
+            <span>· {paymentsLabel(entry)}</span>
           </div>
           {flag && (
             <p className={TOKENS.review.duplicate}>
@@ -67,7 +68,7 @@ export function ReviewItem({
           )}
         </div>
         <span className={entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
-          {formatSignedMoney(entry.amount, entry.entry_type)}
+          {formatSignedMoney(entry.total, entry.entry_type)}
         </span>
       </div>
 

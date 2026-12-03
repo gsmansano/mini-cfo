@@ -3,31 +3,31 @@
 import { useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { TOKENS } from '@/design-system/tokens';
-import { canChangeEntry, STATUS_LABELS, type LedgerEntryView } from '@/lib/entries';
+import { canChangeEntry, itemsLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView } from '@/lib/entries';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import type { Role } from '@/lib/identity';
 
 interface RecentEntriesProps {
   role: Role;
-  entries: LedgerEntryView[];
+  entries: EntryGroupView[];
   isLoading: boolean;
   hasError: boolean;
   editingId: string | null;
   onRetry: () => void;
-  onEdit: (entry: LedgerEntryView) => void;
-  onDelete: (entry: LedgerEntryView) => Promise<void>;
+  onEdit: (entry: EntryGroupView) => void;
+  onDelete: (entry: EntryGroupView) => Promise<void>;
 }
 
 export function RecentEntries({ role, entries, isLoading, hasError, editingId, onRetry, onEdit, onDelete }: RecentEntriesProps) {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const remove = async (entry: LedgerEntryView) => {
-    if (confirmingId !== entry.id) {
-      setConfirmingId(entry.id);
+  const remove = async (entry: EntryGroupView) => {
+    if (confirmingId !== entry.entry_group_id) {
+      setConfirmingId(entry.entry_group_id);
       return;
     }
-    setDeletingId(entry.id);
+    setDeletingId(entry.entry_group_id);
     try {
       await onDelete(entry);
     } finally {
@@ -59,24 +59,26 @@ export function RecentEntries({ role, entries, isLoading, hasError, editingId, o
     <ul className={TOKENS.entry.list}>
       {entries.map((entry) => {
         const changeable = canChangeEntry(role, entry);
-        const isConfirming = confirmingId === entry.id;
-        const isDeleting = deletingId === entry.id;
+        const id = entry.entry_group_id;
+        const isConfirming = confirmingId === id;
+        const isDeleting = deletingId === id;
+        const items = itemsLabel(entry);
         return (
-          <li key={entry.id} className={TOKENS.entry.row}>
+          <li key={id} className={TOKENS.entry.row}>
             <div className={TOKENS.entry.rowTop}>
               <div className={TOKENS.entry.rowText}>
                 <p className={TOKENS.typography.body}>{entry.description}</p>
                 <div className={TOKENS.entry.rowMeta}>
                   <span>{formatDate(entry.competence_date)}</span>
-                  {entry.category_name && <span>· {entry.category_name}</span>}
-                  <span>· {entry.payment_method}</span>
+                  {items && <span>· {items}</span>}
+                  <span>· {paymentsLabel(entry)}</span>
                   <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
                     {STATUS_LABELS[entry.approval_status]}
                   </span>
                 </div>
               </div>
               <span className={entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
-                {formatSignedMoney(entry.amount, entry.entry_type)}
+                {formatSignedMoney(entry.total, entry.entry_type)}
               </span>
             </div>
             {changeable && (
@@ -89,9 +91,9 @@ export function RecentEntries({ role, entries, isLoading, hasError, editingId, o
                     setConfirmingId(null);
                     onEdit(entry);
                   }}
-                  disabled={editingId === entry.id || isDeleting}
+                  disabled={editingId === id || isDeleting}
                 >
-                  {editingId === entry.id ? 'Editando' : 'Editar'}
+                  {editingId === id ? 'Editando' : 'Editar'}
                 </Button>
                 <Button
                   type="button"

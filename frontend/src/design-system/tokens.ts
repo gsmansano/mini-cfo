@@ -90,6 +90,12 @@ export const TOKENS = {
     rowActions: 'flex gap-2',
     amountInflow: 'font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400',
     amountOutflow: 'font-bold whitespace-nowrap text-rose-600 dark:text-rose-400',
+    lines: 'flex flex-col items-start gap-3 min-w-0 [&>*]:w-full [&>button]:w-auto',
+    lineRow: 'grid grid-cols-[minmax(0,1fr)_7.5rem] sm:grid-cols-[minmax(0,1fr)_9rem_auto] gap-2 items-end',
+    lineRemove: 'h-12 col-span-2 sm:col-span-1',
+    lineFooter: 'flex flex-wrap items-center justify-between gap-2',
+    lineTotal: 'text-sm font-semibold tabular-nums',
+    lineBalance: 'text-sm font-medium text-amber-700 dark:text-amber-300',
   },
   menu: {
     root: 'relative shrink-0',

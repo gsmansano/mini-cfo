@@ -11,7 +11,7 @@ import { LedgerItem } from '@/components/ledger/LedgerItem';
 import { useCategories } from '@/hooks/useCategories';
 import { useLedger } from '@/hooks/useLedger';
 import { ApiError } from '@/lib/api';
-import type { EntryPayload, LedgerEntryView } from '@/lib/entries';
+import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatSignedMoney } from '@/lib/format';
 import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, type AuditedEntryView, type LedgerFilters as Filters } from '@/lib/ledger';
@@ -59,10 +59,10 @@ export function LedgerScreen() {
     setOffset(Math.max(0, nextOffset));
   };
 
-  const handleUpdate = async (entry: LedgerEntryView, changes: Partial<EntryPayload>) => {
+  const handleUpdate = async (entry: EntryGroupView, payload: EntryPayload) => {
     setNotice(null);
     try {
-      await updateEntry(entry, changes);
+      await updateEntry(entry, payload);
       setEditingId(null);
       setNotice({ kind: 'success', text: 'Alterações salvas.' });
     } catch (cause) {
@@ -76,7 +76,7 @@ export function LedgerScreen() {
     setNotice(null);
     try {
       await deleteEntry(entry);
-      setNotice({ kind: 'success', text: `Excluído: ${formatSignedMoney(entry.amount, entry.entry_type)} · ${entry.description}.` });
+      setNotice({ kind: 'success', text: `Excluído: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
     } catch (cause) {
       setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
     }
@@ -115,15 +115,15 @@ export function LedgerScreen() {
       <ul className={TOKENS.ledger.list}>
         {items.map((entry) => (
           <LedgerItem
-            key={entry.id}
+            key={entry.entry_group_id}
             entry={entry}
             showDetails={showDetails}
             categories={categories}
             categoriesLoading={categoriesLoading}
-            isEditing={editingId === entry.id}
+            isEditing={editingId === entry.entry_group_id}
             onEdit={() => {
               setNotice(null);
-              setEditingId(entry.id);
+              setEditingId(entry.entry_group_id);
             }}
             onCancelEdit={() => setEditingId(null)}
             onUpdate={handleUpdate}

@@ -1,37 +1,60 @@
 import type { EntryType } from './format';
+import { formatMoney } from './format';
 import type { Role } from './identity';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
-export interface LedgerEntryView {
+export interface EntryItemView {
   id: string;
-  business_id: string;
   category_id: string;
   category_name: string | null;
-  description: string;
   amount: string;
-  entry_type: EntryType;
+}
+
+export interface EntryPaymentView {
+  id: string;
   payment_method: string;
+  amount: string;
+}
+
+export interface EntryGroupView {
+  entry_group_id: string;
+  business_id: string;
+  description: string;
+  entry_type: EntryType;
   competence_date: string;
   payment_date: string | null;
   approval_status: ApprovalStatus;
+  total: string;
+  items: EntryItemView[];
+  payments: EntryPaymentView[];
   created_by_user_id: string;
   created_at: string;
   updated_at: string;
 }
 
-export interface PendingEntryView extends LedgerEntryView {
+export interface PendingEntryGroupView extends EntryGroupView {
   possible_duplicates: number;
 }
 
-export interface EntryPayload {
+export interface EntryItemPayload {
+  id?: string;
   category_id: string;
-  description: string;
   amount: number;
-  entry_type: EntryType;
+}
+
+export interface EntryPaymentPayload {
   payment_method: string;
+  amount: number;
+}
+
+export interface EntryPayload {
+  description: string;
+  entry_type: EntryType;
   competence_date: string;
   payment_date: string | null;
+  items: EntryItemPayload[];
+  payments: EntryPaymentPayload[];
 }
 
 export const PAYMENT_METHODS = [
@@ -56,6 +79,18 @@ export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
   outflow: 'Saída',
 };
 
-export function canChangeEntry(role: Role, entry: Pick<LedgerEntryView, 'approval_status'>): boolean {
+export function canChangeEntry(role: Role, entry: Pick<EntryGroupView, 'approval_status'>): boolean {
   return role === 'owner' || entry.approval_status === 'pending';
+}
+
+export function itemsLabel(group: Pick<EntryGroupView, 'items'>): string {
+  if (group.items.length === 1) return group.items[0].category_name ?? '';
+  return group.items
+    .map((item) => `${item.category_name ?? 'Sem categoria'} ${formatMoney(item.amount)}`)
+    .join(' + ');
+}
+
+export function paymentsLabel(group: Pick<EntryGroupView, 'payments'>): string {
+  if (group.payments.length === 1) return group.payments[0].payment_method;
+  return group.payments.map((payment) => `${payment.payment_method} ${formatMoney(payment.amount)}`).join(' + ');
 }

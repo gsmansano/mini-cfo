@@ -3,20 +3,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 import { useApiQuery } from '@/hooks/useApiQuery';
 import type { ApiError } from '@/lib/api';
-import type { EntryPayload, LedgerEntryView, PendingEntryView } from '@/lib/entries';
+import type { EntryGroupView, EntryPayload, PendingEntryGroupView } from '@/lib/entries';
 import { useApi, useRole } from '@/state/role';
 
 export type ReviewDecision = 'approved' | 'rejected';
 
 type PendingState = {
-  entries: PendingEntryView[];
+  entries: PendingEntryGroupView[];
   count: number;
   isEnabled: boolean;
   isLoading: boolean;
   error: ApiError | null;
   refetch: () => Promise<void>;
-  review: (entry: LedgerEntryView, decision: ReviewDecision) => Promise<void>;
-  update: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<LedgerEntryView>;
+  review: (entry: EntryGroupView, decision: ReviewDecision) => Promise<void>;
+  update: (entry: EntryGroupView, payload: EntryPayload) => Promise<EntryGroupView>;
 };
 
 const PendingContext = createContext<PendingState | null>(null);
@@ -25,7 +25,7 @@ export function PendingQueueProvider({ children }: { children: React.ReactNode }
   const { role } = useRole();
   const request = useApi();
   const isEnabled = role === 'owner';
-  const { data, error, isLoading, refetch } = useApiQuery<PendingEntryView[]>('/ledgers/pending', { enabled: isEnabled });
+  const { data, error, isLoading, refetch } = useApiQuery<PendingEntryGroupView[]>('/ledgers/pending', { enabled: isEnabled });
 
   useEffect(() => {
     if (!isEnabled) return;
@@ -41,9 +41,9 @@ export function PendingQueueProvider({ children }: { children: React.ReactNode }
   }, [isEnabled, refetch]);
 
   const review = useCallback(
-    async (entry: LedgerEntryView, decision: ReviewDecision) => {
+    async (entry: EntryGroupView, decision: ReviewDecision) => {
       try {
-        await request(`/ledgers/${encodeURIComponent(entry.id)}/review`, {
+        await request(`/ledgers/${encodeURIComponent(entry.entry_group_id)}/review`, {
           method: 'PATCH',
           body: { status: decision, updated_at: entry.updated_at },
         });
@@ -55,11 +55,11 @@ export function PendingQueueProvider({ children }: { children: React.ReactNode }
   );
 
   const update = useCallback(
-    async (entry: LedgerEntryView, changes: Partial<EntryPayload>) => {
+    async (entry: EntryGroupView, payload: EntryPayload) => {
       try {
-        return await request<LedgerEntryView>(`/ledgers/${encodeURIComponent(entry.id)}`, {
+        return await request<EntryGroupView>(`/ledgers/${encodeURIComponent(entry.entry_group_id)}`, {
           method: 'PATCH',
-          body: { ...changes, updated_at: entry.updated_at },
+          body: { ...payload, updated_at: entry.updated_at },
         });
       } finally {
         await refetch();
