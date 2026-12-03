@@ -20,6 +20,8 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
 - AUD-01 | later | Per-entry change history on the ledger ("Ver histórico": what changed, old and new values, who and when) from `ledger_entry_history`; low priority, an accountant's audit rather than an owner's need | Code
 - AUD-02 | later | Owner restores a soft-deleted entry from the ledger's detail view (the optional part of ROADMAP step 11); lowest priority | Code
+- FEE-01 | later | Automatic card fees: the owner sets a fee rate per payment method (and per installment count), a card payment adds a matching fee expense, and card money stays unpaid until its settlement date (ROADMAP step 12a). Today fees are a manual expense, as in the clinic's sheet. May need payment methods as a per-business table (DECISIONS "Ideas") | Docs then code
+- HRS-01 | later | Average revenue per hour, as the clinic's sheet computes it (fixed hours per weekday and Saturday): needs opening hours per business as a setting | Code
 - DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected); `make db-reset` clears them | Dev
 
 ## DONE
