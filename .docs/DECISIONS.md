@@ -67,6 +67,10 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-03 **Unpaid entries cover both directions (step 12a).** Unpaid means money still to receive or still to pay. Mostly spending (bills, recurring or future spending, purchases), but also a common small-business case: a sale the customer pays later. How it is stored (an empty `payment_date` or otherwise) and whether cash numbers count only paid entries are decided when building 12a.
 - 2026-12-03 **"CTSI" needs no answer.** It is one of the clinic's service types; the app is domain-agnostic, so its meaning does not affect development.
 - 2026-12-03 **Wider entry box, collapsible sidebar.** On a PC the entry box takes about two thirds of the screen, not all of it. The sidebar collapses to a thin icon strip (not hidden entirely), toggled by a tab on its border and remembered on the device; phones keep the drawer. Icons are placeholders for now.
+- 2026-12-03 **Unpaid entries without a new column.** Unpaid is an empty `payment_date`; while unpaid, the entry date (`competence_date`) is the due date. A separate due date was not worth a migration for small businesses. Three dates exist: created (when typed, automatic), entry date (when the sale or expense belongs) and payment date (when the money moved).
+- 2026-12-03 **Cash numbers count only paid entries, by payment date.** Unpaid entries are money to receive or to pay, shown apart.
+- 2026-12-03 **Paid by default; unpaid and other-day payments open on demand.** Same pattern as extra items and split payments, so simple businesses see no change. Upcoming money lives in the ledger's "Em aberto" view; marking paid asks for the date and follows the edit rule (owner any entry, staff their own pending ones).
+- 2026-12-03 **Plain, everyday UI language.** The app is minimal and simple; target owners (e.g. a busy marmita shop owner) have no time for complex buttons or formal words. Labels follow the type ("Data da venda" / "Data da despesa", "pago" / "recebido"); a full copy pass is BACKLOG COPY-01.
 
 ## Open
 - Final product name ("name tbc").

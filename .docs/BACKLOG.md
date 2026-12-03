@@ -26,7 +26,9 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - GRP-01 | later | An item the owner adds to a staff member's pending group is invisible to that staff member (staff read rows by creator), so their recent list shows part of the group until review. Options: owner-added rows keep the group creator, or staff read by group | Docs then code
 - ICON-01 | later | Replace the placeholder sidebar icons (`design-system/NavIcon.tsx`) with chosen ones | Code
 - POL-05 | later | Check the compact Entrada/Saída toggle (36px tall) for finger size on phones | Code
-- DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected); `make db-reset` clears them | Dev
+- DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected) and 2026-12-03 ("Teste conta futura", paid); `make db-reset` clears them | Dev
+- COPY-01 | later | Plain-language pass over all UI copy (quality of life, not MVP): list labels that sound formal or technical (e.g. "Livro-caixa", "Aguardando / Aprovado / Recusado") and propose everyday words; the owner picks before anything changes | Docs then code
+- PAY-02 | later | Staff have no "Marcar como pago" button; they switch their own pending entries in the edit form. Add the button to the recent list if staff need it | Code
 
 ## DONE
 - 2026-12-02 DUP-01, LED-FUT and LED-REC moved into the roadmap as step 10a (duplicate warning), step 12a (future and unpaid entries) and after-MVP item 2 (recurring entries).
