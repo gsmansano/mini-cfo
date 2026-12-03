@@ -13,12 +13,13 @@ import { useLedger } from '@/hooks/useLedger';
 import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
-import { formatSignedMoney } from '@/lib/format';
+import { formatDate, formatSignedMoney } from '@/lib/format';
 import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, type AuditedEntryView, type LedgerFilters as Filters } from '@/lib/ledger';
 
 type Notice = { kind: 'success' | 'error'; text: string };
 
 const DETAILS_KEY = 'ledger-details';
+const OPEN_KEY = 'ledger-open';
 const STALE_ENTRY = 'Este lançamento mudou enquanto você olhava. A lista foi atualizada.';
 
 function isStale(error: unknown): boolean {
@@ -29,15 +30,26 @@ export function LedgerScreen() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [offset, setOffset] = useState(0);
   const [showDetails, setShowDetails] = useState(false);
+  const [openOnly, setOpenOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const { categories, isLoading: categoriesLoading } = useCategories();
-  const { page, error, isLoading, refetch, updateEntry, deleteEntry } = useLedger(filters, offset, showDetails);
+  const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(filters, offset, showDetails, openOnly);
 
   useEffect(() => {
     setShowDetails(localStorage.getItem(DETAILS_KEY) === 'on');
+    setOpenOnly(localStorage.getItem(OPEN_KEY) === 'on');
   }, []);
+
+  const toggleOpen = () => {
+    const next = !openOnly;
+    setOpenOnly(next);
+    setNotice(null);
+    setOffset(0);
+    setEditingId(null);
+    localStorage.setItem(OPEN_KEY, next ? 'on' : 'off');
+  };
 
   const toggleDetails = () => {
     const next = !showDetails;
@@ -82,6 +94,17 @@ export function LedgerScreen() {
     }
   };
 
+  const handleMarkPaid = async (entry: AuditedEntryView, paymentDate: string) => {
+    setNotice(null);
+    try {
+      await markPaid(entry, paymentDate);
+      const verb = entry.entry_type === 'inflow' ? 'Recebido' : 'Pago';
+      setNotice({ kind: 'success', text: `${verb} em ${formatDate(paymentDate)}: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
+    } catch (cause) {
+      setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
+    }
+  };
+
   const items = page?.items ?? [];
 
   useEffect(() => {
@@ -107,7 +130,11 @@ export function LedgerScreen() {
     if (items.length === 0) {
       return (
         <p className={`${TOKENS.typography.body} ${TOKENS.colors.textMuted}`}>
-          {hasFilters(filters) ? 'Nenhum lançamento com esses filtros.' : 'Ainda não há lançamentos.'}
+          {hasFilters(filters)
+            ? 'Nenhum lançamento com esses filtros.'
+            : openOnly
+              ? 'Nada em aberto: tudo pago e recebido.'
+              : 'Ainda não há lançamentos.'}
         </p>
       );
     }
@@ -128,6 +155,7 @@ export function LedgerScreen() {
             onCancelEdit={() => setEditingId(null)}
             onUpdate={handleUpdate}
             onDelete={handleDelete}
+            onMarkPaid={handleMarkPaid}
           />
         ))}
       </ul>
@@ -144,17 +172,27 @@ export function LedgerScreen() {
     <>
       <PageHeader
         title="Livro-caixa"
-        description="Todos os lançamentos, com busca e filtros."
+        description={openOnly ? 'Contas a pagar e valores a receber, do mais antigo ao mais novo.' : 'Todos os lançamentos, com busca e filtros.'}
         actions={
-          <button
-            type="button"
-            aria-pressed={showDetails}
-            onClick={toggleDetails}
-            className={`${TOKENS.ledger.toggle} ${showDetails ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
-          >
-            <EyeIcon />
-            {showDetails ? 'Ocultar detalhes' : 'Ver detalhes'}
-          </button>
+          <div className={TOKENS.ledger.headerActions}>
+            <button
+              type="button"
+              aria-pressed={openOnly}
+              onClick={toggleOpen}
+              className={`${TOKENS.ledger.toggle} ${openOnly ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
+            >
+              Em aberto
+            </button>
+            <button
+              type="button"
+              aria-pressed={showDetails}
+              onClick={toggleDetails}
+              className={`${TOKENS.ledger.toggle} ${showDetails ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
+            >
+              <EyeIcon />
+              {showDetails ? 'Ocultar detalhes' : 'Ver detalhes'}
+            </button>
+          </div>
         }
       />
       <div className={TOKENS.ledger.screen}>

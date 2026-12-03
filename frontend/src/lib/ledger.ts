@@ -52,8 +52,12 @@ export function activeFilterCount(filters: LedgerFilters): number {
   return range + others;
 }
 
-export function ledgerQuery(filters: LedgerFilters, offset: number, includeDeleted: boolean): string {
+export function ledgerQuery(filters: LedgerFilters, offset: number, includeDeleted: boolean, openOnly = false): string {
   const params = new URLSearchParams({ limit: String(LEDGER_PAGE_SIZE), offset: String(offset) });
+  if (openOnly) {
+    params.set('payment', 'open');
+    params.set('order', 'oldest');
+  }
   const q = filters.q.trim();
   if (q) params.set('q', q);
   if (filters.from) params.set('from', filters.from);

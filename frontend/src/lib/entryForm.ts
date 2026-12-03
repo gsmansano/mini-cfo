@@ -29,16 +29,21 @@ export interface PaymentLine {
   amount: string;
 }
 
+export type PaymentTiming = 'same_day' | 'other_day' | 'unpaid';
+
 export interface EntryFormState {
   entryType: EntryType;
   description: string;
   date: string;
+  timing: PaymentTiming;
+  paymentDate: string;
   items: ItemLine[];
   payments: PaymentLine[];
 }
 
 export interface EntryFormErrors {
   date?: string;
+  paymentDate?: string;
   description?: string;
   payments?: string;
   items?: Record<string, { amount?: string; categoryId?: string }>;
@@ -68,6 +73,8 @@ export function emptyEntryForm(today: string): EntryFormState {
     entryType: 'inflow',
     description: '',
     date: today,
+    timing: 'same_day',
+    paymentDate: '',
     items: [emptyItemLine()],
     payments: [emptyPaymentLine()],
   };
@@ -78,11 +85,19 @@ const centsInput = (amount: string) => {
   return cents === null ? '' : formatCentsInput(cents);
 };
 
+function timingOf(entry: EntryGroupView): Pick<EntryFormState, 'timing' | 'paymentDate'> {
+  if (entry.payment_date === null) return { timing: 'unpaid', paymentDate: '' };
+  const paidOn = entry.payment_date.slice(0, 10);
+  if (paidOn === entry.competence_date.slice(0, 10)) return { timing: 'same_day', paymentDate: '' };
+  return { timing: 'other_day', paymentDate: paidOn };
+}
+
 export function entryToFormState(entry: EntryGroupView): EntryFormState {
   return {
     entryType: entry.entry_type,
     description: entry.description,
     date: entry.competence_date.slice(0, 10),
+    ...timingOf(entry),
     items: entry.items.map((item) => ({
       key: nextKey(),
       id: item.id,
@@ -193,8 +208,10 @@ export function validateEntryForm(
     }
   }
 
-  const year = Number(state.date.slice(0, 4));
-  if (!isValidISODate(state.date) || year < MIN_YEAR || year > MAX_YEAR) errors.date = 'Informe uma data válida.';
+  if (!isPlausibleDate(state.date)) errors.date = 'Informe uma data válida.';
+  if (state.timing === 'other_day' && !isPlausibleDate(state.paymentDate)) {
+    errors.paymentDate = 'Informe a data do pagamento.';
+  }
 
   const description = state.description.trim();
   if (description.length > MAX_DESCRIPTION_LENGTH) {
@@ -209,7 +226,7 @@ export function validateEntryForm(
       description: description || fallbackDescription(items.map((item) => item.category!.name)),
       entry_type: state.entryType,
       competence_date: state.date,
-      payment_date: state.date,
+      payment_date: paymentDateOf(state),
       items: items.map(({ line, cents, category }) => ({
         ...(line.id ? { id: line.id } : {}),
         category_id: category!.id,
@@ -223,13 +240,53 @@ export function validateEntryForm(
   };
 }
 
-export function toEditPayload(original: EntryGroupView, payload: EntryPayload): EntryPayload {
-  const originalDate = original.competence_date.slice(0, 10);
-  const followsDate = original.payment_date?.slice(0, 10) === originalDate;
-  return { ...payload, payment_date: followsDate ? payload.competence_date : original.payment_date };
+function isPlausibleDate(date: string): boolean {
+  const year = Number(date.slice(0, 4));
+  return isValidISODate(date) && year >= MIN_YEAR && year <= MAX_YEAR;
+}
+
+function paymentDateOf(state: EntryFormState): string | null {
+  if (state.timing === 'unpaid') return null;
+  return state.timing === 'other_day' ? state.paymentDate : state.date;
 }
 
 const centsOf = (amount: number | string) => toCents(amount);
+
+export function dateLabel(state: Pick<EntryFormState, 'entryType' | 'timing'>): string {
+  if (state.timing === 'other_day') return 'Data do lançamento';
+  if (state.timing === 'same_day') return 'Data';
+  return state.entryType === 'inflow' ? 'Recebe em' : 'Vence em';
+}
+
+export function paymentDateLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Recebido em' : 'Pago em';
+}
+
+export function otherDayLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Recebido em outra data' : 'Pago em outra data';
+}
+
+export function sameDayLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Recebido no mesmo dia' : 'Pago no mesmo dia';
+}
+
+export function unpaidLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Ainda não recebido' : 'Ainda não pago';
+}
+
+export function paidLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Já foi recebido' : 'Já foi pago';
+}
+
+export function futurePaidHint(
+  state: Pick<EntryFormState, 'entryType' | 'timing' | 'date' | 'paymentDate'>,
+  today: string,
+): string | undefined {
+  if (state.timing === 'unpaid') return undefined;
+  const paidOn = state.timing === 'other_day' ? state.paymentDate : state.date;
+  if (!isValidISODate(paidOn) || paidOn <= today) return undefined;
+  return `Data futura. Se ainda não aconteceu, use "${unpaidLabel(state.entryType)}".`;
+}
 
 export function isSameEntry(original: EntryGroupView, payload: EntryPayload): boolean {
   return (

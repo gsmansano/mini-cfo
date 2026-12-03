@@ -1,5 +1,5 @@
 import type { EntryType } from './format';
-import { formatMoney } from './format';
+import { formatDate, formatMoney } from './format';
 import type { Role } from './identity';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -93,4 +93,27 @@ export function itemsLabel(group: Pick<EntryGroupView, 'items'>): string {
 export function paymentsLabel(group: Pick<EntryGroupView, 'payments'>): string {
   if (group.payments.length === 1) return group.payments[0].payment_method;
   return group.payments.map((payment) => `${payment.payment_method} ${formatMoney(payment.amount)}`).join(' + ');
+}
+
+export type OpenState = { label: string; overdue: boolean };
+
+export function openState(
+  entry: Pick<EntryGroupView, 'payment_date' | 'approval_status' | 'entry_type' | 'competence_date'>,
+  today: string,
+): OpenState | null {
+  if (entry.payment_date !== null || entry.approval_status === 'rejected') return null;
+  const overdue = entry.competence_date.slice(0, 10) < today;
+  if (entry.entry_type === 'inflow') return { label: overdue ? 'Atrasado' : 'A receber', overdue };
+  return { label: overdue ? 'Vencido' : 'A pagar', overdue };
+}
+
+export function markPaidLabel(entryType: EntryType): string {
+  return entryType === 'inflow' ? 'Marcar como recebido' : 'Marcar como pago';
+}
+
+export function paidOnLabel(entry: Pick<EntryGroupView, 'payment_date' | 'competence_date' | 'entry_type'>): string | null {
+  if (!entry.payment_date) return null;
+  const paidOn = entry.payment_date.slice(0, 10);
+  if (paidOn === entry.competence_date.slice(0, 10)) return null;
+  return `${entry.entry_type === 'inflow' ? 'Recebido' : 'Pago'} em ${formatDate(paidOn)}`;
 }

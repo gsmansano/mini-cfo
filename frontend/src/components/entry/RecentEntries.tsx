@@ -5,6 +5,7 @@ import { Button } from '@/design-system/Button';
 import { TOKENS } from '@/design-system/tokens';
 import { canChangeEntry, itemsLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView } from '@/lib/entries';
 import { formatDate, formatSignedMoney } from '@/lib/format';
+import { PaymentTag } from '@/components/entry/PaymentTag';
 import type { Role } from '@/lib/identity';
 
 interface RecentEntriesProps {
@@ -75,6 +76,7 @@ export function RecentEntries({ role, entries, isLoading, hasError, editingId, o
                   <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
                     {STATUS_LABELS[entry.approval_status]}
                   </span>
+                  <PaymentTag entry={entry} />
                 </div>
               </div>
               <span className={entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>

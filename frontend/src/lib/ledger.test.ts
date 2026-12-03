@@ -120,6 +120,10 @@ describe('ledgerQuery', () => {
     expect(ledgerQuery(EMPTY_FILTERS, 0, false)).toBe('/ledgers?limit=50&offset=0');
   });
 
+  it('asks for open entries, oldest first, in the open view', () => {
+    expect(ledgerQuery(EMPTY_FILTERS, 0, false, true)).toBe('/ledgers?limit=50&offset=0&payment=open&order=oldest');
+  });
+
   it('sends every filter, trims the search and asks for deleted entries in the detail view', () => {
     const query = ledgerQuery(
       { q: '  pão & leite ', from: '2026-03-01', to: '2026-03-31', categoryId: 'c1', entryType: 'outflow', status: 'approved' },

@@ -7,11 +7,11 @@ import { usePendingQueue } from '@/state/pending';
 import { useApi, useRole } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
 
-export function useLedger(filters: LedgerFilters, offset: number, includeDeleted: boolean) {
+export function useLedger(filters: LedgerFilters, offset: number, includeDeleted: boolean, openOnly: boolean) {
   const { role } = useRole();
   const request = useApi();
   const { refetch: refetchPending } = usePendingQueue();
-  const { data, error, isLoading, refetch } = useApiQuery<LedgerPage>(ledgerQuery(filters, offset, includeDeleted), {
+  const { data, error, isLoading, refetch } = useApiQuery<LedgerPage>(ledgerQuery(filters, offset, includeDeleted, openOnly), {
     enabled: role === 'owner',
   });
 
@@ -47,5 +47,19 @@ export function useLedger(filters: LedgerFilters, offset: number, includeDeleted
     [request, refresh],
   );
 
-  return { page: data, error, isLoading, refetch, updateEntry, deleteEntry };
+  const markPaid = useCallback(
+    async (entry: EntryGroupView, paymentDate: string) => {
+      try {
+        return await request<EntryGroupView>(`/ledgers/${encodeURIComponent(entry.entry_group_id)}/payment`, {
+          method: 'PATCH',
+          body: { payment_date: paymentDate, updated_at: entry.updated_at },
+        });
+      } finally {
+        await refresh();
+      }
+    },
+    [request, refresh],
+  );
+
+  return { page: data, error, isLoading, refetch, updateEntry, deleteEntry, markPaid };
 }

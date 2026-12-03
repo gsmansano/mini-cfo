@@ -13,23 +13,30 @@ import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import {
   balanceMessage,
+  dateLabel,
   duplicateWarning,
   emptyEntryForm,
   emptyItemLine,
   emptyPaymentLine,
   entryToFormState,
+  futurePaidHint,
   isSameEntry,
   isSplitPayment,
   MAX_DESCRIPTION_LENGTH,
+  paidLabel,
   paymentBalance,
   paymentMethodsFor,
-  toEditPayload,
+  otherDayLabel,
+  paymentDateLabel,
+  sameDayLabel,
+  unpaidLabel,
   validateEntryForm,
   type CategoryOption,
   type EntryFormErrors,
   type EntryFormState,
   type ItemLine,
   type PaymentLine,
+  type PaymentTiming,
 } from '@/lib/entryForm';
 import { describeError } from '@/lib/errors';
 import { todayISO, type EntryType } from '@/lib/format';
@@ -96,7 +103,7 @@ export function QuickEntryForm({
     setErrors(clear);
   };
 
-  const updateField = <K extends 'description' | 'date'>(key: K, value: EntryFormState[K]) =>
+  const updateField = <K extends 'description' | 'date' | 'paymentDate'>(key: K, value: EntryFormState[K]) =>
     edit(
       (current) => ({ ...current, [key]: value }),
       (current) => ({ ...current, [key]: undefined }),
@@ -115,6 +122,16 @@ export function QuickEntryForm({
         payments: current.payments.map((payment) => (payment.key === key ? { ...payment, ...changes } : payment)),
       }),
       (current) => ({ ...current, payments: undefined, paymentLines: { ...current.paymentLines, [key]: {} } }),
+    );
+
+  const setTiming = (timing: PaymentTiming) =>
+    edit(
+      (current) => ({
+        ...current,
+        timing,
+        paymentDate: timing === 'other_day' && !current.paymentDate ? todayISO() : current.paymentDate,
+      }),
+      (current) => ({ ...current, paymentDate: undefined }),
     );
 
   const addItem = () => edit((current) => ({ ...current, items: [...current.items, emptyItemLine()] }), (current) => current);
@@ -179,12 +196,11 @@ export function QuickEntryForm({
     setIsSaving(true);
     try {
       if (editing) {
-        const payload = toEditPayload(editing, result.payload);
-        if (isSameEntry(editing, payload)) {
+        if (isSameEntry(editing, result.payload)) {
           onCancelEdit();
           return;
         }
-        await onUpdate(editing, payload);
+        await onUpdate(editing, result.payload);
         return;
       }
       if (!duplicate && onFindDuplicates) {
@@ -201,6 +217,8 @@ export function QuickEntryForm({
       setState((current) => ({
         ...current,
         description: '',
+        timing: 'same_day',
+        paymentDate: '',
         items: [emptyItemLine()],
         payments: [emptyPaymentLine(current.payments[0]?.method)],
       }));
@@ -249,16 +267,56 @@ export function QuickEntryForm({
       />
 
       <div className={split ? TOKENS.entry.form : TOKENS.entry.twoColumns}>
-        <Field label="Data" error={errors.date} required>
-          <Input
-            type="date"
-            value={state.date}
-            min="2000-01-01"
-            max="2099-12-31"
-            onChange={(event) => updateField('date', event.target.value)}
-            disabled={isSaving}
-          />
-        </Field>
+        <div className={TOKENS.entry.lines}>
+          <Field
+            label={dateLabel(state)}
+            hint={state.timing === 'same_day' ? futurePaidHint(state, todayISO()) : undefined}
+            error={errors.date}
+            required
+          >
+            <Input
+              type="date"
+              value={state.date}
+              min="2000-01-01"
+              max="2099-12-31"
+              onChange={(event) => updateField('date', event.target.value)}
+              disabled={isSaving}
+            />
+          </Field>
+          {state.timing === 'other_day' && (
+            <Field
+              label={paymentDateLabel(state.entryType)}
+              hint={futurePaidHint(state, todayISO())}
+              error={errors.paymentDate}
+              required
+            >
+              <Input
+                type="date"
+                value={state.paymentDate}
+                min="2000-01-01"
+                max="2099-12-31"
+                onChange={(event) => updateField('paymentDate', event.target.value)}
+                disabled={isSaving}
+              />
+            </Field>
+          )}
+          <div className={TOKENS.entry.dateOptions}>
+            {state.timing === 'same_day' ? (
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={() => setTiming('unpaid')} disabled={isSaving}>
+                  {unpaidLabel(state.entryType)}
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setTiming('other_day')} disabled={isSaving}>
+                  {otherDayLabel(state.entryType)}
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={() => setTiming('same_day')} disabled={isSaving}>
+                {state.timing === 'unpaid' ? paidLabel(state.entryType) : sameDayLabel(state.entryType)}
+              </Button>
+            )}
+          </div>
+        </div>
         <PaymentLines
           payments={state.payments}
           errors={errors.paymentLines}

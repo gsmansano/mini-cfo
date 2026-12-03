@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { itemsLabel, paymentsLabel, type EntryGroupView } from './entries';
+import { itemsLabel, markPaidLabel, openState, paidOnLabel, paymentsLabel, type EntryGroupView } from './entries';
 import {
   balanceMessage,
+  dateLabel,
   duplicateCheckBody,
   duplicateFlag,
   duplicateWarning,
@@ -9,10 +10,11 @@ import {
   emptyItemLine,
   emptyPaymentLine,
   entryToFormState,
+  futurePaidHint,
   isSameEntry,
+  paymentDateLabel,
   paymentBalance,
   paymentMethodsFor,
-  toEditPayload,
   validateEntryForm,
   type EntryFormState,
 } from './entryForm';
@@ -62,7 +64,7 @@ const stored: EntryGroupView = {
 describe('emptyEntryForm', () => {
   it('defaults to one item and one Pix payment for an inflow today', () => {
     const form = emptyEntryForm('2026-12-02');
-    expect(form).toMatchObject({ entryType: 'inflow', date: '2026-12-02' });
+    expect(form).toMatchObject({ entryType: 'inflow', date: '2026-12-02', timing: 'same_day', paymentDate: '' });
     expect(form.items).toHaveLength(1);
     expect(form.payments).toEqual([expect.objectContaining({ method: 'Pix' })]);
   });
@@ -179,21 +181,21 @@ describe('editing', () => {
       { id: 'e1', category_id: 'cat-in', amount: 160 },
       { category_id: 'cat-in-2', amount: 10 },
     ]);
-    expect(result.ok && isSameEntry(stored, toEditPayload(stored, result.payload))).toBe(false);
+    expect(result.ok && isSameEntry(stored, result.payload)).toBe(false);
   });
 
   it('knows when nothing changed', () => {
     const result = validateEntryForm(entryToFormState(stored), categories);
-    expect(result.ok && isSameEntry(stored, toEditPayload(stored, result.payload))).toBe(true);
+    expect(result.ok && isSameEntry(stored, result.payload)).toBe(true);
   });
 
   it('moves the payment date with the entry date only when they matched', () => {
     const moved = validateEntryForm({ ...entryToFormState(stored), date: '2026-12-03' }, categories);
-    expect(moved.ok && toEditPayload(stored, moved.payload).payment_date).toBe('2026-12-03');
+    expect(moved.ok && moved.payload.payment_date).toBe('2026-12-03');
 
     const paidLater = { ...stored, payment_date: '2027-01-10' };
     const kept = validateEntryForm({ ...entryToFormState(paidLater), date: '2026-12-03' }, categories);
-    expect(kept.ok && toEditPayload(paidLater, kept.payload).payment_date).toBe('2027-01-10');
+    expect(kept.ok && kept.payload.payment_date).toBe('2027-01-10');
   });
 });
 
@@ -272,5 +274,87 @@ describe('duplicate check', () => {
     expect(duplicateWarning(1, grouped, 'Consulta')).toBe(
       'Já existe 1 lançamento igual ou parecido de R$ 170,00 com os mesmos 2 itens no dia 01/12/2026. Salvar mesmo assim?',
     );
+  });
+});
+
+describe('payment timing', () => {
+  it('saves an unpaid entry with no payment date, its date being when the money is due', () => {
+    const result = validateEntryForm(filled({ timing: 'unpaid', date: '2027-01-10' }), categories);
+    expect(result.ok && result.payload).toMatchObject({ competence_date: '2027-01-10', payment_date: null });
+  });
+
+  it('saves a payment made on another day apart from the entry date', () => {
+    const result = validateEntryForm(filled({ timing: 'other_day', date: '2026-11-30', paymentDate: '2026-12-05' }), categories);
+    expect(result.ok && result.payload).toMatchObject({ competence_date: '2026-11-30', payment_date: '2026-12-05' });
+  });
+
+  it('requires a valid payment date only when it is shown', () => {
+    for (const paymentDate of ['', '2026-02-30', '1999-12-31']) {
+      const result = validateEntryForm(filled({ timing: 'other_day', paymentDate }), categories);
+      expect(!result.ok && result.errors.paymentDate, paymentDate).toBeTruthy();
+    }
+    expect(validateEntryForm(filled({ timing: 'same_day', paymentDate: 'junk' }), categories).ok).toBe(true);
+  });
+
+  it('opens a stored entry with the timing it was saved with, unchanged when nothing changed', () => {
+    const open = { ...stored, payment_date: null };
+    const paidLater = { ...stored, payment_date: '2026-12-05' };
+    expect(entryToFormState(stored)).toMatchObject({ timing: 'same_day', paymentDate: '' });
+    expect(entryToFormState(open)).toMatchObject({ timing: 'unpaid', paymentDate: '' });
+    expect(entryToFormState(paidLater)).toMatchObject({ timing: 'other_day', paymentDate: '2026-12-05' });
+    for (const entry of [stored, open, paidLater]) {
+      const result = validateEntryForm(entryToFormState(entry), categories);
+      expect(result.ok && isSameEntry(entry, result.payload)).toBe(true);
+    }
+  });
+
+  it('pays an unpaid entry on its date when switched to the same day, and reopens a paid one', () => {
+    const open = { ...stored, payment_date: null };
+    const paid = validateEntryForm({ ...entryToFormState(open), timing: 'same_day' }, categories);
+    expect(paid.ok && paid.payload.payment_date).toBe('2026-12-01');
+
+    const reopened = validateEntryForm({ ...entryToFormState(stored), timing: 'unpaid' }, categories);
+    expect(reopened.ok && reopened.payload.payment_date).toBeNull();
+  });
+
+  it('names each date by what it means', () => {
+    expect(dateLabel({ entryType: 'inflow', timing: 'same_day' })).toBe('Data');
+    expect(dateLabel({ entryType: 'outflow', timing: 'other_day' })).toBe('Data do lançamento');
+    expect(dateLabel({ entryType: 'inflow', timing: 'unpaid' })).toBe('Recebe em');
+    expect(dateLabel({ entryType: 'outflow', timing: 'unpaid' })).toBe('Vence em');
+    expect(paymentDateLabel('outflow')).toBe('Pago em');
+    expect(paymentDateLabel('inflow')).toBe('Recebido em');
+  });
+
+  it('hints at the unpaid option only when the money is said to move in the future', () => {
+    const today = '2026-12-02';
+    const state = { entryType: 'outflow' as const, date: '2026-12-10', paymentDate: '' };
+    expect(futurePaidHint({ ...state, timing: 'same_day' }, today)).toContain('Ainda não pago');
+    expect(futurePaidHint({ ...state, entryType: 'inflow', timing: 'same_day' }, today)).toContain('Ainda não recebido');
+    expect(futurePaidHint({ ...state, timing: 'unpaid' }, today)).toBeUndefined();
+    expect(futurePaidHint({ ...state, date: today, timing: 'same_day' }, today)).toBeUndefined();
+    expect(futurePaidHint({ ...state, timing: 'other_day', paymentDate: '2026-12-01' }, today)).toBeUndefined();
+    expect(futurePaidHint({ ...state, date: '2026-11-01', timing: 'other_day', paymentDate: '2026-12-09' }, today)).toContain(
+      'Ainda não pago',
+    );
+  });
+
+  it('tags open entries, overdue after their date, but not paid or rejected ones', () => {
+    const open = { ...stored, payment_date: null };
+    expect(openState(open, '2026-12-01')).toEqual({ label: 'A receber', overdue: false });
+    expect(openState(open, '2026-12-02')).toEqual({ label: 'Atrasado', overdue: true });
+    expect(openState({ ...open, entry_type: 'outflow' }, '2026-12-01')).toEqual({ label: 'A pagar', overdue: false });
+    expect(openState({ ...open, entry_type: 'outflow' }, '2026-12-02')).toEqual({ label: 'Vencido', overdue: true });
+    expect(openState(stored, '2026-12-02')).toBeNull();
+    expect(openState({ ...open, approval_status: 'rejected' }, '2026-12-02')).toBeNull();
+    expect(markPaidLabel('outflow')).toBe('Marcar como pago');
+    expect(markPaidLabel('inflow')).toBe('Marcar como recebido');
+  });
+
+  it('shows the payment day only when it differs from the entry date', () => {
+    expect(paidOnLabel(stored)).toBeNull();
+    expect(paidOnLabel({ ...stored, payment_date: null })).toBeNull();
+    expect(paidOnLabel({ ...stored, entry_type: 'outflow', payment_date: '2026-12-05' })).toBe('Pago em 05/12/2026');
+    expect(paidOnLabel({ ...stored, payment_date: '2026-12-05' })).toBe('Recebido em 05/12/2026');
   });
 });
