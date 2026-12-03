@@ -28,9 +28,10 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - POL-05 | later | Check the compact Entrada/Saída toggle (36px tall) for finger size on phones | Code
 - DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected) and 2026-12-03 ("Teste conta futura", paid); `make db-reset` clears them | Dev
 - COPY-01 | later | Plain-language pass over all UI copy (quality of life, not MVP): list labels that sound formal or technical (e.g. "Livro-caixa", "Aguardando / Aprovado / Recusado") and propose everyday words; the owner picks before anything changes | Docs then code
-- PAY-02 | later | Staff have no "Marcar como pago" button; they switch their own pending entries in the edit form. Add the button to the recent list if staff need it | Code
+- NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
 
 ## DONE
+- 2026-12-03 PAY-02 closed without code: the owner records payments, even when staff paid; staff can still switch their own pending entries to paid in the edit form (owner decision).
 - 2026-12-02 DUP-01, LED-FUT and LED-REC moved into the roadmap as step 10a (duplicate warning), step 12a (future and unpaid entries) and after-MVP item 2 (recurring entries).
 - 2026-12-02 LINT-01: lint is clean after the hooks moved onto `useApiQuery` (step 7); `useStagingQueue` deleted in step 10.
 - 2026-12-01 DOC: full code audit; `ROADMAP.md` written and approved; roadmap items moved out of the backlog (BE, FE, SCR, SEC, DEV, PH2, POL-02, POL-03 and DOC-03 are now roadmap steps or post-MVP sections).
