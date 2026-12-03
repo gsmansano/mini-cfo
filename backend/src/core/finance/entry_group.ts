@@ -31,3 +31,19 @@ export function samePayments(a: GroupPayment[], b: GroupPayment[]): boolean {
       .join('\u0001');
   return a.length === b.length && key(a) === key(b);
 }
+
+export type ExpenseType = 'fixed' | 'variable' | 'exceptional';
+
+export type TypedItem = { category_id: string; expense_type?: ExpenseType };
+
+export function resolveExpenseTypes(
+  entryType: 'inflow' | 'outflow',
+  items: TypedItem[],
+  categoryTypes: Map<string, ExpenseType | null>
+): (ExpenseType | null)[] | null {
+  if (entryType === 'inflow') {
+    return items.some((item) => item.expense_type !== undefined) ? null : items.map(() => null);
+  }
+  const types = items.map((item) => item.expense_type ?? categoryTypes.get(item.category_id.toLowerCase()) ?? null);
+  return types.every((type) => type !== null) ? types : null;
+}

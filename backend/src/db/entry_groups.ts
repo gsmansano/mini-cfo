@@ -4,11 +4,14 @@ import { db } from './client';
 export type EntryType = 'inflow' | 'outflow';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
+export type ExpenseType = 'fixed' | 'variable' | 'exceptional';
+
 export type EntryGroupItemView = {
   id: string;
   category_id: string;
   category_name: string | null;
   amount: string;
+  expense_type: ExpenseType | null;
 };
 
 export type EntryGroupPaymentView = {
@@ -82,7 +85,8 @@ groups AS (
     sum(s.amount) AS total,
     jsonb_agg(
       jsonb_build_object(
-        'id', s.id, 'category_id', s.category_id, 'category_name', s.category_name, 'amount', s.amount::text
+        'id', s.id, 'category_id', s.category_id, 'category_name', s.category_name, 'amount', s.amount::text,
+        'expense_type', s.expense_type
       ) ORDER BY s.created_at, s.id
     ) AS items,
     array_agg(s.category_id) AS category_ids,
@@ -285,11 +289,11 @@ export async function countDuplicateGroups(check: DuplicateGroupCheck): Promise<
   return result.rows[0]?.count ?? 0;
 }
 
-export type ActiveCategory = { id: string; direction: string };
+export type ActiveCategory = { id: string; direction: string; expense_type: ExpenseType | null };
 
 export async function fetchActiveCategories(businessId: string, categoryIds: string[]): Promise<ActiveCategory[]> {
   const result = await db().query<ActiveCategory>(
-    `SELECT id, direction FROM financial_categories
+    `SELECT id, direction, expense_type FROM financial_categories
      WHERE business_id = $1 AND id = ANY($2::uuid[])
      AND deleted_at IS NULL
      AND approval_status = 'approved'`,
@@ -306,7 +310,7 @@ export type GroupFields = {
   itemPaymentMethod: string | null;
 };
 
-export type GroupItemInput = { id?: string; categoryId: string; amount: string };
+export type GroupItemInput = { id?: string; categoryId: string; amount: string; expenseType: ExpenseType | null };
 export type GroupPaymentInput = { paymentMethod: string; amount: string };
 
 type RowStatus = {
@@ -327,9 +331,9 @@ async function insertItemRow(
     `INSERT INTO ledger_entries (
        business_id, entry_group_id, category_id, description, amount, entry_type, payment_method,
        competence_date, payment_date, approval_status, approved_by_user_id, approved_at,
-       created_by_user_id, created_at
+       created_by_user_id, expense_type, created_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, clock_timestamp())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, clock_timestamp())`,
     [
       businessId,
       groupId,
@@ -344,6 +348,7 @@ async function insertItemRow(
       status.approvedByUserId,
       status.approvedAt,
       userId,
+      item.expenseType,
     ]
   );
 }
@@ -507,7 +512,8 @@ export async function replaceEntryGroup(
     await db().query(
       `UPDATE ledger_entries
        SET category_id = $1, amount = $2, description = $3, entry_type = $4, payment_method = $5,
-           competence_date = $6, payment_date = $7, updated_by_user_id = $8, updated_at = NOW()
+           competence_date = $6, payment_date = $7, updated_by_user_id = $8, updated_at = NOW(),
+           expense_type = $12
        WHERE business_id = $9 AND entry_group_id = $10 AND id = $11`,
       [
         item.categoryId,
@@ -521,6 +527,7 @@ export async function replaceEntryGroup(
         target.businessId,
         target.groupId,
         item.id,
+        item.expenseType,
       ]
     );
   }

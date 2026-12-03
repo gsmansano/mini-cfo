@@ -21,8 +21,11 @@ import {
   centsToDecimal,
   itemPaymentMethod,
   paymentsMatchItems,
+  resolveExpenseTypes,
   samePayments,
   sumCents,
+  type ExpenseType,
+  type TypedItem,
 } from '../core/finance/entry_group';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
@@ -62,28 +65,47 @@ const ownerOnly = async (c: Context, next: Next) => {
   await next();
 };
 
+type ItemTypes = { ok: true; types: (ExpenseType | null)[] } | { ok: false; failure: Failure };
+
 async function checkCategories(
   businessId: string,
   entryType: 'inflow' | 'outflow',
-  items: { category_id: string }[]
-): Promise<Failure | null> {
+  items: TypedItem[]
+): Promise<ItemTypes> {
   const wanted = [...new Set(items.map((item) => item.category_id.toLowerCase()))];
   const found = await fetchActiveCategories(businessId, wanted);
   if (found.length !== wanted.length) {
     return {
-      status: 400,
-      body: createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'items' }),
+      ok: false,
+      failure: {
+        status: 400,
+        body: createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'items' }),
+      },
     };
   }
   if (found.some((category) => category.direction !== entryType)) {
     return {
-      status: 400,
-      body: createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
-        field: 'entry_type',
-      }),
+      ok: false,
+      failure: {
+        status: 400,
+        body: createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
+          field: 'entry_type',
+        }),
+      },
     };
   }
-  return null;
+  const categoryTypes = new Map(found.map((category) => [category.id.toLowerCase(), category.expense_type]));
+  const types = resolveExpenseTypes(entryType, items, categoryTypes);
+  if (!types) {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        body: createError('VALIDATION_ERROR', 'Only expense items carry an expense type', { field: 'items' }),
+      },
+    };
+  }
+  return { ok: true, types };
 }
 
 function checkTotals(input: { items: { amount: number }[]; payments: { payment_method: string; amount: number }[] }): Failure | null {
@@ -214,9 +236,13 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
   const user = c.get('user');
   const input = c.get('validatedBody') as CreateEntryGroupInput;
 
-  const failure = checkTotals(input) ?? (await checkCategories(user.businessId, input.entry_type, input.items));
-  if (failure) {
-    return c.json(failure.body, failure.status);
+  const totals = checkTotals(input);
+  if (totals) {
+    return c.json(totals.body, totals.status);
+  }
+  const categories = await checkCategories(user.businessId, input.entry_type, input.items);
+  if (!categories.ok) {
+    return c.json(categories.failure.body, categories.failure.status);
   }
 
   const created = await insertEntryGroup({
@@ -224,7 +250,11 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
     userId: user.userId,
     approvalStatus: determineInitialApprovalStatus(user.role),
     fields: toFields(input),
-    items: input.items.map((item) => ({ categoryId: item.category_id, amount: item.amount.toFixed(2) })),
+    items: input.items.map((item, index) => ({
+      categoryId: item.category_id,
+      amount: item.amount.toFixed(2),
+      expenseType: categories.types[index],
+    })),
     payments: toPayments(input.payments),
   });
   return c.json(created, 201);
@@ -279,8 +309,8 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
   }
 
   const categories = await checkCategories(user.businessId, input.entry_type, input.items);
-  if (categories) {
-    return c.json(categories.body, categories.status);
+  if (!categories.ok) {
+    return c.json(categories.failure.body, categories.failure.status);
   }
 
   const lockedPayments = check.locked.payments.map((payment) => ({
@@ -289,10 +319,11 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
   }));
   await replaceEntryGroup(check.target, check.locked, {
     fields: toFields(input),
-    items: input.items.map((item) => ({
+    items: input.items.map((item, index) => ({
       id: item.id?.toLowerCase(),
       categoryId: item.category_id,
       amount: item.amount.toFixed(2),
+      expenseType: categories.types[index],
     })),
     payments: samePayments(lockedPayments, input.payments) ? null : toPayments(input.payments),
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centsToDecimal, itemPaymentMethod, paymentsMatchItems, samePayments, sumCents } from './entry_group';
+import { centsToDecimal, itemPaymentMethod, paymentsMatchItems, resolveExpenseTypes, samePayments, sumCents } from './entry_group';
 
 describe('paymentsMatchItems', () => {
   it('accepts a split payment that equals the items total', () => {
@@ -56,5 +56,29 @@ describe('samePayments', () => {
     expect(samePayments(a, [...a].reverse())).toBe(true);
     expect(samePayments(a, [{ payment_method: 'Pix', amount: 15 }])).toBe(false);
     expect(samePayments(a, [{ payment_method: 'Pix', amount: 10 }, { payment_method: 'Pix', amount: 5 }])).toBe(false);
+  });
+});
+
+describe('resolveExpenseTypes', () => {
+  const defaults = new Map<string, 'fixed' | 'variable' | 'exceptional' | null>([
+    ['aaaa', 'fixed'],
+    ['bbbb', 'variable'],
+    ['cccc', null],
+  ]);
+
+  it('takes the category type unless the item sets its own', () => {
+    expect(resolveExpenseTypes('outflow', [{ category_id: 'AAAA' }, { category_id: 'bbbb', expense_type: 'exceptional' }], defaults)).toEqual([
+      'fixed',
+      'exceptional',
+    ]);
+  });
+
+  it('gives income items no type and refuses one', () => {
+    expect(resolveExpenseTypes('inflow', [{ category_id: 'cccc' }], defaults)).toEqual([null]);
+    expect(resolveExpenseTypes('inflow', [{ category_id: 'cccc', expense_type: 'fixed' }], defaults)).toBeNull();
+  });
+
+  it('refuses an expense item left without any type', () => {
+    expect(resolveExpenseTypes('outflow', [{ category_id: 'cccc' }], defaults)).toBeNull();
   });
 });

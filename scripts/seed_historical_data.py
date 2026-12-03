@@ -61,24 +61,24 @@ def main():
         """, (uid, role))
 
     categories = [
-        ('11111111-1111-1111-1111-111111111111', 'Vendas', 'inflow', 'Faturamento'),
-        ('22222222-2222-2222-2222-222222222222', 'Insumos', 'outflow', 'Custos Variáveis'),
-        ('33333333-3333-3333-3333-333333333333', 'Salários', 'outflow', 'Despesas Fixas'),
-        ('44444444-4444-4444-4444-444444444444', 'Serviços', 'inflow', 'Faturamento'),
-        ('55555555-5555-5555-5555-555555555555', 'Aluguel', 'outflow', 'Despesas Fixas')
+        ('11111111-1111-1111-1111-111111111111', 'Vendas', 'inflow', 'Faturamento', None),
+        ('22222222-2222-2222-2222-222222222222', 'Insumos', 'outflow', 'Custos Variáveis', 'variable'),
+        ('33333333-3333-3333-3333-333333333333', 'Salários', 'outflow', 'Despesas Fixas', 'fixed'),
+        ('44444444-4444-4444-4444-444444444444', 'Serviços', 'inflow', 'Faturamento', None),
+        ('55555555-5555-5555-5555-555555555555', 'Aluguel', 'outflow', 'Despesas Fixas', 'fixed')
     ]
-    for cat_id, name, direction, macro_group in categories:
+    for cat_id, name, direction, macro_group, expense_type in categories:
         cursor.execute("""
             INSERT INTO financial_categories (
-                id, business_id, name, direction, macro_group, created_by_user_id,
+                id, business_id, name, direction, macro_group, expense_type, created_by_user_id,
                 approval_status, approved_by_user_id, approved_at
             )
             VALUES (
-                %s, '00000000-0000-0000-0000-000000000001', %s, %s, %s, '11111111-aaaa-1111-aaaa-111111111111',
+                %s, '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, '11111111-aaaa-1111-aaaa-111111111111',
                 'approved', '22222222-bbbb-2222-bbbb-222222222222', NOW()
             )
             ON CONFLICT DO NOTHING;
-        """, (cat_id, name, direction, macro_group))
+        """, (cat_id, name, direction, macro_group, expense_type))
 
     ledgers = [
         ('Serviço Básico', 150.00, 'inflow', 'Pix', date(2026, 1, 10), date(2026, 1, 10), '44444444-4444-4444-4444-444444444444'),
@@ -108,9 +108,10 @@ def main():
         cursor.execute("""
             INSERT INTO ledger_entries (
                 business_id, category_id, description, amount, entry_type, payment_method, 
-                competence_date, payment_date, approval_status, created_by_user_id
+                competence_date, payment_date, approval_status, created_by_user_id, expense_type
             ) 
-            SELECT '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '22222222-bbbb-2222-bbbb-222222222222'
+            SELECT '00000000-0000-0000-0000-000000000001', %s, %s, %s, %s, %s, %s, %s, 'approved', '22222222-bbbb-2222-bbbb-222222222222',
+                (SELECT fc.expense_type FROM financial_categories fc WHERE fc.id = %s)
             WHERE NOT EXISTS (
                 SELECT 1 FROM ledger_entries
                 WHERE business_id = '00000000-0000-0000-0000-000000000001'
@@ -121,7 +122,7 @@ def main():
                   AND competence_date = %s
             );
         """, (
-            cat_id, desc, amount, entry_type, method, comp_date, pay_date,
+            cat_id, desc, amount, entry_type, method, comp_date, pay_date, cat_id,
             cat_id, desc, amount, entry_type, comp_date
         ))
 

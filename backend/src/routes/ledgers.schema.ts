@@ -13,9 +13,18 @@ const amountField = z
   .max(MAX_AMOUNT)
   .refine(hasAtMostTwoDecimals, { message: 'Amount must have at most two decimal places' });
 
-const newItemSchema = z.strictObject({
+export const EXPENSE_TYPES = ['fixed', 'variable', 'exceptional'] as const;
+
+const itemFields = {
   category_id: z.guid(),
   amount: amountField,
+};
+
+const duplicateItemSchema = z.strictObject(itemFields);
+
+const newItemSchema = z.strictObject({
+  ...itemFields,
+  expense_type: z.enum(EXPENSE_TYPES).optional(),
 });
 
 const itemSchema = newItemSchema.extend({ id: z.guid().optional() });
@@ -115,7 +124,7 @@ export const duplicateCheckSchema = z.strictObject({
   entry_type: z.enum(['inflow', 'outflow']),
   competence_date: z.iso.date(),
   description: z.string().trim().min(1).max(255),
-  items: z.array(newItemSchema).min(1).max(MAX_GROUP_ITEMS),
+  items: z.array(duplicateItemSchema).min(1).max(MAX_GROUP_ITEMS),
 });
 
 export type DuplicateCheckInput = z.infer<typeof duplicateCheckSchema>;

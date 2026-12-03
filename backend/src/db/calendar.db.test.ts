@@ -73,8 +73,8 @@ beforeAll(async () => {
     [ids.salesB, ids.businessB, ids.ownerB, 'inflow'],
   ]) {
     await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status)
-       VALUES ($1, $2, 'Calendar', $3, 'Calendar', $4, 'approved')`,
+      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
+       VALUES ($1, $2, 'Calendar', $3::text, 'Calendar', $4, 'approved', CASE WHEN $3::text = 'outflow' THEN 'variable' END)`,
       [categoryId, businessId, direction, createdBy]
     );
   }
@@ -82,8 +82,8 @@ beforeAll(async () => {
     const id = randomUUID();
     await admin.query(
       `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
-         payment_method, competence_date, payment_date, approval_status, created_by_user_id, deleted_at)
-       VALUES ($1, $2, $3, $4, 'Calendar entry', $5, $6, 'Pix', $7, $8, $9, $10, $11)`,
+         payment_method, competence_date, payment_date, approval_status, created_by_user_id, deleted_at, expense_type)
+       VALUES ($1, $2, $3, $4, 'Calendar entry', $5, $6::text, 'Pix', $7, $8, $9, $10, $11, CASE WHEN $6::text = 'outflow' THEN 'variable' END)`,
       [
         id,
         row.group ?? id,

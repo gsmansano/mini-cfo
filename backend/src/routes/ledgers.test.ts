@@ -117,7 +117,7 @@ function lockedGroup(overrides: Partial<LockedGroup> = {}): LockedGroup {
 beforeEach(() => {
   vi.mocked(fetchActiveCategories)
     .mockReset()
-    .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, direction: 'inflow' })));
+    .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, direction: 'inflow', expense_type: null })));
   vi.mocked(insertEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
   vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
   vi.mocked(lockEntryGroup).mockReset().mockResolvedValue(lockedGroup());
@@ -205,6 +205,39 @@ describe('POST /ledgers totals and categories', () => {
 });
 
 describe('POST /ledgers insert', () => {
+  it('gives each expense item its category type unless the item sets its own', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
+      ids.map((id) => ({ id, direction: 'outflow', expense_type: id === CATEGORY_ID ? 'fixed' : 'variable' }))
+    );
+    const body = {
+      ...splitBody,
+      entry_type: 'outflow',
+      items: [
+        { category_id: CATEGORY_ID, amount: 120 },
+        { category_id: OTHER_CATEGORY_ID, amount: 50, expense_type: 'exceptional' },
+      ],
+    };
+    const res = await post(body);
+    expect(res.status).toBe(201);
+    expect(vi.mocked(insertEntryGroup).mock.calls[0][0].items).toEqual([
+      { categoryId: CATEGORY_ID, amount: '120.00', expenseType: 'fixed' },
+      { categoryId: OTHER_CATEGORY_ID, amount: '50.00', expenseType: 'exceptional' },
+    ]);
+  });
+
+  it('refuses an expense type on an income item', async () => {
+    const body = { ...validBody, items: [{ category_id: CATEGORY_ID, amount: 150.5, expense_type: 'fixed' }] };
+    const json = await expectError(await post(body), 400, 'VALIDATION_ERROR');
+    expect(json.error.details).toEqual({ field: 'items' });
+    expect(insertEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown expense type', async () => {
+    const body = { ...validBody, entry_type: 'outflow', items: [{ category_id: CATEGORY_ID, amount: 150.5, expense_type: 'monthly' }] };
+    await expectError(await post(body), 400, 'VALIDATION_ERROR');
+    expect(fetchActiveCategories).not.toHaveBeenCalled();
+  });
+
   it('saves a split entry in one go, leaving the item payment method empty', async () => {
     const res = await post(splitBody);
     expect(res.status).toBe(201);
@@ -220,8 +253,8 @@ describe('POST /ledgers insert', () => {
         itemPaymentMethod: null,
       },
       items: [
-        { categoryId: CATEGORY_ID, amount: '120.00' },
-        { categoryId: OTHER_CATEGORY_ID, amount: '50.00' },
+        { categoryId: CATEGORY_ID, amount: '120.00', expenseType: null },
+        { categoryId: OTHER_CATEGORY_ID, amount: '50.00', expenseType: null },
       ],
       payments: [
         { paymentMethod: 'Dinheiro', amount: '85.00' },
@@ -495,7 +528,7 @@ describe('PATCH /ledgers/:id', () => {
           paymentDate: '2026-06-01',
           itemPaymentMethod: 'Pix',
         },
-        items: [{ id: ROW_ID, categoryId: CATEGORY_ID, amount: '150.50' }],
+        items: [{ id: ROW_ID, categoryId: CATEGORY_ID, amount: '150.50', expenseType: null }],
         payments: null,
       }
     );
@@ -512,7 +545,7 @@ describe('PATCH /ledgers/:id', () => {
     });
     expect(res.status).toBe(200);
     const replacement = vi.mocked(replaceEntryGroup).mock.calls[0][2];
-    expect(replacement.items[1]).toEqual({ id: undefined, categoryId: OTHER_CATEGORY_ID, amount: '19.50' });
+    expect(replacement.items[1]).toEqual({ id: undefined, categoryId: OTHER_CATEGORY_ID, amount: '19.50', expenseType: null });
     expect(replacement.fields.itemPaymentMethod).toBeNull();
     expect(replacement.payments).toEqual([
       { paymentMethod: 'Pix', amount: '100.00' },
@@ -549,6 +582,22 @@ describe('PATCH /ledgers/:id', () => {
       await expectError(await edit(body), 400, 'VALIDATION_ERROR');
     }
     expect(lockEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('keeps an expense item type the owner changed on edit', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
+      ids.map((id) => ({ id, direction: 'outflow', expense_type: 'variable' }))
+    );
+    const body = {
+      ...editBody,
+      entry_type: 'outflow',
+      items: [{ id: ROW_ID, category_id: CATEGORY_ID, amount: 150.5, expense_type: 'exceptional' }],
+    };
+    const res = await edit(body, 'owner');
+    expect(res.status).toBe(200);
+    expect(vi.mocked(replaceEntryGroup).mock.calls[0][2].items).toEqual([
+      { id: ROW_ID, categoryId: CATEGORY_ID, amount: '150.50', expenseType: 'exceptional' },
+    ]);
   });
 
   it('checks every category against the entry type', async () => {

@@ -72,8 +72,8 @@ async function insertEntry(
 ) {
   await admin.query(
     `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
-       payment_method, competence_date, approval_status, created_by_user_id, deleted_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'Pix', $8, $9, $10, $11)`,
+       payment_method, competence_date, approval_status, created_by_user_id, deleted_at, expense_type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::text, 'Pix', $8, $9, $10, $11, CASE WHEN $7::text = 'outflow' THEN 'variable' END)`,
     [id, groupId, businessId, categoryId, entry.description, entry.amount, entry.type, DATE, entry.status, createdBy, entry.deleted ? new Date() : null]
   );
 }
@@ -96,8 +96,8 @@ beforeAll(async () => {
     [ids.salesB, ids.businessB, ids.ownerB, 'inflow', 'Vendas'],
   ]) {
     await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status)
-       VALUES ($1, $2, $3, $4, 'Dup', $5, 'approved')`,
+      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
+       VALUES ($1, $2, $3, $4::text, 'Dup', $5, 'approved', CASE WHEN $4::text = 'outflow' THEN 'variable' END)`,
       [categoryId, businessId, name, direction, createdBy]
     );
   }

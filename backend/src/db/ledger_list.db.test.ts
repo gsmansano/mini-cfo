@@ -88,16 +88,16 @@ beforeAll(async () => {
     [ids.salesB, ids.businessB, ids.ownerB, 'inflow', 'Vendas balcão'],
   ]) {
     await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status)
-       VALUES ($1, $2, $3, $4, 'List', $5, 'approved')`,
+      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
+       VALUES ($1, $2, $3, $4::text, 'List', $5, 'approved', CASE WHEN $4::text = 'outflow' THEN 'variable' END)`,
       [categoryId, businessId, name, direction, createdBy]
     );
   }
   for (const [id, businessId, categoryId, createdBy, description, type, amount, date, status, deleted] of entries) {
     await admin.query(
       `INSERT INTO ledger_entries (id, entry_group_id, business_id, category_id, description, amount, entry_type,
-         payment_method, competence_date, approval_status, created_by_user_id, deleted_at)
-       VALUES ($1, $1, $2, $3, $4, $5, $6, 'Pix', $7, $8, $9, $10)`,
+         payment_method, competence_date, approval_status, created_by_user_id, deleted_at, expense_type)
+       VALUES ($1, $1, $2, $3, $4, $5, $6::text, 'Pix', $7, $8, $9, $10, CASE WHEN $6::text = 'outflow' THEN 'variable' END)`,
       [id, businessId, categoryId, description, amount, type, date, status, createdBy, deleted ? new Date() : null]
     );
   }
