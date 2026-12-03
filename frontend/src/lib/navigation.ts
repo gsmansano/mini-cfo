@@ -1,16 +1,19 @@
 import type { Role } from './identity';
 
+export type NavIconKey = 'entry' | 'review' | 'ledger' | 'dashboard';
+
 export type NavItem = {
   href: string;
   label: string;
+  icon: NavIconKey;
   roles: readonly Role[];
 };
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/entry', label: 'Lançar', roles: ['owner', 'staff'] },
-  { href: '/review', label: 'Revisão', roles: ['owner'] },
-  { href: '/ledger', label: 'Livro-caixa', roles: ['owner'] },
-  { href: '/dashboard', label: 'Painel', roles: ['owner'] },
+  { href: '/entry', label: 'Lançar', icon: 'entry', roles: ['owner', 'staff'] },
+  { href: '/review', label: 'Revisão', icon: 'review', roles: ['owner'] },
+  { href: '/ledger', label: 'Livro-caixa', icon: 'ledger', roles: ['owner'] },
+  { href: '/dashboard', label: 'Painel', icon: 'dashboard', roles: ['owner'] },
 ];
 
 export const HOME_PATH = '/entry';

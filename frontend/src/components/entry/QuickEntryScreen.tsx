@@ -90,7 +90,7 @@ export function QuickEntryScreen() {
   return (
     <div className={TOKENS.entry.screen}>
       <div ref={formRef}>
-        <Card title={editing ? 'Editar lançamento' : 'Novo lançamento'}>
+        <Card>
           {categoriesError && (
             <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error} mb-5`}>
               {describeError(categoriesError)}
@@ -101,6 +101,7 @@ export function QuickEntryScreen() {
             categories={categories}
             categoriesLoading={categoriesLoading}
             editing={editing}
+            title={editing ? 'Editar lançamento' : 'Novo lançamento'}
             onCreate={handleCreate}
             onFindDuplicates={findDuplicates}
             onUpdate={handleUpdate}

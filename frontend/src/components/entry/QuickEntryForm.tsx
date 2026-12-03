@@ -42,6 +42,7 @@ interface QuickEntryFormProps {
   categories: EntryCategory[];
   categoriesLoading: boolean;
   editing: EntryGroupView | null;
+  title?: string;
   onCreate: (payload: EntryPayload) => Promise<void>;
   onFindDuplicates?: (payload: EntryPayload) => Promise<number>;
   onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
@@ -65,6 +66,7 @@ export function QuickEntryForm({
   categories,
   categoriesLoading,
   editing,
+  title,
   onCreate,
   onFindDuplicates,
   onUpdate,
@@ -77,7 +79,7 @@ export function QuickEntryForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const amountRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLInputElement>(null);
 
   const paymentMethods = useMemo(
     () => paymentMethodsFor(editing?.payments.map((payment) => payment.payment_method)),
@@ -202,7 +204,7 @@ export function QuickEntryForm({
         items: [emptyItemLine()],
         payments: [emptyPaymentLine(current.payments[0]?.method)],
       }));
-      amountRef.current?.focus();
+      descriptionRef.current?.focus();
     } catch (error) {
       showServerError(error);
     } finally {
@@ -218,7 +220,21 @@ export function QuickEntryForm({
 
   return (
     <form onSubmit={submit} noValidate className={TOKENS.entry.form}>
-      <EntryTypeToggle value={state.entryType} onChange={changeType} disabled={isSaving} />
+      <div className={title ? TOKENS.entry.formHeader : TOKENS.entry.formHeaderEnd}>
+        {title && <span className={TOKENS.typography.label}>{title}</span>}
+        <EntryTypeToggle value={state.entryType} onChange={changeType} disabled={isSaving} />
+      </div>
+
+      <Field label="Descrição" hint="Opcional. Se ficar em branco, usamos o nome da categoria." error={errors.description}>
+        <Input
+          ref={descriptionRef}
+          type="text"
+          maxLength={MAX_DESCRIPTION_LENGTH}
+          value={state.description}
+          onChange={(event) => updateField('description', event.target.value)}
+          disabled={isSaving}
+        />
+      </Field>
 
       <ItemLines
         items={state.items}
@@ -227,7 +243,6 @@ export function QuickEntryForm({
         categoryPlaceholder={categoryPlaceholder}
         disabled={isSaving}
         categoriesDisabled={categoriesLoading}
-        firstAmountRef={amountRef}
         onChange={updateItem}
         onAdd={addItem}
         onRemove={removeItem}
@@ -256,16 +271,6 @@ export function QuickEntryForm({
           onRemove={removePayment}
         />
       </div>
-
-      <Field label="Descrição" hint="Opcional. Se ficar em branco, usamos o nome da categoria." error={errors.description}>
-        <Input
-          type="text"
-          maxLength={MAX_DESCRIPTION_LENGTH}
-          value={state.description}
-          onChange={(event) => updateField('description', event.target.value)}
-          disabled={isSaving}
-        />
-      </Field>
 
       {duplicate && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>

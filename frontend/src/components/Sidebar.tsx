@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AlertIcon } from '@/design-system/AlertIcon';
+import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -12,10 +13,11 @@ import { useRole } from '@/state/role';
 
 interface SidebarProps {
   isOpen: boolean;
+  isCollapsed: boolean;
   onClose: () => void;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
+export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { role, isReady } = useRole();
   const { count } = usePendingQueue();
@@ -25,10 +27,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     <aside
       id="app-sidebar"
       aria-label="Navegação principal"
-      className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${TOKENS.colors.border} ${TOKENS.colors.bg} ${TOKENS.colors.text}`}
+      className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${isCollapsed ? TOKENS.layout.sidebarCollapsed : ''} ${TOKENS.colors.border} ${TOKENS.colors.bg} ${TOKENS.colors.text}`}
     >
-      <div className="mb-10 flex items-center justify-between">
-        <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.textLight}`}>Personal CFO</h2>
+      <div className={`${TOKENS.layout.sidebarHeader} ${isCollapsed ? TOKENS.layout.sidebarHeaderCollapsed : ''}`}>
+        <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.textLight} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
+          Personal CFO
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -47,20 +51,25 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               href={item.href}
               onClick={onClose}
               aria-current={active ? 'page' : undefined}
-              className={`${TOKENS.layout.navItem} ${TOKENS.typography.body} ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover} ${active ? TOKENS.layout.navItemActive : ''}`}
+              title={isCollapsed ? item.label : undefined}
+              className={`${TOKENS.layout.navItem} ${isCollapsed ? TOKENS.layout.navItemCollapsed : ''} ${TOKENS.typography.body} ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover} ${active ? TOKENS.layout.navItemActive : ''}`}
             >
-              {item.label}
+              <NavIcon name={item.icon} />
+              <span className={isCollapsed ? TOKENS.layout.labelWhenCollapsed : ''}>{item.label}</span>
               {item.href === REVIEW_PATH && count > 0 && (
-                <span className={TOKENS.layout.navAlert}>
-                  <AlertIcon />
-                  <span className="sr-only">{`${count} pendente${count === 1 ? '' : 's'}`}</span>
-                </span>
+                <>
+                  <span className={`${TOKENS.layout.navAlert} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
+                    <AlertIcon />
+                    <span className="sr-only">{`${count} pendente${count === 1 ? '' : 's'}`}</span>
+                  </span>
+                  {isCollapsed && <span aria-hidden="true" className={TOKENS.layout.navDot} />}
+                </>
               )}
             </Link>
           );
         })}
       </nav>
-      <div className={`pt-4 border-t ${TOKENS.colors.borderMuted} space-y-4`}>
+      <div className={`${TOKENS.layout.sidebarFooter} ${TOKENS.colors.borderMuted} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
         <RoleSwitcher />
         <ThemeToggle />
         <div className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>Versão 1.1.0</div>

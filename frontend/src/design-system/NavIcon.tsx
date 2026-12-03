@@ -1,0 +1,24 @@
+import React from 'react';
+import { TOKENS } from './tokens';
+
+export type NavIconName = 'entry' | 'review' | 'ledger' | 'dashboard' | 'collapse' | 'expand';
+
+const PATHS: Record<NavIconName, string> = {
+  entry: 'M12 5v14M5 12h14',
+  review: 'M4 12l5 5L20 6',
+  ledger: 'M5 4h11l3 3v13H5zM8 10h8M8 14h8M8 18h5',
+  dashboard: 'M5 20V11M12 20V4M19 20v-6',
+  collapse: 'M15 6l-6 6 6 6',
+  expand: 'M9 6l6 6-6 6',
+};
+
+interface NavIconProps {
+  name: NavIconName;
+  className?: string;
+}
+
+export const NavIcon: React.FC<NavIconProps> = ({ name, className = '' }) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className={`${TOKENS.icons.nav} ${className}`}>
+    <path d={PATHS[name]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
