@@ -61,12 +61,18 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-03 **Expense type instead of a fixed flag (step 14).** The sheet's fixed, variable and exceptional types replace the planned boolean.
 - 2026-12-03 **Categories: by hand for the clinic, a screen for everyone after the MVP.** The clinic's categories and groups are seeded by hand from step 13; category management (after-MVP item 3) lets every business build its own, which other businesses need before they can try the app.
 - 2026-12-03 **Ready for trial businesses.** The owner wants to offer the app to a few other businesses after the clinic. Tenancy check on this date: every business table carries `business_id`, RLS is enabled and forced on all of them, the API filters every query by business, categories belong to one business, and code and schema hold no vertical words. Gaps: an entry's category is checked against the business only by the API (a composite foreign key in step 10b closes it); a business can only be created by hand (after-MVP item 4, trial businesses); identity is header-based until real auth, so no other business uses the app before handover.
+- 2026-12-03 **One PR at the MVP.** Solo portfolio project: work stays on `feat/stage-a` and ships as a single PR when the MVP is ready; no intermediate PRs.
+- 2026-12-03 **Grouped entries built (step 10b), owner-approved.** Migration, group lifecycle (edit, delete and review act on the whole group, addressed by `entry_group_id`) and the seed change approved. With a split payment the item rows hold `NULL` in `payment_method`, so nothing can be summed as one method by mistake; payment lines are the truth. Possible duplicates match whole groups (same type, date and set of items in any order), not single rows, so sharing one service with another visit is not a duplicate. No groups table: rows share the id, keeping metrics, RLS and the seed row-based. The database now refuses an entry whose category belongs to another business.
+- 2026-12-03 **Quick entry layout.** Order: type toggle (compact, top right of the card), description, category and value side by side, date and payment method side by side; a one-item entry uses the same row as extra items. The cursor returns to the description after saving. When ledger and payment dates both exist (step 12a), the dates share their own line. The description stays optional although it is first (the owner finds it odd, not wrong).
+- 2026-12-03 **Unpaid entries cover both directions (step 12a).** Unpaid means money still to receive or still to pay. Mostly spending (bills, recurring or future spending, purchases), but also a common small-business case: a sale the customer pays later. How it is stored (an empty `payment_date` or otherwise) and whether cash numbers count only paid entries are decided when building 12a.
+- 2026-12-03 **"CTSI" needs no answer.** It is one of the clinic's service types; the app is domain-agnostic, so its meaning does not affect development.
+- 2026-12-03 **Wider entry box, collapsible sidebar.** On a PC the entry box takes about two thirds of the screen, not all of it. The sidebar collapses to a thin icon strip (not hidden entirely), toggled by a tab on its border and remembered on the device; phones keep the drawer. Icons are placeholders for now.
 
 ## Open
 - Final product name ("name tbc").
 - Calendar day notes or tags, and the future of `business_calendar_context`.
 - Approval flow validation with real business owners.
-- From the clinic (step 13): what the "CTSI" service is, who fills in the revenue sheet today, and the filled-in files of past years.
+- From the clinic (step 13): who fills in the revenue sheet today, and the filled-in files of past years.
 
 ## Ideas (not decided)
 From the old schema roadmap:

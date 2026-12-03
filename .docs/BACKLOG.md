@@ -22,6 +22,10 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - AUD-02 | later | Owner restores a soft-deleted entry from the ledger's detail view (the optional part of ROADMAP step 11); lowest priority | Code
 - FEE-01 | later | Automatic card fees: the owner sets a fee rate per payment method (and per installment count), a card payment adds a matching fee expense, and card money stays unpaid until its settlement date (ROADMAP step 12a). Today fees are a manual expense, as in the clinic's sheet. May need payment methods as a per-business table (DECISIONS "Ideas") | Docs then code
 - HRS-01 | later | Average revenue per hour, as the clinic's sheet computes it (fixed hours per weekday and Saturday): needs opening hours per business as a setting | Code
+- DEV-04 | next | The API process crashes when Postgres drops an idle connection (seen 2026-12-03 when the db container stopped): the `pg` pool in `backend/src/db/client.ts` has no `error` listener. Add one that logs and lets the pool reconnect | Code
+- GRP-01 | later | An item the owner adds to a staff member's pending group is invisible to that staff member (staff read rows by creator), so their recent list shows part of the group until review. Options: owner-added rows keep the group creator, or staff read by group | Docs then code
+- ICON-01 | later | Replace the placeholder sidebar icons (`design-system/NavIcon.tsx`) with chosen ones | Code
+- POL-05 | later | Check the compact Entrada/Saída toggle (36px tall) for finger size on phones | Code
 - DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected); `make db-reset` clears them | Dev
 
 ## DONE
