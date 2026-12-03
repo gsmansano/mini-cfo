@@ -1,8 +1,9 @@
-import { Hono } from 'hono';
+import { Context, Hono, Next } from 'hono';
 import { z } from 'zod';
 import {
   insertLedgerEntry,
   fetchPendingLedgers,
+  fetchLedgerPage,
   fetchActiveCategory,
   reviewPendingLedger,
   fetchLedgerEntryState,
@@ -30,6 +31,8 @@ import {
   RecentEntriesQuery,
   duplicateCheckQuerySchema,
   DuplicateCheckQuery,
+  ledgerListQuerySchema,
+  LedgerListQuery,
 } from './ledgers.schema';
 
 export const ledgersRoute = new Hono();
@@ -85,12 +88,33 @@ async function versionConflict(id: string, businessId: string) {
   };
 }
 
-ledgersRoute.get('/', async (c) => {
-  const user = c.get('user');
-  if (!canReviewEntries(user.role)) {
+const ownerOnly = async (c: Context, next: Next) => {
+  if (!canReviewEntries(c.get('user').role)) {
     return c.json(forbidden(), 403);
   }
-  const pendingEntries = await fetchPendingLedgers(user.businessId);
+  await next();
+};
+
+ledgersRoute.get('/', ownerOnly, validateQuery(ledgerListQuerySchema), async (c) => {
+  const user = c.get('user');
+  const query = c.get('validatedQuery') as LedgerListQuery;
+  const page = await fetchLedgerPage({
+    businessId: user.businessId,
+    limit: query.limit,
+    offset: query.offset,
+    from: query.from ?? null,
+    to: query.to ?? null,
+    text: query.q ?? null,
+    categoryId: query.category_id ?? null,
+    entryType: query.entry_type ?? null,
+    status: query.status ?? null,
+    includeDeleted: query.include_deleted,
+  });
+  return c.json(page);
+});
+
+ledgersRoute.get('/pending', ownerOnly, async (c) => {
+  const pendingEntries = await fetchPendingLedgers(c.get('user').businessId);
   return c.json(pendingEntries);
 });
 
@@ -155,12 +179,7 @@ ledgersRoute.post('/', validateBody(createLedgerEntrySchema), async (c) => {
 
 ledgersRoute.patch(
   '/:id/review',
-  async (c, next) => {
-    if (!canReviewEntries(c.get('user').role)) {
-      return c.json(forbidden(), 403);
-    }
-    await next();
-  },
+  ownerOnly,
   validateBody(reviewLedgerEntrySchema),
   async (c) => {
     const user = c.get('user');

@@ -7,7 +7,7 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 | Role | Create entries | Edit or delete entries | Review entries | Analytics, calendar, ledger list |
 |---|---|---|---|---|
 | owner (dono) | yes, starts `approved` | any entry of the business; edits stay `approved` | yes | yes |
-| staff (operador) | yes, starts `pending` | only their own `pending` entries | no | `403` [target: only `GET /ledgers` and review check it today] |
+| staff (operador) | yes, starts `pending` | only their own `pending` entries | no | `403` [target: only `/metrics`, `GET /ledgers`, `GET /ledgers/pending` and review check it today] |
 | viewer (deferred) | no | no | no | read only |
 
 Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once, and only for the version the owner saw (the request carries `updated_at`; a mismatch returns 409). Staff never change an approved entry; there is no auto-approve. Deletes are soft (`deleted_at`, `deleted_by_user_id`). Every update writes the old values to `ledger_entry_history` through a trigger. Edit (`PATCH /ledgers/:id`) and soft delete (`DELETE /ledgers/:id`) carry `updated_at` like review. [built]

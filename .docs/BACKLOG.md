@@ -18,6 +18,8 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - HND-01 | next | Before handover: check whether Supabase's `postgres` role bypasses RLS; with RLS forced, the seed, migrations and admin repairs may need `BYPASSRLS` or a dedicated admin role | Docs then code
 - DEV-02 | later | The API container's hot reload missed the step 6 changes (`docker compose restart api` needed); check `tsx watch` on the WSL bind mount, e.g. polling | Code
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
+- AUD-01 | later | Per-entry change history on the ledger ("Ver histórico": what changed, old and new values, who and when) from `ledger_entry_history`; low priority, an accountant's audit rather than an owner's need | Code
+- AUD-02 | later | Owner restores a soft-deleted entry from the ledger's detail view (the optional part of ROADMAP step 11); lowest priority | Code
 - DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected); `make db-reset` clears them | Dev
 
 ## DONE

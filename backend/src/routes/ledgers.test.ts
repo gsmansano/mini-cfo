@@ -5,6 +5,7 @@ vi.mock('../db/client', () => ({
   insertLedgerEntry: vi.fn(),
   fetchActiveCategory: vi.fn(),
   fetchPendingLedgers: vi.fn(),
+  fetchLedgerPage: vi.fn(),
   reviewPendingLedger: vi.fn(),
   fetchLedgerEntryState: vi.fn(),
   fetchOwnRecentEntries: vi.fn(),
@@ -18,6 +19,7 @@ import {
   fetchActiveCategory,
   fetchLedgerEntryState,
   fetchPendingLedgers,
+  fetchLedgerPage,
   insertLedgerEntry,
   reviewPendingLedger,
   fetchOwnRecentEntries,
@@ -168,18 +170,105 @@ function review(body: unknown, role = 'owner', id = ENTRY_ID) {
   });
 }
 
-describe('GET /ledgers', () => {
+describe('GET /ledgers/pending', () => {
   it('forbids staff', async () => {
-    const res = await buildApp('staff').request('/ledgers');
+    const res = await buildApp('staff').request('/ledgers/pending');
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe('FORBIDDEN');
   });
 
   it('scopes the pending queue to the caller business', async () => {
     vi.mocked(fetchPendingLedgers).mockResolvedValue([]);
-    const res = await buildApp('owner').request('/ledgers');
+    const res = await buildApp('owner').request('/ledgers/pending');
     expect(res.status).toBe(200);
     expect(fetchPendingLedgers).toHaveBeenCalledWith(BUSINESS_ID);
+  });
+});
+
+describe('GET /ledgers', () => {
+  const list = (query = '', role = 'owner') => buildApp(role).request(`/ledgers${query}`);
+
+  beforeEach(() => {
+    vi.mocked(fetchLedgerPage)
+      .mockReset()
+      .mockImplementation(async (filter) => ({ items: [], total: 0, limit: filter.limit, offset: filter.offset }));
+  });
+
+  it('forbids staff and viewers before reading the query', async () => {
+    for (const role of ['staff', 'viewer', 'admin']) {
+      const res = await list('?limit=abc', role);
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe('FORBIDDEN');
+    }
+    expect(fetchLedgerPage).not.toHaveBeenCalled();
+  });
+
+  it('defaults to the first page of 50 with no filters, scoped to the caller business', async () => {
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [], total: 0, limit: 50, offset: 0 });
+    expect(fetchLedgerPage).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      limit: 50,
+      offset: 0,
+      from: null,
+      to: null,
+      text: null,
+      categoryId: null,
+      entryType: null,
+      status: null,
+      includeDeleted: false,
+    });
+  });
+
+  it('passes every filter through', async () => {
+    const res = await list(
+      `?limit=20&offset=40&from=2026-06-01&to=2026-06-30&q=%20p%C3%A3o%20&category_id=${CATEGORY_ID}&entry_type=inflow&status=rejected&include_deleted=true`
+    );
+    expect(res.status).toBe(200);
+    expect(fetchLedgerPage).toHaveBeenCalledWith({
+      businessId: BUSINESS_ID,
+      limit: 20,
+      offset: 40,
+      from: '2026-06-01',
+      to: '2026-06-30',
+      text: 'pão',
+      categoryId: CATEGORY_ID,
+      entryType: 'inflow',
+      status: 'rejected',
+      includeDeleted: true,
+    });
+  });
+
+  it('accepts a single day', async () => {
+    expect((await list('?from=2026-06-05&to=2026-06-05')).status).toBe(200);
+  });
+
+  it('rejects bad paging, dates, filters and unknown parameters', async () => {
+    for (const query of [
+      '?limit=0',
+      '?limit=101',
+      '?limit=1.5',
+      '?offset=-1',
+      '?offset=1000001',
+      '?from=2026-02-30',
+      '?to=05/06/2026',
+      '?from=2026-06-02&to=2026-06-01',
+      '?q=%20%20',
+      `?q=${'a'.repeat(101)}`,
+      '?category_id=not-a-uuid',
+      '?entry_type=transfer',
+      '?status=deleted',
+      '?include_deleted=1',
+      '?include_deleted=yes',
+      '?business_id=00000000-0000-0000-0000-000000000002',
+      '?order=amount',
+    ]) {
+      const res = await list(query);
+      expect(res.status, query).toBe(400);
+      expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(fetchLedgerPage).not.toHaveBeenCalled();
   });
 });
 

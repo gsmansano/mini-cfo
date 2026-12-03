@@ -5,11 +5,11 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 12a and 12b, then handover). Backl
 
 ## In progress
 - Steps 5 to 10a are on `feat/stage-a`, pushed; not merged. PR when the owner chooses.
+- Step 11 (owner's `GET /ledgers` list, queue moved to `GET /ledgers/pending`) and step 12 (ledger screen with "Ver detalhes" audit view; migration `20261203000000_owner_reads_member_names.sql`) built and checked, awaiting review; not committed.
 
 ## Next up (max 3)
-- Step 11: the owner's paginated, filtered `GET /ledgers` (edit and soft-delete routes already exist).
-- Step 12: ledger screen.
-- Then 12a (future and unpaid entries) and 12b (calendar), before Stage D.
+- Step 12a: future and unpaid entries.
+- Step 12b: calendar, before Stage D.
 
 ## Blocked
 - None.
@@ -27,7 +27,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 12a and 12b, then handover). Backl
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container).
 - Local database holds mock entries from live checks (BACKLOG DEV-03); `make db-reset` clears them.
 - Latest log: `.agents/logs/2026-12-02-5.md`.
-- Migration `20261202000000_duplicate_matching.sql` was applied by hand to the running local database; another existing volume needs the same (run the file with `psql`) or `make db-reset`.
+- Migrations `20261202000000_duplicate_matching.sql` and `20261203000000_owner_reads_member_names.sql` were applied by hand to the running local database; another existing volume needs the same (run the files with `psql`) or `make db-reset`.
 
 ## Active risks
 - Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients.

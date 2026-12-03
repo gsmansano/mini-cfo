@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from 'react';
+import { ActionMenu } from '@/design-system/ActionMenu';
+import { TOKENS } from '@/design-system/tokens';
+import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
+import { STATUS_LABELS, type EntryPayload, type LedgerEntryView } from '@/lib/entries';
+import { formatDate, formatSignedMoney } from '@/lib/format';
+import { auditTrail, type AuditedEntryView } from '@/lib/ledger';
+
+interface LedgerItemProps {
+  entry: AuditedEntryView;
+  showDetails: boolean;
+  categories: EntryCategory[];
+  categoriesLoading: boolean;
+  isEditing: boolean;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  onUpdate: (entry: LedgerEntryView, changes: Partial<EntryPayload>) => Promise<void>;
+  onDelete: (entry: AuditedEntryView) => Promise<void>;
+}
+
+export function LedgerItem({
+  entry,
+  showDetails,
+  categories,
+  categoriesLoading,
+  isEditing,
+  onEdit,
+  onCancelEdit,
+  onUpdate,
+  onDelete,
+}: LedgerItemProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const isDeleted = entry.deleted_at !== null;
+  const struck = isDeleted ? TOKENS.ledger.textDeleted : '';
+  const meta = [entry.category_name, entry.payment_method].filter(Boolean).join(' · ');
+
+  const remove = async () => {
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    setDeleting(true);
+    try {
+      await onDelete(entry);
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
+
+  return (
+    <li className={`${TOKENS.ledger.row} ${isDeleted ? TOKENS.ledger.rowDeleted : ''}`}>
+      <div className={TOKENS.ledger.line}>
+        <span className={TOKENS.ledger.date}>{formatDate(entry.competence_date)}</span>
+        <span className={`${TOKENS.typography.body} ${TOKENS.ledger.description} ${struck}`} title={entry.description}>
+          {entry.description}
+        </span>
+        <span className={TOKENS.ledger.meta} title={meta}>
+          {meta}
+        </span>
+        <span className={TOKENS.ledger.spacer} />
+        {isDeleted ? (
+          <span className={TOKENS.ledger.deletedTag}>Excluído</span>
+        ) : (
+          <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
+            {STATUS_LABELS[entry.approval_status]}
+          </span>
+        )}
+        <span className={`${entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow} ${struck}`}>
+          {formatSignedMoney(entry.amount, entry.entry_type)}
+        </span>
+        {isDeleted ? (
+          <span aria-hidden="true" className={TOKENS.menu.placeholder} />
+        ) : (
+          <ActionMenu
+            label={`Ações para ${entry.description}`}
+            disabled={deleting || isEditing}
+            onClose={() => setConfirmingDelete(false)}
+            items={[
+              { label: 'Editar', onSelect: onEdit },
+              {
+                label: deleting ? 'Excluindo...' : confirmingDelete ? 'Clique de novo para excluir' : 'Excluir',
+                onSelect: remove,
+                danger: true,
+                keepOpen: !confirmingDelete,
+                disabled: deleting,
+              },
+            ]}
+          />
+        )}
+      </div>
+
+      {showDetails && (
+        <ul className={`${TOKENS.ledger.audit} ${TOKENS.ledger.detailsIndent}`} aria-label="Histórico do lançamento">
+          {auditTrail(entry).map((event) => (
+            <li key={event.text}>{event.text}</li>
+          ))}
+        </ul>
+      )}
+
+      {isEditing && (
+        <QuickEntryForm
+          categories={categories}
+          categoriesLoading={categoriesLoading}
+          editing={entry}
+          onCreate={async () => undefined}
+          onUpdate={onUpdate}
+          onCancelEdit={onCancelEdit}
+        />
+      )}
+    </li>
+  );
+}

@@ -25,7 +25,7 @@ export function PendingQueueProvider({ children }: { children: React.ReactNode }
   const { role } = useRole();
   const request = useApi();
   const isEnabled = role === 'owner';
-  const { data, error, isLoading, refetch } = useApiQuery<PendingEntryView[]>('/ledgers', { enabled: isEnabled });
+  const { data, error, isLoading, refetch } = useApiQuery<PendingEntryView[]>('/ledgers/pending', { enabled: isEnabled });
 
   useEffect(() => {
     if (!isEnabled) return;

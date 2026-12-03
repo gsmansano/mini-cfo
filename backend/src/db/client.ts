@@ -259,6 +259,88 @@ export async function fetchOwnRecentEntries(
   return result.rows;
 }
 
+export type LedgerListFilter = {
+  businessId: string;
+  limit: number;
+  offset: number;
+  from: string | null;
+  to: string | null;
+  text: string | null;
+  categoryId: string | null;
+  entryType: 'inflow' | 'outflow' | null;
+  status: 'pending' | 'approved' | 'rejected' | null;
+  includeDeleted: boolean;
+};
+
+export type AuditedEntryView = LedgerEntryView & {
+  created_by_name: string | null;
+  updated_by_user_id: string | null;
+  updated_by_name: string | null;
+  approved_by_user_id: string | null;
+  approved_by_name: string | null;
+  approved_at: Date | null;
+  deleted_at: Date | null;
+  deleted_by_user_id: string | null;
+  deleted_by_name: string | null;
+};
+
+export type LedgerPage = {
+  items: AuditedEntryView[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+const LEDGER_LIST_WHERE = `
+  le.business_id = $1
+  AND ($8::boolean OR le.deleted_at IS NULL)
+  AND ($2::date IS NULL OR le.competence_date >= $2::date)
+  AND ($3::date IS NULL OR le.competence_date <= $3::date)
+  AND ($4::uuid IS NULL OR le.category_id = $4::uuid)
+  AND ($5::text IS NULL OR le.entry_type = $5::text)
+  AND ($6::text IS NULL OR le.approval_status = $6::text)
+  AND ($7::text IS NULL
+       OR strpos(app.normalize_description(le.description), app.normalize_description($7::text)) > 0
+       OR strpos(app.normalize_description(fc.name), app.normalize_description($7::text)) > 0)`;
+
+export async function fetchLedgerPage(filter: LedgerListFilter): Promise<LedgerPage> {
+  const params = [
+    filter.businessId,
+    filter.from,
+    filter.to,
+    filter.categoryId,
+    filter.entryType,
+    filter.status,
+    filter.text,
+    filter.includeDeleted,
+  ];
+  const items = await db().query<AuditedEntryView>(
+    `SELECT ${ENTRY_VIEW_COLUMNS},
+       creator.full_name AS created_by_name,
+       le.updated_by_user_id, updater.full_name AS updated_by_name,
+       le.approved_by_user_id, approver.full_name AS approved_by_name, le.approved_at,
+       le.deleted_at, le.deleted_by_user_id, deleter.full_name AS deleted_by_name
+     FROM ledger_entries le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id
+     LEFT JOIN users creator ON creator.id = le.created_by_user_id
+     LEFT JOIN users updater ON updater.id = le.updated_by_user_id
+     LEFT JOIN users approver ON approver.id = le.approved_by_user_id
+     LEFT JOIN users deleter ON deleter.id = le.deleted_by_user_id
+     WHERE ${LEDGER_LIST_WHERE}
+     ORDER BY le.competence_date DESC, le.created_at DESC, le.id DESC
+     LIMIT $9 OFFSET $10`,
+    [...params, filter.limit, filter.offset]
+  );
+  const total = await db().query<{ total: number }>(
+    `SELECT count(*)::int AS total
+     FROM ledger_entries le
+     LEFT JOIN financial_categories fc ON fc.id = le.category_id
+     WHERE ${LEDGER_LIST_WHERE}`,
+    params
+  );
+  return { items: items.rows, total: total.rows[0]?.total ?? 0, limit: filter.limit, offset: filter.offset };
+}
+
 export type DuplicateCheck = {
   businessId: string;
   onlyCreatedBy: string | null;

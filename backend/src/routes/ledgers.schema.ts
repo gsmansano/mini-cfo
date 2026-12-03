@@ -50,6 +50,31 @@ export const recentEntriesQuerySchema = z.strictObject({
 
 export type RecentEntriesQuery = z.infer<typeof recentEntriesQuerySchema>;
 
+export const LEDGER_PAGE_MAX = 100;
+export const LEDGER_OFFSET_MAX = 1_000_000;
+
+export const ledgerListQuerySchema = z
+  .strictObject({
+    limit: z.coerce.number().int().min(1).max(LEDGER_PAGE_MAX).default(50),
+    offset: z.coerce.number().int().min(0).max(LEDGER_OFFSET_MAX).default(0),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    q: z.string().trim().min(1).max(100).optional(),
+    category_id: z.guid().optional(),
+    entry_type: z.enum(['inflow', 'outflow']).optional(),
+    status: z.enum(['pending', 'approved', 'rejected']).optional(),
+    include_deleted: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    message: 'from must not be after to',
+    path: ['to'],
+  });
+
+export type LedgerListQuery = z.infer<typeof ledgerListQuerySchema>;
+
 export const duplicateCheckQuerySchema = z.strictObject({
   amount: z.coerce
     .number()
