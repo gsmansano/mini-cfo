@@ -71,6 +71,9 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 - 2026-12-03 **Cash numbers count only paid entries, by payment date.** Unpaid entries are money to receive or to pay, shown apart.
 - 2026-12-03 **Paid by default; unpaid and other-day payments open on demand.** Same pattern as extra items and split payments, so simple businesses see no change. Upcoming money lives in the ledger's "Em aberto" view; marking paid asks for the date and follows the edit rule (owner any entry, staff their own pending ones).
 - 2026-12-03 **Plain, everyday UI language.** The app is minimal and simple; target owners (e.g. a busy marmita shop owner) have no time for complex buttons or formal words. Labels follow the type ("Data da venda" / "Data da despesa", "pago" / "recebido"); a full copy pass is BACKLOG COPY-01.
+- 2026-12-03 **Payments are the owner's to record.** Even when staff took or paid the money, the owner marks it paid; staff get no "Marcar como pago" button and keep switching their own pending entries in the edit form (BACKLOG PAY-02 closed).
+- 2026-12-03 **Calendar totals by entry date, approved only.** A day's in and out totals count approved entries by `competence_date`, paid and unpaid alike, so they match the day's lines; pending entries are listed but not counted, like the metrics; a marker shows days with something open.
+- 2026-12-03 **The calendar is a day's page, not an analysis screen.** After the first build (month grid with amounts, day, month and year views) the owner chose a notebook page: the screen answers "what happened on that day" (for example, why last year's March looks odd) and lets the owner add to it, a second way into quick entry. A small month calendar with month and year dropdowns and markers only moves between days; month and year money views belong to the dashboard (steps 15 and 16).
 
 ## Open
 - Final product name ("name tbc").
