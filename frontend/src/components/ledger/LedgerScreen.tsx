@@ -5,26 +5,19 @@ import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
 import { EyeIcon } from '@/design-system/EyeIcon';
 import { TOKENS } from '@/design-system/tokens';
+import { NoticeLine } from '@/components/NoticeLine';
 import { PageHeader } from '@/components/PageHeader';
 import { LedgerFilters } from '@/components/ledger/LedgerFilters';
-import { LedgerItem } from '@/components/ledger/LedgerItem';
+import { LedgerItems } from '@/components/ledger/LedgerItems';
+import { LedgerPager } from '@/components/ledger/LedgerPager';
 import { useCategories } from '@/hooks/useCategories';
 import { useLedger } from '@/hooks/useLedger';
-import { ApiError } from '@/lib/api';
-import type { EntryGroupView, EntryPayload } from '@/lib/entries';
+import { useLedgerActions } from '@/hooks/useLedgerActions';
 import { describeError } from '@/lib/errors';
-import { formatDate, formatSignedMoney } from '@/lib/format';
-import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, type AuditedEntryView, type LedgerFilters as Filters } from '@/lib/ledger';
-
-type Notice = { kind: 'success' | 'error'; text: string };
+import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, type LedgerFilters as Filters } from '@/lib/ledger';
 
 const DETAILS_KEY = 'ledger-details';
 const OPEN_KEY = 'ledger-open';
-const STALE_ENTRY = 'Este lançamento mudou enquanto você olhava. A lista foi atualizada.';
-
-function isStale(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND');
-}
 
 export function LedgerScreen() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -32,10 +25,13 @@ export function LedgerScreen() {
   const [showDetails, setShowDetails] = useState(false);
   const [openOnly, setOpenOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const { categories, isLoading: categoriesLoading } = useCategories();
   const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(filters, offset, showDetails, openOnly);
+  const { notice, setNotice, editingId, setEditingId, handleUpdate, handleDelete, handleMarkPaid } = useLedgerActions({
+    updateEntry,
+    deleteEntry,
+    markPaid,
+  });
 
   useEffect(() => {
     setShowDetails(localStorage.getItem(DETAILS_KEY) === 'on');
@@ -69,40 +65,6 @@ export function LedgerScreen() {
   const goTo = (nextOffset: number) => {
     setEditingId(null);
     setOffset(Math.max(0, nextOffset));
-  };
-
-  const handleUpdate = async (entry: EntryGroupView, payload: EntryPayload) => {
-    setNotice(null);
-    try {
-      await updateEntry(entry, payload);
-      setEditingId(null);
-      setNotice({ kind: 'success', text: 'Alterações salvas.' });
-    } catch (cause) {
-      if (!isStale(cause)) throw cause;
-      setEditingId(null);
-      setNotice({ kind: 'error', text: STALE_ENTRY });
-    }
-  };
-
-  const handleDelete = async (entry: AuditedEntryView) => {
-    setNotice(null);
-    try {
-      await deleteEntry(entry);
-      setNotice({ kind: 'success', text: `Excluído: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
-    } catch (cause) {
-      setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
-    }
-  };
-
-  const handleMarkPaid = async (entry: AuditedEntryView, paymentDate: string) => {
-    setNotice(null);
-    try {
-      await markPaid(entry, paymentDate);
-      const verb = entry.entry_type === 'inflow' ? 'Recebido' : 'Pago';
-      setNotice({ kind: 'success', text: `${verb} em ${formatDate(paymentDate)}: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
-    } catch (cause) {
-      setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
-    }
   };
 
   const items = page?.items ?? [];
@@ -139,32 +101,23 @@ export function LedgerScreen() {
       );
     }
     return (
-      <ul className={TOKENS.ledger.list}>
-        {items.map((entry) => (
-          <LedgerItem
-            key={entry.entry_group_id}
-            entry={entry}
-            showDetails={showDetails}
-            categories={categories}
-            categoriesLoading={categoriesLoading}
-            isEditing={editingId === entry.entry_group_id}
-            onEdit={() => {
-              setNotice(null);
-              setEditingId(entry.entry_group_id);
-            }}
-            onCancelEdit={() => setEditingId(null)}
-            onUpdate={handleUpdate}
-            onDelete={handleDelete}
-            onMarkPaid={handleMarkPaid}
-          />
-        ))}
-      </ul>
+      <LedgerItems
+        items={items}
+        showDetails={showDetails}
+        categories={categories}
+        categoriesLoading={categoriesLoading}
+        editingId={editingId}
+        onEdit={(entry) => {
+          setNotice(null);
+          setEditingId(entry.entry_group_id);
+        }}
+        onCancelEdit={() => setEditingId(null)}
+        onUpdate={handleUpdate}
+        onDelete={handleDelete}
+        onMarkPaid={handleMarkPaid}
+      />
     );
   };
-
-  const total = page?.total ?? 0;
-  const hasPrevious = offset > 0;
-  const hasNext = offset + items.length < total;
 
   const activeFilters = activeFilterCount(filters);
 
@@ -205,37 +158,14 @@ export function LedgerScreen() {
           <LedgerFilters applied={filters} categories={categories} onApply={applyFilters} />
         </Card>
 
-        <div aria-live="polite">
-          {notice && (
-            <p
-              role={notice.kind === 'error' ? 'alert' : 'status'}
-              className={`${TOKENS.feedback.base} ${notice.kind === 'success' ? TOKENS.feedback.success : TOKENS.feedback.error}`}
-            >
-              {notice.text}
-            </p>
-          )}
-        </div>
+        <NoticeLine notice={notice} />
 
         <Card>
           {page && items.length > 0 && (
             <p className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted} ${TOKENS.ledger.summary}`}>{pageSummary(page, items.length)}</p>
           )}
           {body()}
-          {(hasPrevious || hasNext) && (
-            <div className={TOKENS.ledger.pager}>
-              <span className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted}`}>
-                Página {Math.floor(offset / LEDGER_PAGE_SIZE) + 1} de {Math.max(1, Math.ceil(total / LEDGER_PAGE_SIZE))}
-              </span>
-              <div className={TOKENS.ledger.pagerButtons}>
-                <Button type="button" variant="outline" size="md" disabled={!hasPrevious || isLoading} onClick={() => goTo(offset - LEDGER_PAGE_SIZE)}>
-                  Anterior
-                </Button>
-                <Button type="button" variant="outline" size="md" disabled={!hasNext || isLoading} onClick={() => goTo(offset + LEDGER_PAGE_SIZE)}>
-                  Próxima
-                </Button>
-              </div>
-            </div>
-          )}
+          <LedgerPager offset={offset} shown={items.length} total={page?.total ?? 0} isLoading={isLoading} onGoTo={goTo} />
         </Card>
       </div>
     </>

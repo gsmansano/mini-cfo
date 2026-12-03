@@ -16,6 +16,7 @@ import { auditTrail, type AuditedEntryView } from '@/lib/ledger';
 interface LedgerItemProps {
   entry: AuditedEntryView;
   showDetails: boolean;
+  showDate?: boolean;
   categories: EntryCategory[];
   categoriesLoading: boolean;
   isEditing: boolean;
@@ -29,6 +30,7 @@ interface LedgerItemProps {
 export function LedgerItem({
   entry,
   showDetails,
+  showDate = true,
   categories,
   categoriesLoading,
   isEditing,
@@ -45,6 +47,7 @@ export function LedgerItem({
   const isOpen = entry.payment_date === null && entry.approval_status !== 'rejected';
   const isDeleted = entry.deleted_at !== null;
   const struck = isDeleted ? TOKENS.ledger.textDeleted : '';
+  const indent = showDate ? TOKENS.ledger.detailsIndent : '';
   const meta = [itemsLabel(entry), paymentsLabel(entry)].filter(Boolean).join(' · ');
 
   const remove = async () => {
@@ -76,7 +79,7 @@ export function LedgerItem({
   return (
     <li className={`${TOKENS.ledger.row} ${isDeleted ? TOKENS.ledger.rowDeleted : ''}`}>
       <div className={TOKENS.ledger.line}>
-        <span className={TOKENS.ledger.date}>{formatDate(entry.competence_date)}</span>
+        {showDate && <span className={TOKENS.ledger.date}>{formatDate(entry.competence_date)}</span>}
         <span className={`${TOKENS.typography.body} ${TOKENS.ledger.description} ${struck}`} title={entry.description}>
           {entry.description}
         </span>
@@ -120,7 +123,7 @@ export function LedgerItem({
       </div>
 
       {showDetails && (
-        <ul className={`${TOKENS.ledger.audit} ${TOKENS.ledger.detailsIndent}`} aria-label="Histórico do lançamento">
+        <ul className={`${TOKENS.ledger.audit} ${indent}`} aria-label="Histórico do lançamento">
           {auditTrail(entry).map((event) => (
             <li key={event.text}>{event.text}</li>
           ))}
@@ -128,7 +131,7 @@ export function LedgerItem({
       )}
 
       {payDate !== null && (
-        <form onSubmit={markPaid} className={`${TOKENS.ledger.payRow} ${TOKENS.ledger.detailsIndent}`} noValidate>
+        <form onSubmit={markPaid} className={`${TOKENS.ledger.payRow} ${indent}`} noValidate>
           <Field label={paymentDateLabel(entry.entry_type)} required>
             <Input
               type="date"

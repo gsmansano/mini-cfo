@@ -1,6 +1,6 @@
 import type { Role } from './identity';
 
-export type NavIconKey = 'entry' | 'review' | 'ledger' | 'dashboard';
+export type NavIconKey = 'entry' | 'review' | 'calendar' | 'ledger' | 'dashboard';
 
 export type NavItem = {
   href: string;
@@ -12,6 +12,7 @@ export type NavItem = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/entry', label: 'Lançar', icon: 'entry', roles: ['owner', 'staff'] },
   { href: '/review', label: 'Revisão', icon: 'review', roles: ['owner'] },
+  { href: '/calendar', label: 'Calendário', icon: 'calendar', roles: ['owner'] },
   { href: '/ledger', label: 'Livro-caixa', icon: 'ledger', roles: ['owner'] },
   { href: '/dashboard', label: 'Painel', icon: 'dashboard', roles: ['owner'] },
 ];

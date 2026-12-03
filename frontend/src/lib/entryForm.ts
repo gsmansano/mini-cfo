@@ -80,6 +80,14 @@ export function emptyEntryForm(today: string): EntryFormState {
   };
 }
 
+export function dayEntryForm(day: string, today: string): EntryFormState {
+  return { ...emptyEntryForm(day), timing: day > today ? 'unpaid' : 'same_day' };
+}
+
+export function timingAfterSave(date: string, today: string, fixedDay: boolean): PaymentTiming {
+  return fixedDay && date > today ? 'unpaid' : 'same_day';
+}
+
 const centsInput = (amount: string) => {
   const cents = toCents(amount);
   return cents === null ? '' : formatCentsInput(cents);

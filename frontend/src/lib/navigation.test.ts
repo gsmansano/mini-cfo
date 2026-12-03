@@ -7,7 +7,7 @@ describe('navItemsFor', () => {
   });
 
   it('gives the owner every screen', () => {
-    expect(navItemsFor('owner').map((item) => item.href)).toEqual(['/entry', '/review', '/ledger', '/dashboard']);
+    expect(navItemsFor('owner').map((item) => item.href)).toEqual(['/entry', '/review', '/calendar', '/ledger', '/dashboard']);
   });
 });
 

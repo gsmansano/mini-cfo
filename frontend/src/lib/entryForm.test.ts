@@ -3,10 +3,12 @@ import { itemsLabel, markPaidLabel, openState, paidOnLabel, paymentsLabel, type 
 import {
   balanceMessage,
   dateLabel,
+  dayEntryForm,
   duplicateCheckBody,
   duplicateFlag,
   duplicateWarning,
   emptyEntryForm,
+  timingAfterSave,
   emptyItemLine,
   emptyPaymentLine,
   entryToFormState,
@@ -67,6 +69,23 @@ describe('emptyEntryForm', () => {
     expect(form).toMatchObject({ entryType: 'inflow', date: '2026-12-02', timing: 'same_day', paymentDate: '' });
     expect(form.items).toHaveLength(1);
     expect(form.payments).toEqual([expect.objectContaining({ method: 'Pix' })]);
+  });
+});
+
+describe('dayEntryForm', () => {
+  it('starts on the chosen day, paid for today or a past day', () => {
+    expect(dayEntryForm('2026-12-03', '2026-12-03')).toMatchObject({ date: '2026-12-03', timing: 'same_day' });
+    expect(dayEntryForm('2026-11-20', '2026-12-03')).toMatchObject({ date: '2026-11-20', timing: 'same_day' });
+  });
+
+  it('starts unpaid on a future day', () => {
+    expect(dayEntryForm('2026-12-10', '2026-12-03')).toMatchObject({ date: '2026-12-10', timing: 'unpaid', paymentDate: '' });
+  });
+
+  it('keeps future days unpaid after saving only when the form is tied to a day', () => {
+    expect(timingAfterSave('2026-12-10', '2026-12-03', true)).toBe('unpaid');
+    expect(timingAfterSave('2026-12-10', '2026-12-03', false)).toBe('same_day');
+    expect(timingAfterSave('2026-12-01', '2026-12-03', true)).toBe('same_day');
   });
 });
 

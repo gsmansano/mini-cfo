@@ -14,6 +14,7 @@ import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import {
   balanceMessage,
   dateLabel,
+  dayEntryForm,
   duplicateWarning,
   emptyEntryForm,
   emptyItemLine,
@@ -29,6 +30,7 @@ import {
   otherDayLabel,
   paymentDateLabel,
   sameDayLabel,
+  timingAfterSave,
   unpaidLabel,
   validateEntryForm,
   type CategoryOption,
@@ -50,6 +52,7 @@ interface QuickEntryFormProps {
   categoriesLoading: boolean;
   editing: EntryGroupView | null;
   title?: string;
+  day?: string;
   onCreate: (payload: EntryPayload) => Promise<void>;
   onFindDuplicates?: (payload: EntryPayload) => Promise<number>;
   onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
@@ -74,13 +77,14 @@ export function QuickEntryForm({
   categoriesLoading,
   editing,
   title,
+  day,
   onCreate,
   onFindDuplicates,
   onUpdate,
   onCancelEdit,
 }: QuickEntryFormProps) {
   const [state, setState] = useState<EntryFormState>(() =>
-    editing ? entryToFormState(editing) : emptyEntryForm(todayISO()),
+    editing ? entryToFormState(editing) : day ? dayEntryForm(day, todayISO()) : emptyEntryForm(todayISO()),
   );
   const [errors, setErrors] = useState<EntryFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -217,7 +221,7 @@ export function QuickEntryForm({
       setState((current) => ({
         ...current,
         description: '',
-        timing: 'same_day',
+        timing: timingAfterSave(current.date, todayISO(), Boolean(day)),
         paymentDate: '',
         items: [emptyItemLine()],
         payments: [emptyPaymentLine(current.payments[0]?.method)],
