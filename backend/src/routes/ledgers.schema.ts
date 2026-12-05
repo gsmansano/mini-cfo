@@ -22,14 +22,14 @@ const itemFields = {
 
 const duplicateItemSchema = z.strictObject(itemFields);
 
-const newItemSchema = z.strictObject({
+export const newItemSchema = z.strictObject({
   ...itemFields,
   expense_type: z.enum(EXPENSE_TYPES).optional(),
 });
 
 const itemSchema = newItemSchema.extend({ id: z.guid().optional() });
 
-const paymentSchema = z.strictObject({
+export const paymentSchema = z.strictObject({
   payment_method: z.string().trim().min(1).max(50),
   amount: amountField,
 });
@@ -42,14 +42,38 @@ const groupFields = {
   payments: z.array(paymentSchema).min(1).max(MAX_GROUP_PAYMENTS),
 };
 
+export const MAX_SCHEDULE_OCCURRENCES = 360;
+export const MAX_SCHEDULE_INTERVAL = 365;
+
+const recurringScheduleSchema = z.strictObject({
+  kind: z.literal('recurring'),
+  frequency: z.enum(['day', 'week', 'month', 'year']),
+  interval: z.number().int().min(1).max(MAX_SCHEDULE_INTERVAL),
+  end_date: z.iso.date().optional(),
+  count: z.number().int().min(1).max(MAX_SCHEDULE_OCCURRENCES).optional(),
+});
+
+const installmentsScheduleSchema = z.strictObject({
+  kind: z.literal('installments'),
+  installments: z
+    .array(z.strictObject({ date: z.iso.date(), amount: amountField }))
+    .min(2)
+    .max(MAX_SCHEDULE_OCCURRENCES),
+});
+
+export const scheduleSchema = z.discriminatedUnion('kind', [recurringScheduleSchema, installmentsScheduleSchema]);
+
+export type ScheduleInput = z.infer<typeof scheduleSchema>;
+
 export const createEntryGroupSchema = z.strictObject({
   ...groupFields,
   items: z.array(newItemSchema).min(1).max(MAX_GROUP_ITEMS),
+  schedule: scheduleSchema.optional(),
 });
 
 export type CreateEntryGroupInput = z.infer<typeof createEntryGroupSchema>;
 
-const versionField = z.iso.datetime({ offset: true });
+export const versionField = z.iso.datetime({ offset: true });
 
 export const updateEntryGroupSchema = z
   .strictObject({

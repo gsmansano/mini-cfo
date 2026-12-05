@@ -8,9 +8,9 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - The clinic owner's test comes much later (owner and clinic owner apart for about 10 more days from 2026-12-05); until then, polish before handover.
 
 ## Next up (max 3)
+- Recurring and installment entries (after-MVP item 2, pulled forward 2026-12-05): stop A (API, migration `20261206000000_entry_series.sql`) waiting for the owner's review; stop B (quick entry switch, ledger list, review card) next.
 - BACKLOG POL-06: full UI/UX polish pass from the owner's nitpick list, before the dry run.
-- Step 17 (MVP dry run), the last roadmap step before handover.
-- Then handover (after-MVP item 1); BACKLOG HND-01 belongs to it.
+- Step 17 (MVP dry run), the last roadmap step before handover (after-MVP item 1, with BACKLOG HND-01).
 
 ## Blocked
 - None.

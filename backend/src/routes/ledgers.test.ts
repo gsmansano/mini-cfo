@@ -16,6 +16,15 @@ vi.mock('../db/entry_groups', () => ({
   setEntryGroupPaymentDate: vi.fn(),
 }));
 
+vi.mock('../db/series', () => ({
+  lockPendingPlan: vi.fn(async () => null),
+  markOccurrenceEdited: vi.fn(async () => undefined),
+  insertSeries: vi.fn(),
+  generateOccurrences: vi.fn(),
+  setGeneratedThrough: vi.fn(),
+  templateOccurrence: vi.fn(),
+}));
+
 import {
   insertEntryGroup,
   fetchEntryGroup,

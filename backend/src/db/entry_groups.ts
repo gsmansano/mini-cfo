@@ -20,6 +20,13 @@ export type EntryGroupPaymentView = {
   amount: string;
 };
 
+export type EntryGroupSeries = {
+  id: string;
+  kind: 'recurring' | 'installments';
+  index: number;
+  count: number | null;
+};
+
 export type EntryGroupView = {
   entry_group_id: string;
   business_id: string;
@@ -31,6 +38,7 @@ export type EntryGroupView = {
   total: string;
   items: EntryGroupItemView[];
   payments: EntryGroupPaymentView[];
+  series: EntryGroupSeries | null;
   created_by_user_id: string;
   created_at: Date;
   updated_at: Date;
@@ -108,15 +116,21 @@ group_payments AS (
   GROUP BY p.entry_group_id
 ),
 group_view AS (
-  SELECT g.*, coalesce(gp.payments, '[]'::jsonb) AS payments
+  SELECT g.*, coalesce(gp.payments, '[]'::jsonb) AS payments,
+    CASE WHEN es.id IS NULL THEN NULL ELSE jsonb_build_object(
+      'id', es.id, 'kind', es.kind, 'index', eo.occurrence_index,
+      'count', CASE WHEN es.kind = 'installments' THEN es.occurrence_count END
+    ) END AS series
   FROM groups g
   LEFT JOIN group_payments gp ON gp.entry_group_id = g.entry_group_id
+  LEFT JOIN entry_series_occurrences eo ON eo.business_id = $1 AND eo.entry_group_id = g.entry_group_id
+  LEFT JOIN entry_series es ON es.business_id = eo.business_id AND es.id = eo.series_id
 )`;
 
 const GROUP_COLUMNS = `
   g.entry_group_id, g.business_id, g.description, g.entry_type,
   g.competence_date::text AS competence_date, g.payment_date::text AS payment_date,
-  g.approval_status, g.total::text AS total, g.items, g.payments,
+  g.approval_status, g.total::text AS total, g.items, g.payments, g.series,
   g.created_by_user_id, g.created_at, g.updated_at`;
 
 const AUDIT_COLUMNS = `

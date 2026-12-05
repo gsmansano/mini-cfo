@@ -38,6 +38,15 @@ Presets (`presets.ts`, `buildDashboard`), all for the chosen period: revenue, ex
 
 Not built: runway (needs a starting balance), average per hour (BACKLOG HRS-01). The Sunday and closed-day logic of the old productive average was dropped.
 
+## 2b. Recurring and installment entries [built: API]
+- A series (`entry_series`) creates real entries ahead of time: each occurrence is a normal entry group linked through `entry_series_occurrences`, so mark as paid, "Em aberto", the calendar and the dashboard need nothing new. Only the first occurrence takes the form's paid state; the rest are open on their own dates.
+- **Recurring** (owner only): every N days, weeks, months or years from the entry date; open-ended, until a date, or a number of times. Monthly and yearly keep the start day, clamped to the last day of shorter months (31 → 30 or 28, 29 Feb → 28 Feb). A rule with an end is created in full; an open-ended one is created 12 months ahead and topped up on the owner's next read (any owner `GET`), never filling gaps, so a deleted occurrence never comes back.
+- **Installments** (staff and owner): one entry total split into at least 2 parts with free dates (in order) and amounts that add up to the total; v1 needs one item and one payment method. Staff installments start `pending` and are reviewed as one plan: reviewing any of them reviews all its pending installments, version-checked against the latest `updated_at` among them.
+- At most 360 occurrences per plan or finite rule; dates up to 2099. Pure rules in `core/finance/schedule.ts`.
+- `PATCH /series/:id` (owner, recurring only, version-checked) changes the template and rewrites future open occurrences (dated today or later) that were not edited by hand; paid, past and hand-edited ones stay. An owner edit of an occurrence (`PATCH /ledgers/:id`) marks it edited.
+- `POST /series/:id/end` (owner, `end_date`, version-checked) stops generation and soft-deletes the open occurrences after that date; an ended series cannot change again (409).
+- `GET /series` lists the business's series with paid and open counts, the next open date and the open total; entry lists carry `series: { id, kind, index, count }` (`count` only for installments).
+
 ## 3. Counting Rule
 Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `fetchLedgerEntries`]
 

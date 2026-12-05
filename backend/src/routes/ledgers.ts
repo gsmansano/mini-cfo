@@ -6,7 +6,6 @@ import {
   fetchPendingGroups,
   fetchLedgerPage,
   fetchOwnRecentGroups,
-  fetchActiveCategories,
   countDuplicateGroups,
   lockEntryGroup,
   reviewEntryGroup,
@@ -17,16 +16,11 @@ import {
   LockedGroup,
 } from '../db/entry_groups';
 import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
-import {
-  centsToDecimal,
-  itemPaymentMethod,
-  paymentsMatchItems,
-  resolveExpenseTypes,
-  samePayments,
-  sumCents,
-  type ExpenseType,
-  type TypedItem,
-} from '../core/finance/entry_group';
+import { itemPaymentMethod, samePayments } from '../core/finance/entry_group';
+import { checkCategories, checkTotals, type Failure } from './entry_checks';
+import { createScheduledEntry, scheduleFailure } from './scheduled_entries';
+import { lockPendingPlan, markOccurrenceEdited } from '../db/series';
+import { serverToday } from '../utils/today';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import {
@@ -51,7 +45,6 @@ import {
 export const ledgersRoute = new Hono();
 
 type User = { userId: string; role: string; businessId: string };
-type Failure = { status: 400 | 403 | 404 | 409; body: ReturnType<typeof createError> };
 
 const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
 const entryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Entry not found') });
@@ -64,63 +57,6 @@ const ownerOnly = async (c: Context, next: Next) => {
   }
   await next();
 };
-
-type ItemTypes = { ok: true; types: (ExpenseType | null)[] } | { ok: false; failure: Failure };
-
-async function checkCategories(
-  businessId: string,
-  entryType: 'inflow' | 'outflow',
-  items: TypedItem[]
-): Promise<ItemTypes> {
-  const wanted = [...new Set(items.map((item) => item.category_id.toLowerCase()))];
-  const found = await fetchActiveCategories(businessId, wanted);
-  if (found.length !== wanted.length) {
-    return {
-      ok: false,
-      failure: {
-        status: 400,
-        body: createError('VALIDATION_ERROR', 'Category not found or not active', { field: 'items' }),
-      },
-    };
-  }
-  if (found.some((category) => category.direction !== entryType)) {
-    return {
-      ok: false,
-      failure: {
-        status: 400,
-        body: createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
-          field: 'entry_type',
-        }),
-      },
-    };
-  }
-  const categoryTypes = new Map(found.map((category) => [category.id.toLowerCase(), category.expense_type]));
-  const types = resolveExpenseTypes(entryType, items, categoryTypes);
-  if (!types) {
-    return {
-      ok: false,
-      failure: {
-        status: 400,
-        body: createError('VALIDATION_ERROR', 'Only expense items carry an expense type', { field: 'items' }),
-      },
-    };
-  }
-  return { ok: true, types };
-}
-
-function checkTotals(input: { items: { amount: number }[]; payments: { payment_method: string; amount: number }[] }): Failure | null {
-  if (paymentsMatchItems(input.items, input.payments)) {
-    return null;
-  }
-  return {
-    status: 400,
-    body: createError('VALIDATION_ERROR', 'Payments must add up to the items total', {
-      field: 'payments',
-      items_total: centsToDecimal(sumCents(input.items)),
-      payments_total: centsToDecimal(sumCents(input.payments)),
-    }),
-  };
-}
 
 async function checkGroupChange(
   id: string | undefined,
@@ -240,9 +176,19 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
   if (totals) {
     return c.json(totals.body, totals.status);
   }
+  if (input.schedule) {
+    const failure = scheduleFailure(user, input, input.schedule);
+    if (failure) {
+      return c.json(failure.body, failure.status);
+    }
+  }
   const categories = await checkCategories(user.businessId, input.entry_type, input.items);
   if (!categories.ok) {
     return c.json(categories.failure.body, categories.failure.status);
+  }
+
+  if (input.schedule) {
+    return c.json(await createScheduledEntry(user, input, input.schedule, categories.types, serverToday()), 201);
   }
 
   const created = await insertEntryGroup({
@@ -264,7 +210,25 @@ ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema
   const user = c.get('user');
   const input = c.get('validatedBody') as ReviewEntryGroupInput;
 
-  const check = await checkGroupChange(c.req.param('id'), user, input.updated_at, true);
+  const id = c.req.param('id');
+  const plan = isGroupId(id) ? await lockPendingPlan(user.businessId, id, input.updated_at) : null;
+  if (plan && isGroupId(id)) {
+    if (!plan.versionMatches) {
+      return c.json(
+        createError('CONFLICT', 'Entry changed since it was loaded', {
+          approval_status: 'pending',
+          updated_at: plan.updatedAt,
+        }),
+        409
+      );
+    }
+    for (const groupId of plan.groupIds) {
+      await reviewEntryGroup({ businessId: user.businessId, groupId, userId: user.userId }, input.status);
+    }
+    return respondWithGroup(c, { businessId: user.businessId, groupId: id, userId: user.userId });
+  }
+
+  const check = await checkGroupChange(id, user, input.updated_at, true);
   if (!check.ok) {
     return c.json(check.failure.body, check.failure.status);
   }
@@ -327,6 +291,9 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     })),
     payments: samePayments(lockedPayments, input.payments) ? null : toPayments(input.payments),
   });
+  if (user.role === 'owner') {
+    await markOccurrenceEdited(user.businessId, check.target.groupId);
+  }
   return respondWithGroup(c, check.target);
 });
 

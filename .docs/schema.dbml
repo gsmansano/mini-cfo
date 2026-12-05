@@ -112,6 +112,42 @@ Table ledger_entry_history {
   Note: 'Filled only by the AFTER UPDATE trigger on ledger_entries. Read by the owner only (RLS).'
 }
 
+Table entry_series {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  kind varchar [not null, note: "'recurring' or 'installments'"]
+  template jsonb [not null, note: 'description, entry_type, items (category_id, amount, expense_type), payments (payment_method, amount); validated by the API']
+  frequency varchar [note: "recurring only: 'day', 'week', 'month', 'year'"]
+  interval_count integer [note: 'recurring only: every N frequency units, >= 1']
+  start_date date [not null, note: 'the first occurrence date (the sale or purchase date for installments)']
+  end_date date [note: 'recurring only; null with occurrence_count means open-ended']
+  occurrence_count integer [note: 'recurring: optional number of times; installments: number of installments']
+  generated_through date [note: 'open-ended recurring: occurrences exist up to this date (topped up to 12 months ahead)']
+  ended_on date [note: 'set when the owner ends it; open occurrences after it are soft-deleted']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+  deleted_at timestamptz
+  deleted_by_user_id uuid [ref: > users.id]
+
+  Note: 'RLS: the owner reads and changes all; staff read and insert only their own installments; no DELETE grant.'
+}
+
+Table entry_series_occurrences {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, note: 'composite FK (business_id, series_id) -> entry_series (business_id, id)']
+  series_id uuid [not null, ref: > entry_series.id]
+  occurrence_index integer [not null, note: '0 for the first occurrence']
+  entry_group_id uuid [not null, unique, note: 'the generated entry (ledger_entries.entry_group_id)']
+  edited boolean [not null, default: false, note: 'changed by hand; template edits skip it']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (series_id, occurrence_index) [unique, note: 'a deleted occurrence is never generated again']
+  }
+}
+
 // =====================================================
 // 2. DIMENSIONS & SATELLITES (Agnostic Tree)
 // =====================================================

@@ -7,14 +7,10 @@ import { buildDashboard, type Dashboard, type Extremes, type OpenTotal, type Ser
 import { resolvePeriod } from '../core/finance/periods';
 import { validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
+import { serverToday } from '../utils/today';
 import { metricsQuerySchema, toPeriodInput, type MetricsQuery } from './metrics.schema';
 
 export const metricsRoute = new Hono();
-
-function serverToday(now: Date = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFacts {
   return {

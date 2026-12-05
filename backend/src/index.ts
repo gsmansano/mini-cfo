@@ -5,19 +5,23 @@ import { metricsRoute } from './routes/metrics';
 import { ledgersRoute } from './routes/ledgers';
 import { categoriesRoute } from './routes/categories';
 import { calendarRoute } from './routes/calendar';
+import { seriesRoute } from './routes/series';
 import { authMiddleware } from './middleware/auth';
+import { recurringTopUp } from './middleware/recurring';
 import { createError } from './utils/errors';
 
 const app = new Hono();
 
 app.use('*', cors());
 app.use('*', authMiddleware);
+app.use('*', recurringTopUp);
 
 app.get('/', (c) => c.text('Personal CFO API Running'));
 app.route('/metrics', metricsRoute);
 app.route('/ledgers', ledgersRoute);
 app.route('/categories', categoriesRoute);
 app.route('/calendar', calendarRoute);
+app.route('/series', seriesRoute);
 
 app.notFound((c) => c.json(createError('NOT_FOUND', 'Route not found'), 404));
 app.onError((err, c) => {
