@@ -4,28 +4,30 @@ Updated: 2026-12-05. Work in flight only; loaded every session, keep it short.
 Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- Steps 5 to 15 (with 10a, 10b, 12a and 12b) and the first UI polish run are on `feat/stage-a`; the MVP ships as one PR when ready (owner decision 2026-12-03).
+- Steps 5 to 16 (with 10a, 10b, 12a and 12b) and the first UI polish run are on `feat/stage-a`; the MVP ships as one PR when ready (owner decision 2026-12-03).
+- The owner tries this version with the clinic owner; feedback on labels and numbers: TBD.
+- Owner away from the clinic's town for a few days (from 2026-12-05): a polish window before handover; what to polish: TBD with the owner.
 
 ## Next up (max 3)
-- Step 16: dashboard screen (preset cards and a period selector) on `GET /metrics`; check it on the demo data (`make demo-seed`).
-- Then step 17 (MVP dry run). BACKLOG DEV-04 (API crash on a dropped connection) is worth fixing before the dry run.
-- Card list and labels for step 16: TBD with the owner.
+- BACKLOG DEV-04 (API crash on a dropped connection), before the dry run.
+- Step 17 (MVP dry run), the last roadmap step before handover.
+- Then handover (after-MVP item 1); BACKLOG HND-01 belongs to it.
 
 ## Blocked
 - None.
 
 ## Done recently
+- 2026-12-05: step 16, dashboard screen (`8c14551`): period picker, headline, open and overdue cards, averages and fixed costs, SVG column chart with table view, best and worst month, breakdown lists; ledger opens "Em aberto" from `?view=open`; owner approved in the browser.
 - 2026-12-05: demo seed (`a883af4`): `scripts/seed_demo_data.py`, `make demo-seed` / `make demo-clear`, rows tagged `source = 'demo'`; historical seed payment methods match the form; DEV-03 closed by `make db-reset`.
 - 2026-12-05: step 15, metric engine (`7822167`): `evaluateMetric`, periods and 18 presets in `core/finance/`, `GET /metrics?period=...` owner only; old formulas deleted; checked live against hand SQL.
 - 2026-12-03: step 14, expense type (`8897699`, `a122535`): per-category default and per-row `expense_type`, "Tipo" on expense items in the entry form.
-- 2026-12-03: step 12b, the calendar as a day's page (`f60a1e9`, `4e0a120`).
 - 2026-12-03: step 12a, future and unpaid entries (`69692a2`, `fc50a97`, `5d883f8`).
 
 ## Repo state
-- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `a883af4`); pushed to `origin` up to the 2026-12-05 wrap.
+- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `8c14551`); pushed to `origin` up to `4a9289a`; `8c14551` and the second 2026-12-05 wrap are local only.
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container); not run this session.
 - Local database was reset on 2026-12-05 (all migrations applied fresh) and holds the historical seed plus the demo data.
-- Latest log: `.agents/logs/2026-12-05.md`.
+- Latest log: `.agents/logs/2026-12-05-2.md`.
 
 ## Active risks
 - Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients. No other business may use the app before real auth.
