@@ -21,16 +21,17 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - AUD-01 | later | Per-entry change history on the ledger ("Ver histórico": what changed, old and new values, who and when) from `ledger_entry_history`; low priority, an accountant's audit rather than an owner's need | Code
 - AUD-02 | later | Owner restores a soft-deleted entry from the ledger's detail view (the optional part of ROADMAP step 11); lowest priority | Code
 - FEE-01 | later | Automatic card fees: the owner sets a fee rate per payment method (and per installment count), a card payment adds a matching fee expense, and card money stays unpaid until its settlement date (ROADMAP step 12a). Today fees are a manual expense, as in the clinic's sheet. May need payment methods as a per-business table (DECISIONS "Ideas") | Docs then code
+- RUN-01 | later | Runway (how long the money lasts at the current fixed costs): needs the business's real starting balance as a setting, since the sum of past entries is not the cash in the bank; dropped from step 15 | Code
 - HRS-01 | later | Average revenue per hour, as the clinic's sheet computes it (fixed hours per weekday and Saturday): needs opening hours per business as a setting | Code
 - DEV-04 | next | The API process crashes when Postgres drops an idle connection (seen 2026-12-03 when the db container stopped): the `pg` pool in `backend/src/db/client.ts` has no `error` listener. Add one that logs and lets the pool reconnect | Code
 - GRP-01 | later | An item the owner adds to a staff member's pending group is invisible to that staff member (staff read rows by creator), so their recent list shows part of the group until review. Options: owner-added rows keep the group creator, or staff read by group | Docs then code
 - ICON-01 | later | Replace the placeholder sidebar icons (`design-system/NavIcon.tsx`) with chosen ones | Code
 - POL-05 | later | Check the compact Entrada/Saída toggle (36px tall) for finger size on phones | Code
-- DEV-03 | later | Local dev database holds mock test entries created by live API checks on 2026-12-02 ("Teste rapido" soft-deleted, "Revisao A" approved, "Revisao B" rejected) and 2026-12-03 ("Teste conta futura", paid); `make db-reset` clears them | Dev
 - COPY-01 | later | Plain-language pass over all UI copy (quality of life, not MVP): list labels that sound formal or technical (e.g. "Livro-caixa", "Aguardando / Aprovado / Recusado") and propose everyday words; the owner picks before anything changes | Docs then code
 - NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
 
 ## DONE
+- 2026-12-05 DEV-03: `make db-reset` cleared the old live-check entries; `make demo-seed` / `make demo-clear` now add and remove fake dev data tagged `source = 'demo'`.
 - 2026-12-03 PAY-02 closed without code: the owner records payments, even when staff paid; staff can still switch their own pending entries to paid in the edit form (owner decision).
 - 2026-12-02 DUP-01, LED-FUT and LED-REC moved into the roadmap as step 10a (duplicate warning), step 12a (future and unpaid entries) and after-MVP item 2 (recurring entries).
 - 2026-12-02 LINT-01: lint is clean after the hooks moved onto `useApiQuery` (step 7); `useStagingQueue` deleted in step 10.
