@@ -14,6 +14,12 @@ export const pool = new Pool({
   port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : defaultPort,
 });
 
+function logConnectionError(error: Error) {
+  console.error(`Database connection lost: ${error.message}`);
+}
+
+pool.on('error', logConnectionError);
+
 export type Identity = {
   userId: string;
   businessId: string;
@@ -27,6 +33,12 @@ export function db(): Pick<Pool, 'query'> {
 
 export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  let lost: Error | undefined;
+  const onLost = (error: Error) => {
+    lost = error;
+    logConnectionError(error);
+  };
+  client.on('error', onLost);
   try {
     await client.query('BEGIN');
     await client.query(
@@ -40,7 +52,8 @@ export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>):
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
   } finally {
-    client.release();
+    client.off('error', onLost);
+    client.release(lost);
   }
 }
 
