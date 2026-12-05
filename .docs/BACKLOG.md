@@ -28,6 +28,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - POL-05 | later | Check the compact Entrada/Saída toggle (36px tall) for finger size on phones | Code
 - COPY-01 | later | Plain-language pass over all UI copy (quality of life, not MVP): list labels that sound formal or technical (e.g. "Livro-caixa", "Aguardando / Aprovado / Recusado") and propose everyday words; the owner picks before anything changes | Docs then code
 - POL-06 | next | Full UI/UX polish pass before handover (owner request 2026-12-05): the owner brings a list of nitpicks on how every screen looks and feels; work through it screen by screen, owner picks the order. Absorbs POL-05 and ICON-01 if the owner wants | Docs then code
+- SCH-01 | later | Installments and split payment methods working together (owner request 2026-12-05): e.g. a sale paid part by Pix today and the rest in card installments, or an entry with several items paid in parts. Today an installment plan needs one item and one payment method, and the payment lines of an entry share one date. Decide how items and payment lines spread across installments (proportional cents) or whether each payment line gets its own installments and dates | Docs then code
 - NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
 
 ## DONE

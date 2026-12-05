@@ -7,15 +7,15 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 | Role | Create entries | Edit or delete entries | Review entries | Analytics, calendar, ledger list |
 |---|---|---|---|---|
 | owner (dono) | yes, starts `approved` | any entry of the business; edits stay `approved` | yes | yes |
-| staff (operador) | yes, starts `pending` | only their own `pending` entries | no | `403` [target: only `/metrics`, `GET /ledgers`, `GET /ledgers/pending` and review check it today] |
+| staff (operador) | yes, starts `pending`; installments yes, recurring entries no (`403`) | only their own `pending` entries | no | `403` [built: `/metrics`, `/calendar/totals`, `GET /ledgers`, `GET /ledgers/pending`, review and `/series`] |
 | viewer (deferred) | no | no | no | read only |
 
 Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once, and only for the version the owner saw (the request carries `updated_at`; a mismatch returns 409). Staff never change an approved entry; there is no auto-approve. Deletes are soft (`deleted_at`, `deleted_by_user_id`). Every update writes the old values to `ledger_entry_history` through a trigger. Edit (`PATCH /ledgers/:id`) and soft delete (`DELETE /ledgers/:id`) carry `updated_at` like review. [built]
 
-The `admin` role is retired: no platform admin before validation. The seed and `permissions.ts` still contain it (ROADMAP steps 1 and 4).
+The `admin` role is retired: no platform admin before validation; neither the seed nor `permissions.ts` uses it. [built]
 
-## 1b. Row-Level Security [target]
-- RLS is enabled and forced on `businesses`, `memberships`, `financial_categories`, `ledger_entries` and `business_calendar_context`.
+## 1b. Row-Level Security [built]
+- RLS is enabled and forced on `businesses`, `memberships`, `users`, `financial_categories`, `ledger_entries`, `ledger_entry_payments`, `ledger_entry_history`, `entry_series`, `entry_series_occurrences` and `business_calendar_context`.
 - The API connects as a non-superuser `app` role with no `DELETE` grant on business data, and sets `app.user_id` and `app.business_id` at the start of each request transaction. Policies read them through helper functions.
 - Policies mirror the table above: members read only their business; staff insert and read only their own entries and change only their own `pending` ones; owners read and change everything in their business; viewers read only.
 - `ledger_entry_history` is written only by the `UPDATE` trigger on `ledger_entries`; the owner can read it, nobody can change it through the API.
@@ -48,20 +48,7 @@ Not built: runway (needs a starting balance), average per hour (BACKLOG HRS-01).
 - `GET /series` lists the business's series with paid and open counts, the next open date and the open total; entry lists carry `series: { id, kind, index, count }` (`count` only for installments).
 
 ## 3. Counting Rule
-Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `fetchLedgerEntries`]
+Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `db/metrics.ts`]
 
 ## 4. Service Pattern
-Core functions take plain data and return plain data; the route fetches rows, maps them and calls the core.
-
-```typescript
-export function calculateCashFlowRunway(availableLiquidity: number, dailyNetBurn: number): number {
-  if (dailyNetBurn <= 0) return Infinity;
-  return availableLiquidity / dailyNetBurn;
-}
-
-metricsRoute.get('/', async (c) => {
-  const entries = await fetchLedgerEntries(startDate, endDate);
-  const runway = calculateCashFlowRunway(liquidity(entries), dailyBurn);
-  return c.json({ runway });
-});
-```
+Core functions take plain data and return plain data; the route fetches rows, maps them and calls the core. Example: `routes/metrics.ts` reads item and payment facts with `fetchMetricItems` and `fetchMetricPayments` (`db/metrics.ts`), maps them to integer cents and calls `buildDashboard` (`core/finance/presets.ts`); `routes/scheduled_entries.ts` takes the occurrence dates from `core/finance/schedule.ts` and writes them through `db/series.ts`. [built]
