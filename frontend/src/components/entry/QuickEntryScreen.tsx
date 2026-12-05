@@ -10,6 +10,7 @@ import { useMyEntries } from '@/hooks/useMyEntries';
 import { ApiError } from '@/lib/api';
 import { itemsLabel, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import { payloadTotalCents } from '@/lib/entryForm';
+import { savedVerb } from '@/lib/schedule';
 import { describeError } from '@/lib/errors';
 import { centsToAmount, formatSignedMoney } from '@/lib/format';
 import { useRole } from '@/state/role';
@@ -50,7 +51,7 @@ export function QuickEntryScreen() {
     const created = await createEntry(payload);
     setNotice({
       kind: 'success',
-      text: savedText(centsToAmount(payloadTotalCents(payload)), payload.entry_type, itemsLabel(created), 'Lançamento salvo'),
+      text: savedText(centsToAmount(payloadTotalCents(payload)), payload.entry_type, itemsLabel(created), savedVerb(payload.schedule)),
     });
   };
 

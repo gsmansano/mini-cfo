@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
+import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
 import type { SelectGroup } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import { EntryTypeToggle } from '@/components/entry/EntryTypeToggle';
 import { ItemLines } from '@/components/entry/ItemLines';
 import { PaymentLines } from '@/components/entry/PaymentLines';
+import { ScheduleFields } from '@/components/entry/ScheduleFields';
 import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import {
@@ -42,7 +44,16 @@ import {
   type PaymentTiming,
 } from '@/lib/entryForm';
 import { describeError } from '@/lib/errors';
-import { todayISO, type EntryType } from '@/lib/format';
+import { parseMoneyInput, todayISO, type EntryType } from '@/lib/format';
+import {
+  emptySchedule,
+  scheduleToggleLabel,
+  validateSchedule,
+  withInstallmentLines,
+  type ScheduleErrors,
+  type ScheduleState,
+} from '@/lib/schedule';
+import { useRole } from '@/state/role';
 
 export interface EntryCategory extends CategoryOption {
   macro_group: string;
@@ -73,6 +84,16 @@ function groupCategories(categories: EntryCategory[], entryType: EntryType): Sel
     .map((group) => ({ ...group, options: group.options.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }));
 }
 
+function itemsTotal(items: ItemLine[]): number | null {
+  let total = 0;
+  for (const item of items) {
+    const cents = parseMoneyInput(item.amount);
+    if (cents === null || cents <= 0) return null;
+    total += cents;
+  }
+  return total;
+}
+
 export function QuickEntryForm({
   categories,
   categoriesLoading,
@@ -91,7 +112,11 @@ export function QuickEntryForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleState | null>(null);
+  const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>({});
   const descriptionRef = useRef<HTMLInputElement>(null);
+  const { role } = useRole();
+  const allowRecurring = role === 'owner';
 
   const paymentMethods = useMemo(
     () => paymentMethodsFor(editing?.payments.map((payment) => payment.payment_method)),
@@ -101,6 +126,17 @@ export function QuickEntryForm({
   const categoryGroups = useMemo(() => groupCategories(categories, state.entryType), [categories, state.entryType]);
   const split = isSplitPayment(state);
   const balance = balanceMessage(paymentBalance(state));
+  const totalCents = useMemo(() => itemsTotal(state.items), [state.items]);
+
+  useEffect(() => {
+    setSchedule((current) => (current ? withInstallmentLines(current, totalCents, state.date) : current));
+  }, [totalCents, state.date]);
+
+  const changeSchedule = (next: ScheduleState | null) => {
+    setDuplicate(null);
+    setScheduleErrors({});
+    setSchedule(next ? withInstallmentLines(next, totalCents, state.date) : null);
+  };
 
   const edit = (change: (current: EntryFormState) => EntryFormState, clear: (current: EntryFormErrors) => EntryFormErrors) => {
     setState(change);
@@ -188,6 +224,10 @@ export function QuickEntryForm({
         setFormError('Uma das categorias não está mais disponível. Escolha outra.');
         return;
       }
+      if (field === 'schedule') {
+        setFormError('Confira as parcelas ou a repetição e tente de novo.');
+        return;
+      }
       if (field === 'payments') {
         setErrors((current) => ({ ...current, payments: 'Os pagamentos precisam somar o total dos itens.' }));
         return;
@@ -200,10 +240,25 @@ export function QuickEntryForm({
     event.preventDefault();
     setFormError(null);
     const result = validateEntryForm(state, categories, paymentMethods);
+    const scheduled =
+      schedule && !editing
+        ? validateSchedule(schedule, {
+            totalCents,
+            entryDate: state.date,
+            itemCount: state.items.length,
+            paymentCount: state.payments.length,
+          })
+        : null;
+    setScheduleErrors(scheduled && !scheduled.ok ? scheduled.errors : {});
     if (!result.ok) {
       setErrors(result.errors);
       return;
     }
+    if (scheduled && !scheduled.ok) {
+      setErrors({});
+      return;
+    }
+    if (scheduled) result.payload.schedule = scheduled.schedule;
     setErrors({});
     setIsSaving(true);
     try {
@@ -226,6 +281,7 @@ export function QuickEntryForm({
       }
       await onCreate(result.payload);
       setDuplicate(null);
+      setSchedule(null);
       setState((current) => ({
         ...current,
         description: '',
@@ -287,12 +343,11 @@ export function QuickEntryForm({
             error={errors.date}
             required
           >
-            <Input
-              type="date"
+            <DateInput
               value={state.date}
               min="2000-01-01"
               max="2099-12-31"
-              onChange={(event) => updateField('date', event.target.value)}
+              onChange={(value) => updateField('date', value)}
               disabled={isSaving}
             />
           </Field>
@@ -303,12 +358,11 @@ export function QuickEntryForm({
               error={errors.paymentDate}
               required
             >
-              <Input
-                type="date"
+              <DateInput
                 value={state.paymentDate}
                 min="2000-01-01"
                 max="2099-12-31"
-                onChange={(event) => updateField('paymentDate', event.target.value)}
+                onChange={(value) => updateField('paymentDate', value)}
                 disabled={isSaving}
               />
             </Field>
@@ -342,6 +396,27 @@ export function QuickEntryForm({
           onRemove={removePayment}
         />
       </div>
+
+      {!editing &&
+        (schedule ? (
+          <ScheduleFields
+            state={schedule}
+            errors={scheduleErrors}
+            entryType={state.entryType}
+            totalCents={totalCents}
+            allowRecurring={allowRecurring}
+            disabled={isSaving}
+            onChange={changeSchedule}
+            onRecalculate={() => changeSchedule({ ...schedule, customized: false })}
+            onClose={() => changeSchedule(null)}
+          />
+        ) : (
+          <div className={TOKENS.entry.dateOptions}>
+            <Button type="button" variant="outline" size="sm" onClick={() => changeSchedule(emptySchedule())} disabled={isSaving}>
+              {scheduleToggleLabel(state.entryType)}
+            </Button>
+          </div>
+        ))}
 
       {duplicate && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>

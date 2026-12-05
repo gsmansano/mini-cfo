@@ -28,6 +28,15 @@ export interface EntryPaymentView {
   amount: string;
 }
 
+export type SeriesKind = 'recurring' | 'installments';
+
+export interface EntrySeriesTag {
+  id: string;
+  kind: SeriesKind;
+  index: number;
+  count: number | null;
+}
+
 export interface EntryGroupView {
   entry_group_id: string;
   business_id: string;
@@ -39,6 +48,7 @@ export interface EntryGroupView {
   total: string;
   items: EntryItemView[];
   payments: EntryPaymentView[];
+  series?: EntrySeriesTag | null;
   created_by_user_id: string;
   created_at: string;
   updated_at: string;
@@ -60,6 +70,12 @@ export interface EntryPaymentPayload {
   amount: number;
 }
 
+export type Frequency = 'day' | 'week' | 'month' | 'year';
+
+export type SchedulePayload =
+  | { kind: 'recurring'; frequency: Frequency; interval: number; end_date?: string; count?: number }
+  | { kind: 'installments'; installments: { date: string; amount: number }[] };
+
 export interface EntryPayload {
   description: string;
   entry_type: EntryType;
@@ -67,6 +83,7 @@ export interface EntryPayload {
   payment_date: string | null;
   items: EntryItemPayload[];
   payments: EntryPaymentPayload[];
+  schedule?: SchedulePayload;
 }
 
 export const PAYMENT_METHODS = [

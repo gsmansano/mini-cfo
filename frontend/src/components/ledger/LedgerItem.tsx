@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { ActionMenu } from '@/design-system/ActionMenu';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
-import { Input } from '@/design-system/Input';
+import { DateInput } from '@/design-system/DateInput';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
 import { PaymentTag } from '@/components/entry/PaymentTag';
+import { SeriesTag } from '@/components/entry/SeriesTag';
 import { itemsLabel, markPaidLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import { paymentDateLabel } from '@/lib/entryForm';
 import { formatDate, formatSignedMoney, isValidISODate, todayISO } from '@/lib/format';
@@ -91,6 +92,7 @@ export function LedgerItem({
           <span className={TOKENS.ledger.deletedTag}>Excluído</span>
         ) : (
           <>
+            <SeriesTag entry={entry} />
             <PaymentTag entry={entry} />
             <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
               {STATUS_LABELS[entry.approval_status]}
@@ -133,12 +135,11 @@ export function LedgerItem({
       {payDate !== null && (
         <form onSubmit={markPaid} className={`${TOKENS.ledger.payRow} ${indent}`} noValidate>
           <Field label={paymentDateLabel(entry.entry_type)} required>
-            <Input
-              type="date"
+            <DateInput
               value={payDate}
               min="2000-01-01"
               max="2099-12-31"
-              onChange={(event) => setPayDate(event.target.value)}
+              onChange={(value) => setPayDate(value)}
               disabled={marking}
               autoFocus
             />

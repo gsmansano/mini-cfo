@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { LedgerFilters } from '@/components/ledger/LedgerFilters';
 import { LedgerItems } from '@/components/ledger/LedgerItems';
 import { LedgerPager } from '@/components/ledger/LedgerPager';
+import { SeriesPanel } from '@/components/ledger/SeriesPanel';
 import { useCategories } from '@/hooks/useCategories';
 import { useLedger } from '@/hooks/useLedger';
 import { useLedgerActions } from '@/hooks/useLedgerActions';
@@ -25,6 +26,7 @@ export function LedgerScreen() {
   const [showDetails, setShowDetails] = useState(false);
   const [openOnly, setOpenOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [seriesView, setSeriesView] = useState(false);
   const { categories, isLoading: categoriesLoading } = useCategories();
   const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(filters, offset, showDetails, openOnly);
   const { notice, setNotice, editingId, setEditingId, handleUpdate, handleDelete, handleMarkPaid } = useLedgerActions({
@@ -47,6 +49,12 @@ export function LedgerScreen() {
     setOffset(0);
     setEditingId(null);
     localStorage.setItem(OPEN_KEY, next ? 'on' : 'off');
+  };
+
+  const toggleSeries = () => {
+    setSeriesView((current) => !current);
+    setNotice(null);
+    setEditingId(null);
   };
 
   const toggleDetails = () => {
@@ -127,9 +135,23 @@ export function LedgerScreen() {
     <>
       <PageHeader
         title="Livro-caixa"
-        description={openOnly ? 'Contas a pagar e valores a receber, do mais antigo ao mais novo.' : 'Todos os lançamentos, com busca e filtros.'}
+        description={
+          seriesView
+            ? 'Lançamentos que se repetem e vendas ou compras parceladas.'
+            : openOnly
+              ? 'Contas a pagar e valores a receber, do mais antigo ao mais novo.'
+              : 'Todos os lançamentos, com busca e filtros.'
+        }
         actions={
           <div className={TOKENS.ledger.headerActions}>
+            <button
+              type="button"
+              aria-pressed={seriesView}
+              onClick={toggleSeries}
+              className={`${TOKENS.ledger.toggle} ${seriesView ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
+            >
+              Recorrentes e parcelados
+            </button>
             <button
               type="button"
               aria-pressed={openOnly}
@@ -150,26 +172,34 @@ export function LedgerScreen() {
           </div>
         }
       />
-      <div className={TOKENS.ledger.screen}>
-        <Card
-          title={activeFilters > 0 ? `Filtros (${activeFilters})` : 'Filtros'}
-          isCollapsible
-          isCollapsed={!filtersOpen}
-          onToggleCollapse={() => setFiltersOpen((open) => !open)}
-        >
-          <LedgerFilters applied={filters} categories={categories} onApply={applyFilters} />
-        </Card>
+      {seriesView ? (
+        <div className={TOKENS.ledger.screen}>
+          <Card>
+            <SeriesPanel categories={categories} onChanged={refetch} />
+          </Card>
+        </div>
+      ) : (
+        <div className={TOKENS.ledger.screen}>
+          <Card
+            title={activeFilters > 0 ? `Filtros (${activeFilters})` : 'Filtros'}
+            isCollapsible
+            isCollapsed={!filtersOpen}
+            onToggleCollapse={() => setFiltersOpen((open) => !open)}
+          >
+            <LedgerFilters applied={filters} categories={categories} onApply={applyFilters} />
+          </Card>
 
-        <NoticeLine notice={notice} />
+          <NoticeLine notice={notice} />
 
-        <Card>
-          {page && items.length > 0 && (
-            <p className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted} ${TOKENS.ledger.summary}`}>{pageSummary(page, items.length)}</p>
-          )}
-          {body()}
-          <LedgerPager offset={offset} shown={items.length} total={page?.total ?? 0} isLoading={isLoading} onGoTo={goTo} />
-        </Card>
-      </div>
+          <Card>
+            {page && items.length > 0 && (
+              <p className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted} ${TOKENS.ledger.summary}`}>{pageSummary(page, items.length)}</p>
+            )}
+            {body()}
+            <LedgerPager offset={offset} shown={items.length} total={page?.total ?? 0} isLoading={isLoading} onGoTo={goTo} />
+          </Card>
+        </div>
+      )}
     </>
   );
 }

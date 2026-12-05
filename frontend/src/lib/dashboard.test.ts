@@ -30,6 +30,7 @@ describe('period selection', () => {
     expect(toMetricsPeriod({ ...selection, choice: 'range', from: '2026-07-01' })).toBeNull();
     expect(rangeError('2025-01-01', '2026-06-01')).toMatch(/366/);
     expect(rangeError('', '2026-06-01')).not.toBeNull();
+    expect(rangeError('05/1', '2026-06-01')).toBe('Complete as duas datas (dd/mm/aaaa).');
     expect(rangeError('2026-01-01', '2026-12-31')).toBeNull();
   });
 

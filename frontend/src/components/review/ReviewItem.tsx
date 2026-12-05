@@ -9,6 +9,7 @@ import { itemsLabel, paymentsLabel, type EntryGroupView, type EntryPayload, type
 import { duplicateFlag } from '@/lib/entryForm';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import { PaymentTag } from '@/components/entry/PaymentTag';
+import { SeriesTag } from '@/components/entry/SeriesTag';
 import type { ReviewDecision } from '@/state/pending';
 
 interface ReviewItemProps {
@@ -60,6 +61,7 @@ export function ReviewItem({
             <span>{formatDate(entry.competence_date)}</span>
             {items && <span>· {items}</span>}
             <span>· {paymentsLabel(entry)}</span>
+            <SeriesTag entry={entry} />
             <PaymentTag entry={entry} />
           </div>
           {flag && (

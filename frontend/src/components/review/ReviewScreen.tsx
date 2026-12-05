@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
 import { TOKENS } from '@/design-system/tokens';
 import { ReviewItem } from '@/components/review/ReviewItem';
+import { ReviewPlanItem } from '@/components/review/ReviewPlanItem';
 import { useCategories } from '@/hooks/useCategories';
 import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatSignedMoney } from '@/lib/format';
+import { groupInstallmentPlans } from '@/lib/schedule';
 import { usePendingQueue, type ReviewDecision } from '@/state/pending';
 
 type Notice = { kind: 'success' | 'error'; text: string };
@@ -25,6 +27,7 @@ export function ReviewScreen() {
   const { categories, isLoading: categoriesLoading } = useCategories();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const rows = useMemo(() => groupInstallmentPlans(entries), [entries]);
 
   const handleReview = async (entry: EntryGroupView, decision: ReviewDecision) => {
     setNotice(null);
@@ -72,22 +75,26 @@ export function ReviewScreen() {
     }
     return (
       <ul className={TOKENS.entry.list}>
-        {entries.map((entry) => (
-          <ReviewItem
-            key={entry.entry_group_id}
-            entry={entry}
-            categories={categories}
-            categoriesLoading={categoriesLoading}
-            isEditing={editingId === entry.entry_group_id}
-            onEdit={() => {
-              setNotice(null);
-              setEditingId(entry.entry_group_id);
-            }}
-            onCancelEdit={() => setEditingId(null)}
-            onUpdate={handleUpdate}
-            onReview={handleReview}
-          />
-        ))}
+        {rows.map(({ key, entries: [entry, ...rest] }) =>
+          rest.length > 0 ? (
+            <ReviewPlanItem key={key} entries={[entry, ...rest]} onReview={handleReview} />
+          ) : (
+            <ReviewItem
+              key={entry.entry_group_id}
+              entry={entry}
+              categories={categories}
+              categoriesLoading={categoriesLoading}
+              isEditing={editingId === entry.entry_group_id}
+              onEdit={() => {
+                setNotice(null);
+                setEditingId(entry.entry_group_id);
+              }}
+              onCancelEdit={() => setEditingId(null)}
+              onUpdate={handleUpdate}
+              onReview={handleReview}
+            />
+          ),
+        )}
       </ul>
     );
   };
@@ -104,7 +111,7 @@ export function ReviewScreen() {
           </p>
         )}
       </div>
-      <Card title={entries.length > 0 ? `Aguardando (${entries.length})` : 'Aguardando'}>{body()}</Card>
+      <Card title={rows.length > 0 ? `Aguardando (${rows.length})` : 'Aguardando'}>{body()}</Card>
     </div>
   );
 }

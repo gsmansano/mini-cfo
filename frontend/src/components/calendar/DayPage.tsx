@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
-import { Input } from '@/design-system/Input';
+import { DateInput } from '@/design-system/DateInput';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
@@ -16,8 +16,10 @@ import { useLedgerActions } from '@/hooks/useLedgerActions';
 import { useNewEntry } from '@/hooks/useNewEntry';
 import { addDays, dayTitle, EMPTY_TOTALS, isCalendarDate, openLabel, totalsByPeriod } from '@/lib/calendar';
 import type { EntryPayload } from '@/lib/entries';
+import { payloadTotalCents } from '@/lib/entryForm';
+import { savedVerb } from '@/lib/schedule';
 import { describeError } from '@/lib/errors';
-import { formatCents, formatSignedMoney } from '@/lib/format';
+import { centsToAmount, formatCents, formatSignedMoney } from '@/lib/format';
 import { EMPTY_FILTERS } from '@/lib/ledger';
 
 interface DayPageProps {
@@ -60,7 +62,7 @@ export function DayPage({ day, today, categories, categoriesLoading, onDayChange
     setNotice(null);
     try {
       const created = await createEntry(payload);
-      setNotice({ kind: 'success', text: `Lançamento salvo: ${formatSignedMoney(created.total, created.entry_type)} · ${created.description}.` });
+      setNotice({ kind: 'success', text: `${savedVerb(payload.schedule)}: ${formatSignedMoney(centsToAmount(payloadTotalCents(payload)), created.entry_type)} · ${created.description}.` });
     } finally {
       await Promise.all([refetch(), refreshTotals()]);
     }
@@ -127,14 +129,12 @@ export function DayPage({ day, today, categories, categoriesLoading, onDayChange
             <Button type="button" variant="outline" className={TOKENS.calendar.todayButton} onClick={() => onDayChange(today)} disabled={day === today}>
               Hoje
             </Button>
-            <Input
-              type="date"
+            <DateInput
               aria-label="Ir para a data"
-              title="Ir para a data"
               value={picked}
               min="2000-01-01"
               max="2099-12-31"
-              onChange={(event) => pick(event.target.value)}
+              onChange={(value) => pick(value)}
               className={TOKENS.calendar.picker}
             />
           </div>

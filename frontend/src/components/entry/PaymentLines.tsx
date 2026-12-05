@@ -43,7 +43,7 @@ export function PaymentLines({
           />
         </Field>
         <Button type="button" variant="outline" size="sm" onClick={onAdd} disabled={disabled}>
-          Dividir pagamento
+          Dividir forma de pagamento
         </Button>
       </div>
     );
@@ -51,7 +51,7 @@ export function PaymentLines({
 
   return (
     <fieldset className={TOKENS.entry.lines}>
-      <legend className={TOKENS.forms.label}>Pagamento dividido</legend>
+      <legend className={TOKENS.forms.label}>Formas de pagamento</legend>
       {payments.map((payment, index) => (
         <div key={payment.key} className={TOKENS.entry.lineRow}>
           <Field label={`Forma ${index + 1}`} error={errors?.[payment.key]?.method} required>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
+import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
@@ -61,10 +62,10 @@ export function LedgerFilters({ applied, categories, onApply }: LedgerFiltersPro
         <Input type="search" value={draft.q} maxLength={100} onChange={(event) => set('q', event.target.value)} />
       </Field>
       <Field label="De" hint="Para um só dia, use a mesma data nos dois campos.">
-        <Input type="date" value={draft.from} onChange={(event) => set('from', event.target.value)} />
+        <DateInput value={draft.from} onChange={(value) => set('from', value)} />
       </Field>
       <Field label="Até">
-        <Input type="date" value={draft.to} onChange={(event) => set('to', event.target.value)} />
+        <DateInput value={draft.to} onChange={(value) => set('to', value)} />
       </Field>
       <Field label="Tipo">
         <Select

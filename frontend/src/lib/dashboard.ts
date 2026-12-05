@@ -1,6 +1,6 @@
 import { addDays, MONTH_NAMES } from './calendar';
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from './entries';
-import { formatDate, toCents } from './format';
+import { formatDate, isValidISODate, toCents } from './format';
 
 export type PeriodChoice =
   | 'this_week'
@@ -81,6 +81,7 @@ export function initialSelection(today: string): PeriodSelection {
 
 export function rangeError(from: string, to: string): string | null {
   if (!from || !to) return 'Escolha as duas datas.';
+  if (!isValidISODate(from) || !isValidISODate(to)) return 'Complete as duas datas (dd/mm/aaaa).';
   if (from > to) return 'A data inicial vem depois da final.';
   if (daysBetween(from, to) > MAX_RANGE_DAYS) return `O intervalo pode ter no máximo ${MAX_RANGE_DAYS} dias.`;
   return null;

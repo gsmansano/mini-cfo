@@ -1,7 +1,7 @@
 "use client";
 
 import { Field } from '@/design-system/Field';
-import { Input } from '@/design-system/Input';
+import { DateInput } from '@/design-system/DateInput';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import { FIRST_YEAR, LAST_YEAR, MONTH_NAMES, yearOptions } from '@/lib/calendar';
@@ -42,10 +42,10 @@ export function PeriodPicker({ selection, today, onChange }: PeriodPickerProps) 
       {selection.choice === 'range' && (
         <>
           <Field label="De">
-            <Input type="date" value={selection.from} {...dateBounds} onChange={(event) => set({ from: event.target.value })} />
+            <DateInput value={selection.from} {...dateBounds} onChange={(value) => set({ from: value })} />
           </Field>
           <Field label="Até" error={error}>
-            <Input type="date" value={selection.to} {...dateBounds} onChange={(event) => set({ to: event.target.value })} />
+            <DateInput value={selection.to} {...dateBounds} onChange={(value) => set({ to: value })} />
           </Field>
         </>
       )}
