@@ -33,11 +33,11 @@ Two roles in the MVP. A read-only accountant (viewer) role is deferred.
 5. **Review** (owner): staff entries awaiting approval, with approve, edit and reject. The navigation shows a red alert icon while anything is pending. [open: owner to confirm this flow with real business owners]
 
 ## Dashboard model
-A dashboard number is a small setting: measure (total, average per day, count), flow (inflow, outflow, net), period (this week, month, quarter, year to date, last year, a specific month and year) and an optional category filter. One generic `core/` function evaluates any setting over approved entries.
+A dashboard number is a small setting: measure (total, average per day, average per day with activity, count), flow (inflow, outflow, net), an optional grouping (day, week, month, year, weekday, category, category group, expense type, payment method) and an optional filter (paid or open, expense type, category), evaluated over a period (this week, month, quarter, year to date, last year, a given month or year, or a custom range). One generic `core/` function evaluates any setting over approved entries. [built: ROADMAP step 15]
 
 Preset examples: revenue YTD, revenue this month, week or quarter, revenue last year, expenses in a given month of last year, average per day YTD, average per day this month, total YTD.
 
-Also planned as presets: upcoming unpaid (next 7 days), fixed burn and runway (needs an expense type on categories, not a hardcoded group name), a calendar-based trend view.
+Built presets (step 15) follow the clinic's summary sheets: totals, daily and weekday averages, series, best and worst month, breakdowns by category, group, type and payment method, money to pay and to receive, overdue, and fixed costs. Runway is deferred until the app knows a starting balance; a calendar-based trend view is still planned.
 
 Dropped: the closed-day and Sunday logic of the old productive average. "Average per day" is total divided by days in the period. A "productive" variant (days with revenue above zero) is optional.
 

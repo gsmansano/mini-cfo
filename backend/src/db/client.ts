@@ -44,55 +44,6 @@ export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>):
   }
 }
 
-export type LedgerEntry = {
-  id: string;
-  business_id: string;
-  entry_group_id: string;
-  category_id: string;
-  description: string;
-  amount: number;
-  entry_type: 'inflow' | 'outflow';
-  payment_method: string | null;
-  competence_date: Date;
-  payment_date: Date | null;
-  source: string;
-  external_id: string | null;
-  approval_status: 'pending' | 'approved' | 'rejected';
-  approved_by_user_id: string | null;
-  approved_at: Date | null;
-  created_at: Date;
-  created_by_user_id: string;
-  updated_at: Date;
-  updated_by_user_id: string | null;
-  deleted_at: Date | null;
-  deleted_by_user_id: string | null;
-};
-
-export type CalendarException = {
-  id: string;
-  business_id: string;
-  context_date: Date;
-  status: string;
-  notes: string | null;
-  created_at: Date;
-  created_by_user_id: string;
-  updated_at: Date;
-  updated_by_user_id: string | null;
-};
-
-export async function fetchLedgerEntries(businessId: string, startDate: string, endDate: string): Promise<LedgerEntry[]> {
-  const result = await db().query<LedgerEntry>(
-    `SELECT * FROM ledger_entries 
-     WHERE business_id = $1
-     AND payment_date >= $2 AND payment_date <= $3
-     AND deleted_at IS NULL
-     AND approval_status = 'approved'
-     ORDER BY payment_date ASC`,
-    [businessId, startDate, endDate]
-  );
-  return result.rows;
-}
-
 export type FinancialCategory = {
   id: string;
   business_id: string;
@@ -113,17 +64,6 @@ export async function fetchCategories(businessId: string): Promise<FinancialCate
      AND approval_status = 'approved'
      ORDER BY name ASC`,
     [businessId]
-  );
-  return result.rows;
-}
-
-export async function fetchCalendarExceptions(businessId: string, startDate: string, endDate: string): Promise<CalendarException[]> {
-  const result = await db().query<CalendarException>(
-    `SELECT * FROM business_calendar_context 
-     WHERE business_id = $1
-     AND context_date >= $2 AND context_date <= $3
-     ORDER BY context_date ASC`,
-    [businessId, startDate, endDate]
   );
   return result.rows;
 }

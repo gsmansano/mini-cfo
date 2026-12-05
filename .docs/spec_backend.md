@@ -24,22 +24,19 @@ The `admin` role is retired: no platform admin before validation. The seed and `
 ## 2. Dashboard Computation
 All calculations are pure functions in `core/finance/` with no database or HTTP dependencies.
 
-### Target model
-One generic function takes approved entries plus a setting and returns a number:
-- **measure:** `total`, `average_per_day`, `count`
+### Model [built]
+One generic function, `evaluateMetric` in `metric_engine.ts`, takes item and payment facts in integer cents, a setting and a period:
+- **measure:** `total`, `average_per_day`, `average_per_active_day`, `count` (entry groups, not lines)
 - **flow:** `inflow`, `outflow`, `net`
-- **period:** this week, this month, this quarter, year to date, last year, or a specific month and year
-- **filter (optional):** category, or fixed-expense categories only
+- **groupBy (optional):** `day`, `week` (starts Monday), `month`, `year`, `weekday`, `category`, `category_group`, `expense_type`, `payment_method` (read from the payment lines, so split payments count right)
+- **filter (optional):** `payment` (`paid` by default, or `open`), `expenseTypes`, `categoryIds`
+- **period** (`periods.ts`, `resolvePeriod`): this week, this month, this quarter, year to date, last year, a given month, a given year, or a range up to 366 days.
 
-Average per day is the total divided by the days of the period (to date for an open period).
+Paid lines count on `payment_date`; open lines (`payment_date IS NULL`) count on their due date (`competence_date`) and only when the filter asks for `open`. Average per day is the total divided by the days of the period up to today (per bucket for time groupings); average per active day divides by the days that had a matching line; averages round to the nearest cent and are 0 when there is no day to divide by. Empty buckets are left out; time buckets sort by date, the others largest first.
 
-Presets (a fixed list for everyone first): revenue YTD, month, week, quarter and last year; expenses of a given month; average per day YTD and this month; total YTD; upcoming unpaid (next 7 days, outflow with `payment_date IS NULL`); fixed burn (outflow filtered to fixed categories); runway (available liquidity divided by daily fixed burn, `Infinity` when burn is zero).
+Presets (`presets.ts`, `buildDashboard`), all for the chosen period: revenue, expenses and net totals; revenue per day and per day with revenue; revenue per weekday (divided by that weekday's days with revenue); series per day, week, month and year (inflow, outflow, net); best and worst month for revenue and expenses among the elapsed months, an empty month included (none with fewer than two months); revenue and expenses by category, expenses by group and by type; revenue and expenses by payment method; open expenses (to pay) and open revenue (to receive) due in the period; overdue open lines due before today, whatever the period; fixed costs and their average per elapsed month.
 
-### Code today [differs]
-- `calculateDailyAverage` takes net daily totals and divides by the window length.
-- `calculateFixedBurnRate` sums all outflows because the route marks every one as fixed.
-- `calculateCashFlowRunway` divides liquidity by daily burn; it ignores `payment_date`.
-- `productive_average.ts` excludes Sundays and calendar-closed days; the target drops that logic.
+Not built: runway (needs a starting balance), average per hour (BACKLOG HRS-01). The Sunday and closed-day logic of the old productive average was dropped.
 
 ## 3. Counting Rule
 Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `fetchLedgerEntries`]
