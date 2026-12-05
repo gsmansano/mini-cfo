@@ -35,7 +35,9 @@ export function LedgerScreen() {
 
   useEffect(() => {
     setShowDetails(localStorage.getItem(DETAILS_KEY) === 'on');
-    setOpenOnly(localStorage.getItem(OPEN_KEY) === 'on');
+    const openFromLink = new URLSearchParams(window.location.search).get('view') === 'open';
+    if (openFromLink) localStorage.setItem(OPEN_KEY, 'on');
+    setOpenOnly(openFromLink || localStorage.getItem(OPEN_KEY) === 'on');
   }, []);
 
   const toggleOpen = () => {

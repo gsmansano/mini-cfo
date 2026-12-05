@@ -1,11 +1,5 @@
-import { ComingSoon } from '@/components/ComingSoon';
-import { PageHeader } from '@/components/PageHeader';
+import { DashboardScreen } from '@/components/dashboard/DashboardScreen';
 
 export default function DashboardPage() {
-  return (
-    <>
-      <PageHeader title="Painel" description="Os números que importam para o seu caixa." />
-      <ComingSoon message="O painel chega em breve." />
-    </>
-  );
+  return <DashboardScreen />;
 }
