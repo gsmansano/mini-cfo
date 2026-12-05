@@ -66,7 +66,7 @@ Detail kept elsewhere: `.docs/product_scope.md` (scope), `.docs/spec_frontend.md
 - Tables: `businesses`, `users`, `memberships` (role: owner, staff, viewer), `ledger_entries`, `ledger_entry_payments`, `ledger_entry_history`, `financial_categories`, `business_calendar_context`. Schema in `schema.dbml`. [built]
 - Categories have their own staging (`approval_status`) lifecycle (`20260713000000_category_staging.sql`). [built]
 - `business_id` column on every business-owned table. [built]
-- Seed: `scripts/seed_historical_data.py` loads mock history; real spreadsheets are gitignored. [built]
+- Seed: `scripts/seed_historical_data.py` loads mock history; real spreadsheets are gitignored. `scripts/seed_demo_data.py` (`make demo-seed`, `make demo-clear`) adds or removes fake dev data for the dev business: entries tagged `source = 'demo'` and a few demo categories, with paid, overdue and future open entries, grouped entries, split payments and a review queue; same data on every run, relative to today. [built]
 
 ## Security and privacy
 - No real auth. Identity comes from `x-business-id` and `x-user-id` headers, and `.env` holds fixed fake UUIDs; middleware resolves the role from `memberships`. [built]
