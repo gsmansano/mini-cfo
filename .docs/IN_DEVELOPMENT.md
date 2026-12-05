@@ -22,7 +22,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - 2026-12-03: step 12a, future and unpaid entries (`69692a2`, `fc50a97`, `5d883f8`).
 
 ## Repo state
-- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `a883af4`); pushed up to `e155b8a`, the two commits from 2026-12-05 and this wrap are not pushed yet.
+- `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `a883af4`); pushed to `origin` up to the 2026-12-05 wrap.
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container); not run this session.
 - Local database was reset on 2026-12-05 (all migrations applied fresh) and holds the historical seed plus the demo data.
 - Latest log: `.agents/logs/2026-12-05.md`.
