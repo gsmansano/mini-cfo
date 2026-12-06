@@ -27,9 +27,17 @@ function Pair({ title, extremes, highLabel, lowLabel }: { title: string; extreme
 }
 
 export function MonthExtremes({ inflow, outflow }: { inflow: Extremes; outflow: Extremes }) {
-  if (!inflow && !outflow) return null;
+  if (!inflow && !outflow) {
+    return (
+      <Card>
+        <p className={TOKENS.dashboard.empty}>
+          Para comparar meses, escolha um período com pelo menos dois meses, como &quot;Este ano até hoje&quot; ou &quot;Ano passado&quot;.
+        </p>
+      </Card>
+    );
+  }
   return (
-    <Card title="Melhor e pior mês">
+    <Card>
       <div className={TOKENS.dashboard.extremes}>
         <Pair title="Entradas" extremes={inflow} highLabel="Melhor" lowLabel="Pior" />
         <Pair title="Saídas" extremes={outflow} highLabel="Maior" lowLabel="Menor" />

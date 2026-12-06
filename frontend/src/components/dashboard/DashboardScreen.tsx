@@ -11,6 +11,8 @@ import { FlowChart } from '@/components/dashboard/FlowChart';
 import { MonthExtremes } from '@/components/dashboard/MonthExtremes';
 import { PeriodPicker } from '@/components/dashboard/PeriodPicker';
 import { StatCard } from '@/components/dashboard/StatCard';
+import { DashSection } from '@/components/dashboard/DashSection';
+import { useOpenSections } from '@/hooks/useOpenSections';
 import { useFinancialMetrics } from '@/hooks/useFinancialMetrics';
 import {
   chartBuckets,
@@ -31,19 +33,28 @@ import { describeError } from '@/lib/errors';
 import { formatMoney, todayISO, toCents } from '@/lib/format';
 
 const LEDGER_OPEN_PATH = '/ledger?view=open';
+const SECTIONS_KEY = 'dashboard-sections';
 
 function openHint(open: OpenTotal): string {
   return countLabel(open.count);
 }
 
+function overdueSummary(open: FinancialMetrics['open']): string | undefined {
+  const count = open.overdue.to_receive.count + open.overdue.to_pay.count;
+  if (count === 0) return undefined;
+  return count === 1 ? '1 vencido' : `${count} vencidos`;
+}
+
 function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: PeriodChoice }) {
   const { period, totals, averages, open, fixed_costs: fixed } = metrics;
   const net = toCents(totals.net) ?? 0;
+  const sections = useOpenSections(SECTIONS_KEY);
   const buckets = useMemo(() => {
     const granularity = chartGranularity(choice, period.from, period.to);
     return chartBuckets(metrics.series[granularity], granularity, period.from, period.to);
   }, [metrics, choice, period.from, period.to]);
   const empty = !hasEntries(metrics);
+  const section = (key: string) => ({ open: sections.isOpen(key), onToggle: () => sections.toggle(key) });
 
   return (
     <>
@@ -53,79 +64,87 @@ function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: Peri
         <StatCard label="Saldo" value={formatMoney(totals.net)} tone={net < 0 ? 'outflow' : 'inflow'} hint="Entradas menos saídas" />
       </div>
 
-      <section>
-        <h2 className={TOKENS.dashboard.sectionTitle}>Em aberto</h2>
-        <div className={TOKENS.dashboard.statGrid}>
-          <StatCard label="A receber no período" value={formatMoney(open.to_receive.total)} hint={openHint(open.to_receive)} />
-          <StatCard label="A pagar no período" value={formatMoney(open.to_pay.total)} hint={openHint(open.to_pay)} />
-          <StatCard label="Vencidos">
-            <div className={TOKENS.dashboard.statLines}>
-              <p className={TOKENS.dashboard.statLine}>
-                <span>A receber ({open.overdue.to_receive.count})</span>
-                <span className={TOKENS.colors.emerald}>{formatMoney(open.overdue.to_receive.total)}</span>
-              </p>
-              <p className={TOKENS.dashboard.statLine}>
-                <span>A pagar ({open.overdue.to_pay.count})</span>
-                <span className={TOKENS.colors.rose}>{formatMoney(open.overdue.to_pay.total)}</span>
-              </p>
-            </div>
-            <Link href={LEDGER_OPEN_PATH} className={TOKENS.dashboard.link}>
-              Ver no livro-caixa
-            </Link>
-          </StatCard>
-        </div>
-      </section>
-
-      {empty ? (
+      {empty && (
         <Card>
           <p className={TOKENS.dashboard.empty}>Nada lançado neste período.</p>
         </Card>
-      ) : (
-        <>
-          <section>
-            <h2 className={TOKENS.dashboard.sectionTitle}>Médias e custos fixos</h2>
-            <div className={TOKENS.dashboard.statGrid}>
-              <StatCard label="Média por dia" value={formatMoney(averages.inflow_per_day)} hint="Entradas divididas pelos dias do período até hoje" />
-              <StatCard label="Média por dia com venda" value={formatMoney(averages.inflow_per_active_day)} hint="Só os dias em que entrou dinheiro" />
-              <StatCard label="Custos fixos" value={formatMoney(fixed.total)} hint={`Média de ${formatMoney(fixed.average_per_month)} por mês`} />
-            </div>
-          </section>
-
-          <FlowChart buckets={buckets} />
-
-          <MonthExtremes inflow={metrics.extremes.inflow} outflow={metrics.extremes.outflow} />
-
-          <div className={TOKENS.dashboard.breakdownGrid}>
-            <Card title="Entradas por categoria">
-              <BreakdownList rows={toRows(metrics.by_category.inflow)} flow="inflow" />
-            </Card>
-            <Card title="Saídas por categoria">
-              <BreakdownList rows={toRows(metrics.by_category.outflow)} flow="outflow" />
-            </Card>
-            <Card title="Saídas por grupo">
-              <BreakdownList rows={toRows(metrics.by_group)} flow="outflow" />
-            </Card>
-            <Card title="Saídas por tipo">
-              <BreakdownList rows={toRows(metrics.by_expense_type, expenseTypeLabel)} flow="outflow" />
-            </Card>
-            <Card title="Formas de pagamento">
-              <div className={TOKENS.dashboard.splitLists}>
-                <div>
-                  <p className={TOKENS.dashboard.subTitle}>Entradas</p>
-                  <BreakdownList rows={toRows(metrics.by_payment_method.inflow)} flow="inflow" />
-                </div>
-                <div>
-                  <p className={TOKENS.dashboard.subTitle}>Saídas</p>
-                  <BreakdownList rows={toRows(metrics.by_payment_method.outflow)} flow="outflow" />
-                </div>
-              </div>
-            </Card>
-            <Card title="Média de entradas por dia da semana">
-              <BreakdownList rows={weekdayRows(metrics.by_weekday)} flow="inflow" mode="relative" />
-            </Card>
-          </div>
-        </>
       )}
+
+      <div className={TOKENS.dashboard.sections}>
+        <DashSection title="Em aberto" summary={overdueSummary(open)} summaryTone="alert" {...section('open')}>
+          <div className={TOKENS.dashboard.statGrid}>
+            <StatCard label="A receber no período" value={formatMoney(open.to_receive.total)} hint={openHint(open.to_receive)} />
+            <StatCard label="A pagar no período" value={formatMoney(open.to_pay.total)} hint={openHint(open.to_pay)} />
+            <StatCard label="Vencidos">
+              <div className={TOKENS.dashboard.statLines}>
+                <p className={TOKENS.dashboard.statLine}>
+                  <span>A receber ({open.overdue.to_receive.count})</span>
+                  <span className={TOKENS.colors.emerald}>{formatMoney(open.overdue.to_receive.total)}</span>
+                </p>
+                <p className={TOKENS.dashboard.statLine}>
+                  <span>A pagar ({open.overdue.to_pay.count})</span>
+                  <span className={TOKENS.colors.rose}>{formatMoney(open.overdue.to_pay.total)}</span>
+                </p>
+              </div>
+              <Link href={LEDGER_OPEN_PATH} className={TOKENS.dashboard.link}>
+                Ver no livro-caixa
+              </Link>
+            </StatCard>
+          </div>
+        </DashSection>
+
+        {!empty && (
+          <>
+            <DashSection title="Médias e custos fixos" {...section('averages')}>
+              <div className={TOKENS.dashboard.statGrid}>
+                <StatCard label="Média por dia" value={formatMoney(averages.inflow_per_day)} hint="Entradas divididas pelos dias do período até hoje" />
+                <StatCard label="Média por dia com venda" value={formatMoney(averages.inflow_per_active_day)} hint="Só os dias em que entrou dinheiro" />
+                <StatCard label="Custos fixos" value={formatMoney(fixed.total)} hint={`Média de ${formatMoney(fixed.average_per_month)} por mês`} />
+              </div>
+            </DashSection>
+
+            <DashSection title="Gráfico de entradas e saídas" {...section('chart')}>
+              <FlowChart buckets={buckets} />
+            </DashSection>
+
+            <DashSection title="Melhor e pior mês" {...section('extremes')}>
+              <MonthExtremes inflow={metrics.extremes.inflow} outflow={metrics.extremes.outflow} />
+            </DashSection>
+
+            <DashSection title="Por categoria, grupo e forma de pagamento" {...section('breakdowns')}>
+              <div className={TOKENS.dashboard.breakdownGrid}>
+                <Card title="Entradas por categoria">
+                  <BreakdownList rows={toRows(metrics.by_category.inflow)} flow="inflow" />
+                </Card>
+                <Card title="Saídas por categoria">
+                  <BreakdownList rows={toRows(metrics.by_category.outflow)} flow="outflow" />
+                </Card>
+                <Card title="Saídas por grupo">
+                  <BreakdownList rows={toRows(metrics.by_group)} flow="outflow" />
+                </Card>
+                <Card title="Saídas por tipo">
+                  <BreakdownList rows={toRows(metrics.by_expense_type, expenseTypeLabel)} flow="outflow" />
+                </Card>
+                <Card title="Formas de pagamento">
+                  <div className={TOKENS.dashboard.splitLists}>
+                    <div>
+                      <p className={TOKENS.dashboard.subTitle}>Entradas</p>
+                      <BreakdownList rows={toRows(metrics.by_payment_method.inflow)} flow="inflow" />
+                    </div>
+                    <div>
+                      <p className={TOKENS.dashboard.subTitle}>Saídas</p>
+                      <BreakdownList rows={toRows(metrics.by_payment_method.outflow)} flow="outflow" />
+                    </div>
+                  </div>
+                </Card>
+                <Card title="Média de entradas por dia da semana">
+                  <BreakdownList rows={weekdayRows(metrics.by_weekday)} flow="inflow" mode="relative" />
+                </Card>
+              </div>
+            </DashSection>
+          </>
+        )}
+      </div>
     </>
   );
 }
@@ -140,9 +159,13 @@ export function DashboardScreen() {
     <>
       <PageHeader title="Painel" description="Como o dinheiro do negócio se comportou no período." />
       <div className={TOKENS.dashboard.screen}>
-        <Card>
-          <PeriodPicker selection={selection} today={today} onChange={setSelection} />
-          {metrics && <p className={TOKENS.dashboard.caption}>{periodCaption(metrics.period)}</p>}
+        <Card noPadding className={TOKENS.dashboard.periodCard}>
+          <PeriodPicker
+            selection={selection}
+            today={today}
+            onChange={setSelection}
+            caption={metrics ? periodCaption(metrics.period) : undefined}
+          />
         </Card>
 
         {error && (
