@@ -2,16 +2,22 @@
 
 import { useCallback } from 'react';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
-import { ledgerQuery, type LedgerFilters, type LedgerPage } from '@/lib/ledger';
+import { LEDGER_PAGE_SIZE, ledgerQuery, type LedgerFilters, type LedgerPage } from '@/lib/ledger';
 import { usePendingQueue } from '@/state/pending';
 import { useApi, useRole } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
 
-export function useLedger(filters: LedgerFilters, offset: number, includeDeleted: boolean, openOnly: boolean) {
+export function useLedger(
+  filters: LedgerFilters,
+  offset: number,
+  includeDeleted: boolean,
+  openOnly: boolean,
+  pageSize = LEDGER_PAGE_SIZE,
+) {
   const { role } = useRole();
   const request = useApi();
   const { refetch: refetchPending } = usePendingQueue();
-  const { data, error, isLoading, refetch } = useApiQuery<LedgerPage>(ledgerQuery(filters, offset, includeDeleted, openOnly), {
+  const { data, error, isLoading, refetch } = useApiQuery<LedgerPage>(ledgerQuery(filters, offset, includeDeleted, openOnly, pageSize), {
     enabled: role === 'owner',
   });
 

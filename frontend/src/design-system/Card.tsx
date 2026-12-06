@@ -7,6 +7,7 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   noPadding?: boolean;
+  centeredTitle?: boolean;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -16,11 +17,12 @@ export const Card: React.FC<CardProps> = ({
   isCollapsed = false,
   onToggleCollapse,
   noPadding = false,
+  centeredTitle = false,
   className = '',
   ...props
 }) => {
   const contentId = useId();
-  const paddingClass = noPadding ? '' : TOKENS.spacing.paddingCard;
+  const paddingClass = noPadding ? '' : centeredTitle ? TOKENS.card.slim : TOKENS.spacing.paddingCard;
   const cardClasses = `${TOKENS.borders.thin} ${TOKENS.colors.border} ${TOKENS.colors.surface} ${TOKENS.borders.rounded} ${paddingClass} transition-all duration-200 ${TOKENS.colors.cardHover} ${className}`;
   const collapsible = isCollapsible && Boolean(onToggleCollapse);
   const showContent = !collapsible || !isCollapsed;
@@ -34,9 +36,9 @@ export const Card: React.FC<CardProps> = ({
           onClick={onToggleCollapse}
           aria-expanded={!isCollapsed}
           aria-controls={showContent ? contentId : undefined}
-          className={`${TOKENS.card.toggle} ${headerSpacing}`}
+          className={`${TOKENS.card.toggle} ${centeredTitle ? TOKENS.card.toggleCentered : TOKENS.card.toggleSpread} ${headerSpacing}`}
         >
-          <span className={TOKENS.typography.label}>{title}</span>
+          <span className={centeredTitle ? TOKENS.card.titleLarge : TOKENS.typography.label}>{title}</span>
           <svg
             aria-hidden="true"
             viewBox="0 0 20 20"
@@ -52,7 +54,11 @@ export const Card: React.FC<CardProps> = ({
           </div>
         )
       )}
-      {showContent && <div id={contentId}>{children}</div>}
+      {showContent && (
+        <div id={contentId} className={centeredTitle ? TOKENS.card.slimBody : ''}>
+          {children}
+        </div>
+      )}
     </div>
   );
 };

@@ -32,7 +32,14 @@ export interface LedgerFilters {
 
 export const EMPTY_FILTERS: LedgerFilters = { q: '', from: '', to: '', categoryId: '', entryType: '', status: '' };
 
-export const LEDGER_PAGE_SIZE = 50;
+export const LEDGER_PAGE_SIZE = 20;
+
+export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+
+export function readPageSize(raw: string | null): number {
+  const size = Number(raw);
+  return (PAGE_SIZE_OPTIONS as readonly number[]).includes(size) ? size : LEDGER_PAGE_SIZE;
+}
 
 export function filterError(filters: LedgerFilters): string | null {
   if (filters.from && !isValidISODate(filters.from)) return 'Data inicial inválida.';
@@ -52,8 +59,14 @@ export function activeFilterCount(filters: LedgerFilters): number {
   return range + others;
 }
 
-export function ledgerQuery(filters: LedgerFilters, offset: number, includeDeleted: boolean, openOnly = false): string {
-  const params = new URLSearchParams({ limit: String(LEDGER_PAGE_SIZE), offset: String(offset) });
+export function ledgerQuery(
+  filters: LedgerFilters,
+  offset: number,
+  includeDeleted: boolean,
+  openOnly = false,
+  pageSize = LEDGER_PAGE_SIZE,
+): string {
+  const params = new URLSearchParams({ limit: String(pageSize), offset: String(offset) });
   if (openOnly) {
     params.set('payment', 'open');
     params.set('order', 'oldest');

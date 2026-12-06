@@ -7,6 +7,7 @@ import {
   filterError,
   hasFilters,
   ledgerQuery,
+  readPageSize,
   pageSummary,
   type AuditedEntryView,
 } from './ledger';
@@ -115,13 +116,25 @@ describe('auditTrail', () => {
   });
 });
 
+describe('readPageSize', () => {
+  it('keeps a saved size from the list', () => {
+    expect(readPageSize('50')).toBe(50);
+  });
+
+  it('falls back to the default for anything else', () => {
+    expect(readPageSize(null)).toBe(20);
+    expect(readPageSize('37')).toBe(20);
+    expect(readPageSize('1000')).toBe(20);
+  });
+});
+
 describe('ledgerQuery', () => {
   it('sends only the page with no filters', () => {
-    expect(ledgerQuery(EMPTY_FILTERS, 0, false)).toBe('/ledgers?limit=50&offset=0');
+    expect(ledgerQuery(EMPTY_FILTERS, 0, false)).toBe('/ledgers?limit=20&offset=0');
   });
 
   it('asks for open entries, oldest first, in the open view', () => {
-    expect(ledgerQuery(EMPTY_FILTERS, 0, false, true)).toBe('/ledgers?limit=50&offset=0&payment=open&order=oldest');
+    expect(ledgerQuery(EMPTY_FILTERS, 0, false, true)).toBe('/ledgers?limit=20&offset=0&payment=open&order=oldest');
   });
 
   it('sends every filter, trims the search and asks for deleted entries in the detail view', () => {
@@ -129,6 +142,8 @@ describe('ledgerQuery', () => {
       { q: '  pão & leite ', from: '2026-03-01', to: '2026-03-31', categoryId: 'c1', entryType: 'outflow', status: 'approved' },
       50,
       true,
+      false,
+      50,
     );
     const params = new URLSearchParams(query.split('?')[1]);
     expect(Object.fromEntries(params)).toEqual({

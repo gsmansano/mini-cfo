@@ -15,10 +15,11 @@ import { useCategories } from '@/hooks/useCategories';
 import { useLedger } from '@/hooks/useLedger';
 import { useLedgerActions } from '@/hooks/useLedgerActions';
 import { describeError } from '@/lib/errors';
-import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, type LedgerFilters as Filters } from '@/lib/ledger';
+import { activeFilterCount, EMPTY_FILTERS, hasFilters, LEDGER_PAGE_SIZE, pageSummary, readPageSize, type LedgerFilters as Filters } from '@/lib/ledger';
 
 const DETAILS_KEY = 'ledger-details';
 const OPEN_KEY = 'ledger-open';
+const PAGE_SIZE_KEY = 'ledger-page-size';
 
 export function LedgerScreen() {
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
@@ -27,8 +28,15 @@ export function LedgerScreen() {
   const [openOnly, setOpenOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [seriesView, setSeriesView] = useState(false);
+  const [pageSize, setPageSize] = useState(LEDGER_PAGE_SIZE);
   const { categories, isLoading: categoriesLoading } = useCategories();
-  const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(filters, offset, showDetails, openOnly);
+  const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(
+    filters,
+    offset,
+    showDetails,
+    openOnly,
+    pageSize,
+  );
   const { notice, setNotice, editingId, setEditingId, handleUpdate, handleDelete, handleMarkPaid } = useLedgerActions({
     updateEntry,
     deleteEntry,
@@ -37,6 +45,7 @@ export function LedgerScreen() {
 
   useEffect(() => {
     setShowDetails(localStorage.getItem(DETAILS_KEY) === 'on');
+    setPageSize(readPageSize(localStorage.getItem(PAGE_SIZE_KEY)));
     const openFromLink = new URLSearchParams(window.location.search).get('view') === 'open';
     if (openFromLink) localStorage.setItem(OPEN_KEY, 'on');
     setOpenOnly(openFromLink || localStorage.getItem(OPEN_KEY) === 'on');
@@ -72,6 +81,13 @@ export function LedgerScreen() {
     setFilters(next);
   };
 
+  const changePageSize = (size: number) => {
+    setEditingId(null);
+    setOffset(Math.floor(offset / size) * size);
+    setPageSize(size);
+    localStorage.setItem(PAGE_SIZE_KEY, String(size));
+  };
+
   const goTo = (nextOffset: number) => {
     setEditingId(null);
     setOffset(Math.max(0, nextOffset));
@@ -81,9 +97,9 @@ export function LedgerScreen() {
 
   useEffect(() => {
     if (page && page.items.length === 0 && page.total > 0 && offset > 0) {
-      setOffset(Math.max(0, Math.floor((page.total - 1) / LEDGER_PAGE_SIZE) * LEDGER_PAGE_SIZE));
+      setOffset(Math.max(0, Math.floor((page.total - 1) / pageSize) * pageSize));
     }
-  }, [page, offset]);
+  }, [page, offset, pageSize]);
 
   const body = () => {
     if (error) {
@@ -183,6 +199,7 @@ export function LedgerScreen() {
           <Card
             title={activeFilters > 0 ? `Filtros (${activeFilters})` : 'Filtros'}
             isCollapsible
+            centeredTitle
             isCollapsed={!filtersOpen}
             onToggleCollapse={() => setFiltersOpen((open) => !open)}
           >
@@ -196,7 +213,15 @@ export function LedgerScreen() {
               <p className={`${TOKENS.typography.caption} ${TOKENS.colors.textMuted} ${TOKENS.ledger.summary}`}>{pageSummary(page, items.length)}</p>
             )}
             {body()}
-            <LedgerPager offset={offset} shown={items.length} total={page?.total ?? 0} isLoading={isLoading} onGoTo={goTo} />
+            <LedgerPager
+              offset={offset}
+              shown={items.length}
+              total={page?.total ?? 0}
+              isLoading={isLoading}
+              pageSize={pageSize}
+              onGoTo={goTo}
+              onPageSizeChange={changePageSize}
+            />
           </Card>
         </div>
       )}

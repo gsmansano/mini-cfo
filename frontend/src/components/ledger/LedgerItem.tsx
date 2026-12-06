@@ -82,29 +82,31 @@ export function LedgerItem({
     <li className={`${TOKENS.ledger.row} ${isDeleted ? TOKENS.ledger.rowDeleted : ''}`}>
       <div className={TOKENS.ledger.line}>
         {showDate && <span className={TOKENS.ledger.date}>{formatDate(entry.competence_date)}</span>}
-        <span className={`${TOKENS.typography.body} ${TOKENS.ledger.description} ${struck}`} title={entry.description}>
-          {entry.description}
-        </span>
+        <div className={TOKENS.ledger.main}>
+          <span className={`${TOKENS.typography.body} ${TOKENS.ledger.description} ${struck}`} title={entry.description}>
+            {entry.description}
+          </span>
+          <span className={TOKENS.ledger.narrowLine}>
+            {showDate && <span>{formatDate(entry.competence_date).slice(0, 5)}</span>}
+            {isDeleted ? <span className={TOKENS.ledger.deletedTag}>Excluído</span> : <EntryIcons entry={entry} />}
+          </span>
+        </div>
         <span className={TOKENS.ledger.meta} title={meta}>
           {meta}
         </span>
-        <span className={TOKENS.ledger.spacer} />
-        {isDeleted ? (
-          <span className={TOKENS.ledger.deletedTag}>Excluído</span>
-        ) : (
-          <>
-            <span className={TOKENS.ledger.tagsWide}>
+        <span className={TOKENS.ledger.tagsWide}>
+          {isDeleted ? (
+            <span className={TOKENS.ledger.deletedTag}>Excluído</span>
+          ) : (
+            <>
               <SeriesTag entry={entry} />
               <PaymentTag entry={entry} />
               <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
                 {STATUS_LABELS[entry.approval_status]}
               </span>
-            </span>
-            <span className={TOKENS.ledger.tagsNarrow}>
-              <EntryIcons entry={entry} />
-            </span>
-          </>
-        )}
+            </>
+          )}
+        </span>
         <span className={`${entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow} ${struck}`}>
           {formatSignedMoney(entry.total, entry.entry_type)}
         </span>
