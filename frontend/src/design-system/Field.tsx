@@ -38,7 +38,6 @@ export const Field: React.FC<FieldProps> = ({ label, hint, error, required = fal
       <div className={`${TOKENS.forms.field} ${className}`}>
         <label htmlFor={controlId} className={TOKENS.forms.label}>
           {label}
-          {required && <span aria-hidden="true"> *</span>}
         </label>
         {children}
         {error ? (

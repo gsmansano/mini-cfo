@@ -308,12 +308,12 @@ export function QuickEntryForm({
     ? 'Carregando categorias...'
     : categoryGroups.length === 0
       ? 'Nenhuma categoria disponível'
-      : 'Escolha uma categoria';
+      : 'Escolha ou digite para buscar';
 
   return (
     <form onSubmit={submit} noValidate className={TOKENS.entry.form}>
       <div className={title ? TOKENS.entry.formHeader : TOKENS.entry.formHeaderEnd}>
-        {title && <span className={TOKENS.typography.label}>{title}</span>}
+        {title && <h2 className={TOKENS.entry.formTitle}>{title}</h2>}
         <EntryTypeToggle value={state.entryType} onChange={changeType} disabled={isSaving} />
       </div>
 
@@ -417,11 +417,18 @@ export function QuickEntryForm({
             onClose={() => changeSchedule(null)}
           />
         ) : (
-          <div className={TOKENS.entry.dateOptions}>
-            <Button type="button" variant="outline" size="sm" onClick={() => changeSchedule(emptySchedule())} disabled={isSaving}>
-              {scheduleToggleLabel(state.entryType)}
-            </Button>
-          </div>
+          <button
+            type="button"
+            className={TOKENS.schedule.closed}
+            aria-expanded={false}
+            onClick={() => changeSchedule(emptySchedule())}
+            disabled={isSaving}
+          >
+            <span>{scheduleToggleLabel(state.entryType)}</span>
+            <span aria-hidden="true" className={TOKENS.schedule.closedSign}>
+              +
+            </span>
+          </button>
         ))}
 
       {duplicate && (

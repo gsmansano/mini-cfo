@@ -142,6 +142,9 @@ export function ScheduleFields({
             )}
           </div>
 
+          <p className={TOKENS.schedule.linesHint}>
+            Datas e valores de cada parcela podem ser mudados: digite por cima ou toque no calendário ao lado da data.
+          </p>
           <div className={TOKENS.schedule.lines}>
             {state.lines.map((line, index) => (
               <div key={line.key} className={TOKENS.schedule.lineRow}>

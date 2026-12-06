@@ -6,7 +6,7 @@ import { useApi } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
 import { useNewEntry } from './useNewEntry';
 
-const RECENT_LIMIT = 5;
+const RECENT_LIMIT = 20;
 
 export function useMyEntries() {
   const request = useApi();

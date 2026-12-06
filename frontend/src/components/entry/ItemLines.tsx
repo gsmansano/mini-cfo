@@ -3,6 +3,7 @@
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { Input } from '@/design-system/Input';
+import { SearchSelect } from '@/design-system/SearchSelect';
 import { Select, type SelectGroup } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES, type ExpenseType } from '@/lib/entries';
@@ -63,16 +64,29 @@ export function ItemLines({
           <Field
             label={several ? `Categoria do item ${index + 1}` : 'Categoria'}
             error={errors?.[item.key]?.categoryId}
+            className={typed ? TOKENS.entry.lineCategoryTyped : ''}
             required
           >
-            <Select
+            <SearchSelect
               value={item.categoryId}
               placeholder={categoryPlaceholder}
               groups={categoryGroups}
-              onChange={(event) => onChange(item.key, { categoryId: event.target.value })}
+              emptyText="Nenhuma categoria com esse nome."
+              onChange={(categoryId) => onChange(item.key, { categoryId })}
               disabled={disabled || categoriesDisabled}
             />
           </Field>
+          {typed && (
+            <Field label="Tipo de despesa">
+              <Select
+                value={item.expenseType}
+                placeholder="Tipo"
+                options={EXPENSE_TYPE_OPTIONS}
+                onChange={(event) => onChange(item.key, { expenseType: event.target.value as ExpenseType })}
+                disabled={disabled || !item.categoryId}
+              />
+            </Field>
+          )}
           <Field label="Valor (R$)" error={errors?.[item.key]?.amount} required>
             <Input
               type="text"
@@ -84,17 +98,6 @@ export function ItemLines({
               disabled={disabled}
             />
           </Field>
-          {typed && (
-            <Field label="Tipo" className={TOKENS.entry.lineType}>
-              <Select
-                value={item.expenseType}
-                placeholder="Tipo"
-                options={EXPENSE_TYPE_OPTIONS}
-                onChange={(event) => onChange(item.key, { expenseType: event.target.value as ExpenseType })}
-                disabled={disabled || !item.categoryId}
-              />
-            </Field>
-          )}
           {several && (
             <Button
               type="button"
