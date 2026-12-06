@@ -152,12 +152,29 @@ Table entry_series_occurrences {
 // 2. DIMENSIONS & SATELLITES (Agnostic Tree)
 // =====================================================
 
+Table category_groups {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  name varchar [not null] // 'Faturamento', 'Contas da casa', 'Despesas Fixas'; unique among live groups per business and direction, ignoring case, accents and spaces (app.normalize_name)
+  direction varchar [not null] // 'inflow', 'outflow': a group holds one kind of category
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+  deleted_at timestamptz // soft delete, only when the group has no live categories
+  deleted_by_user_id uuid [ref: > users.id]
+
+  Indexes {
+    (business_id, id, direction) [unique]
+  }
+}
+
 Table financial_categories {
   id uuid [pk, default: `gen_random_uuid()`]
   business_id uuid [not null, ref: > businesses.id]
-  name varchar [not null] // 'Vacinas', 'Medicamentos', 'Salários', 'Aluguel'
-  direction varchar [not null] // 'inflow', 'outflow' (check constraint)
-  macro_group varchar [not null] // the category's group, e.g. 'Faturamento', 'Custos Variáveis', 'Despesas Fixas'
+  name varchar [not null] // 'Vacinas', 'Medicamentos', 'Salários', 'Aluguel'; unique among live categories per business and direction, ignoring case, accents and spaces
+  direction varchar [not null] // 'inflow', 'outflow' (check constraint); fixed after creation
+  group_id uuid [not null, ref: > category_groups.id, note: 'composite FK (business_id, group_id, direction) -> category_groups (business_id, id, direction): same business and kind']
   expense_type varchar // default type for new entries: 'fixed', 'variable', 'exceptional' on outflow categories (required), null on inflow ones
   
   // Auditing

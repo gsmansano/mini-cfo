@@ -7,7 +7,7 @@ Rules for tenancy headers, staging and pagination live in `ARCHITECTURE.md`. Thi
 | Role | Create entries | Edit or delete entries | Review entries | Analytics, calendar, ledger list |
 |---|---|---|---|---|
 | owner (dono) | yes, starts `approved` | any entry of the business; edits stay `approved` | yes | yes |
-| staff (operador) | yes, starts `pending`; installments yes, recurring entries no (`403`) | only their own `pending` entries | no | `403` [built: `/metrics`, `/calendar/totals`, `GET /ledgers`, `GET /ledgers/pending`, review and `/series`] |
+| staff (operador) | yes, starts `pending`; installments yes, recurring entries no (`403`) | only their own `pending` entries | no | `403` [built: `/metrics`, `/calendar/totals`, `GET /ledgers`, `GET /ledgers/pending`, review, `/series`, category writes, `/categories/manage` and `/category-groups`] |
 | viewer (deferred) | no | no | no | read only |
 
 Every permission applies only inside the caller's business. Review moves `pending` to `approved` or `rejected`, once, and only for the version the owner saw (the request carries `updated_at`; a mismatch returns 409). Staff never change an approved entry; there is no auto-approve. Deletes are soft (`deleted_at`, `deleted_by_user_id`). Every update writes the old values to `ledger_entry_history` through a trigger. Edit (`PATCH /ledgers/:id`) and soft delete (`DELETE /ledgers/:id`) carry `updated_at` like review. [built]
@@ -46,6 +46,14 @@ Not built: runway (needs a starting balance), average per hour (BACKLOG HRS-01).
 - `PATCH /series/:id` (owner, recurring only, version-checked) changes the template and rewrites future open occurrences (dated today or later) that were not edited by hand; paid, past and hand-edited ones stay. An owner edit of an occurrence (`PATCH /ledgers/:id`) marks it edited.
 - `POST /series/:id/end` (owner, `end_date`, version-checked) stops generation and soft-deletes the open occurrences after that date; an ended series cannot change again (409).
 - `GET /series` lists the business's series with paid and open counts, the next open date and the open total; entry lists carry `series: { id, kind, index, count }` (`count` only for installments).
+
+## 2c. Categories and groups [built 2026-12-05]
+- Groups live in `category_groups` (one kind per group, `direction`); every category has a required `group_id`. A composite foreign key on `(business_id, group_id, direction)` keeps a category in a group of its own business and kind. Live names are unique per business and kind, ignoring case, accents and extra spaces (`app.normalize_name`, an immutable twin of `app.normalize_description`). Migration `20261207000000_category_groups.sql`.
+- `GET /categories` (any role) returns live, approved categories with `group_id` and `group_name`. Owner only: `GET /categories/manage` (groups with their live categories, plus deleted categories with `group_deleted`), `POST /categories`, `PATCH /categories/:id`, `DELETE /categories/:id`, `POST /categories/:id/restore`, `POST /category-groups`, `PATCH /category-groups/:id` (rename), `DELETE /category-groups/:id`. Changes carry `updated_at` (409 `changed` on a mismatch); a taken name is 409 `name_taken`.
+- A category's kind never changes; it moves only to a group of the same kind (400 `group_kind`). Expense categories need a type; income categories refuse one (`core/finance/categories.ts`). Owner-created categories start `approved`.
+- Delete is soft. A category is refused (409 `in_use`, with `recurring_count`, `open_count`, `pending_count`) while an open-ended recurring entry that is not ended, an unpaid non-rejected entry, or a paid pending entry uses it; past paid entries never block. A group is deleted only when it has no live categories (409 `not_empty`). Restore puts a category back in its group, or asks for another (409 `group_deleted`) when that group was deleted.
+- Edits of an entry or recurring template may keep a deleted category already on it; new items may pick only live categories (`checkCategories` with the kept ids).
+- Dashboard "by group" groups by `group_id` and shows the name.
 
 ## 3. Counting Rule
 Only rows with `approval_status = 'approved'` and `deleted_at IS NULL` count. [built in `db/metrics.ts`]
