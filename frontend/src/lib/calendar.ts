@@ -1,4 +1,4 @@
-import { isValidISODate, toCents } from './format';
+import { toCents } from './format';
 
 export interface PeriodTotals {
   period: string;
@@ -33,8 +33,6 @@ export interface TotalsCents {
   entryCount: number;
   openCount: number;
 }
-
-export const WEEKDAY_INITIALS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
 export const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -163,8 +161,4 @@ export function dayTitle(iso: string): string {
 
 export function openLabel(count: number): string {
   return count === 1 ? '1 em aberto' : `${count} em aberto`;
-}
-
-export function isCalendarDate(value: string): boolean {
-  return isValidISODate(value) && value >= `${FIRST_YEAR}-01-01` && value <= `${LAST_YEAR}-12-31`;
 }

@@ -21,7 +21,6 @@ Colours are CSS variables (RGB triples) in `frontend/src/app/globals.css`, one b
 | `ink` | `#061e1e` | `#e1f9f9` | text |
 | `muted` | `#3f6063` | `#93b4b6` | hints, dates, captions |
 | `primary` / `on-primary` | `#61afb3` / `#061e1e` | `#4c9a9e` / `#041010` | primary button |
-| `accent` | `#c39783` | `#7c503c` | terracotta accent |
 | `selected` / `on-selected` | `#163a3c` / `#ffffff` | `#d5eeee` / `#061e1e` | "on" toggles, selected day |
 | `inflow` / `outflow` | `#065f46` / `#be123c` | `#34d399` / `#fb7185` | money in and out as text |
 | `side`, `side-ink`, `side-muted`, `side-active`, `side-line` | dark teal `#163a3c` with light text | same as `panel`, `ink`, `muted`, `hover`, `line` | sidebar and phone top bar |

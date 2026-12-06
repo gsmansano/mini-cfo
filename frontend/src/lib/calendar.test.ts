@@ -4,7 +4,6 @@ import {
   addMonths,
   dayTitle,
   gridRange,
-  isCalendarDate,
   monthDays,
   monthGrid,
   monthOf,
@@ -84,13 +83,6 @@ describe('labels and helpers', () => {
     const map = totalsByPeriod([{ period: '2026-06-01', inflow: '150.15', outflow: '30.00', entry_count: 3, open_count: 2 }]);
     expect(map.get('2026-06-01')).toEqual({ inflow: 15015, outflow: 3000, entryCount: 3, openCount: 2 });
     expect(map.get('2026-06-02')).toBeUndefined();
-  });
-
-  it('accepts only real dates within the supported years', () => {
-    expect(isCalendarDate('2026-02-28')).toBe(true);
-    expect(isCalendarDate('2026-02-30')).toBe(false);
-    expect(isCalendarDate('1999-12-31')).toBe(false);
-    expect(isCalendarDate('')).toBe(false);
   });
 });
 

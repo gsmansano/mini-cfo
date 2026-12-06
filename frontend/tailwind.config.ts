@@ -21,7 +21,6 @@ const config: Config = {
         'muted': 'rgb(var(--c-muted) / <alpha-value>)',
         'primary': 'rgb(var(--c-primary) / <alpha-value>)',
         'on-primary': 'rgb(var(--c-on-primary) / <alpha-value>)',
-        'accent': 'rgb(var(--c-accent) / <alpha-value>)',
         'selected': 'rgb(var(--c-selected) / <alpha-value>)',
         'on-selected': 'rgb(var(--c-on-selected) / <alpha-value>)',
         'inflow': 'rgb(var(--c-inflow) / <alpha-value>)',
