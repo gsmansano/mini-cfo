@@ -7,12 +7,12 @@ describe('navItemsFor', () => {
   });
 
   it('gives the owner every screen', () => {
-    expect(navItemsFor('owner').map((item) => item.href)).toEqual(['/entry', '/review', '/calendar', '/ledger', '/dashboard']);
+    expect(navItemsFor('owner').map((item) => item.href)).toEqual(['/entry', '/review', '/calendar', '/ledger', '/dashboard', '/settings']);
   });
 });
 
 describe('canAccess', () => {
-  it.each(['/review', '/ledger', '/dashboard', '/ledger/123', '/unknown'])('blocks staff from %s', (path) => {
+  it.each(['/review', '/ledger', '/dashboard', '/settings', '/ledger/123', '/unknown'])('blocks staff from %s', (path) => {
     expect(canAccess('staff', path)).toBe(false);
   });
 

@@ -53,6 +53,7 @@ import {
   type ScheduleErrors,
   type ScheduleState,
 } from '@/lib/schedule';
+import { keptCategoryOptions } from '@/lib/categories';
 import { useRole } from '@/state/role';
 
 export interface EntryCategory extends CategoryOption {
@@ -123,7 +124,12 @@ export function QuickEntryForm({
     [editing],
   );
   const paymentOptions = useMemo(() => paymentMethods.map((method) => ({ value: method, label: method })), [paymentMethods]);
-  const categoryGroups = useMemo(() => groupCategories(categories, state.entryType), [categories, state.entryType]);
+  const categoryGroups = useMemo(() => {
+    const groups = groupCategories(categories, state.entryType);
+    if (!editing || editing.entry_type !== state.entryType) return groups;
+    const kept = keptCategoryOptions(editing.items, new Set(categories.map((category) => category.id.toLowerCase())));
+    return kept.length > 0 ? [...groups, { label: 'Excluídas', options: kept }] : groups;
+  }, [categories, state.entryType, editing]);
   const split = isSplitPayment(state);
   const balance = balanceMessage(paymentBalance(state));
   const totalCents = useMemo(() => itemsTotal(state.items), [state.items]);
