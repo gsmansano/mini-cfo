@@ -36,6 +36,8 @@ export interface TotalsCents {
 
 export const WEEKDAY_INITIALS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
+export const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
 export const MONTH_NAMES = [
   'Janeiro',
   'Fevereiro',
@@ -108,6 +110,18 @@ export function monthGrid(month: string): GridDay[] {
     days.push({ date: toISO(cursor), day: cursor.getUTCDate(), inMonth: cursor.getUTCMonth() === monthIndex });
   }
   return days;
+}
+
+export interface StripDay {
+  date: string;
+  day: number;
+  weekday: string;
+}
+
+export function monthDays(month: string): StripDay[] {
+  return monthGrid(month)
+    .filter((cell) => cell.inMonth)
+    .map((cell) => ({ date: cell.date, day: cell.day, weekday: WEEKDAY_SHORT[toUTC(cell.date).getUTCDay()] }));
 }
 
 export function gridRange(month: string): CalendarRange {

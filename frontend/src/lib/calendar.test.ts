@@ -5,6 +5,7 @@ import {
   dayTitle,
   gridRange,
   isCalendarDate,
+  monthDays,
   monthGrid,
   monthOf,
   monthParts,
@@ -90,5 +91,14 @@ describe('labels and helpers', () => {
     expect(isCalendarDate('2026-02-30')).toBe(false);
     expect(isCalendarDate('1999-12-31')).toBe(false);
     expect(isCalendarDate('')).toBe(false);
+  });
+});
+
+describe('monthDays', () => {
+  it('lists only the days of the month with a short weekday', () => {
+    const days = monthDays('2026-12');
+    expect(days).toHaveLength(31);
+    expect(days[0]).toEqual({ date: '2026-12-01', day: 1, weekday: 'Ter' });
+    expect(days[30]).toEqual({ date: '2026-12-31', day: 31, weekday: 'Qui' });
   });
 });

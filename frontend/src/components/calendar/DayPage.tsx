@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
-import { DateInput } from '@/design-system/DateInput';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
@@ -14,7 +13,7 @@ import { useCalendarTotals } from '@/hooks/useCalendarTotals';
 import { useLedger } from '@/hooks/useLedger';
 import { useLedgerActions } from '@/hooks/useLedgerActions';
 import { useNewEntry } from '@/hooks/useNewEntry';
-import { addDays, dayTitle, EMPTY_TOTALS, isCalendarDate, openLabel, totalsByPeriod } from '@/lib/calendar';
+import { addDays, dayTitle, EMPTY_TOTALS, openLabel, totalsByPeriod } from '@/lib/calendar';
 import type { EntryPayload } from '@/lib/entries';
 import { payloadTotalCents } from '@/lib/entryForm';
 import { savedVerb } from '@/lib/schedule';
@@ -24,16 +23,15 @@ import { EMPTY_FILTERS } from '@/lib/ledger';
 
 interface DayPageProps {
   day: string;
-  today: string;
   categories: EntryCategory[];
   categoriesLoading: boolean;
   onDayChange: (day: string) => void;
   onChanged: () => Promise<void>;
 }
 
-export function DayPage({ day, today, categories, categoriesLoading, onDayChange, onChanged }: DayPageProps) {
+export function DayPage({ day, categories, categoriesLoading, onDayChange, onChanged }: DayPageProps) {
   const [offset, setOffset] = useState(0);
-  const [picked, setPicked] = useState(day);
+  const [adding, setAdding] = useState(false);
   const { page, error, isLoading, refetch, updateEntry, deleteEntry, markPaid } = useLedger(
     { ...EMPTY_FILTERS, from: day, to: day },
     offset,
@@ -52,11 +50,6 @@ export function DayPage({ day, today, categories, categoriesLoading, onDayChange
   const { findDuplicates, createEntry } = useNewEntry();
   const items = page?.items ?? [];
   const hasPending = items.some((entry) => entry.approval_status === 'pending');
-
-  const pick = (value: string) => {
-    setPicked(value);
-    if (isCalendarDate(value)) onDayChange(value);
-  };
 
   const handleCreate = async (payload: EntryPayload) => {
     setNotice(null);
@@ -126,17 +119,6 @@ export function DayPage({ day, today, categories, categoriesLoading, onDayChange
             <Button type="button" variant="outline" aria-label="Próximo dia" title="Próximo dia" className={TOKENS.calendar.arrow} onClick={() => onDayChange(addDays(day, 1))}>
               <NavIcon name="expand" />
             </Button>
-            <Button type="button" variant="outline" className={TOKENS.calendar.todayButton} onClick={() => onDayChange(today)} disabled={day === today}>
-              Hoje
-            </Button>
-            <DateInput
-              aria-label="Ir para a data"
-              value={picked}
-              min="2000-01-01"
-              max="2099-12-31"
-              onChange={(value) => pick(value)}
-              className={TOKENS.calendar.picker}
-            />
           </div>
         </div>
 
@@ -156,17 +138,33 @@ export function DayPage({ day, today, categories, categoriesLoading, onDayChange
         </div>
 
         <div className={TOKENS.calendar.addLine}>
-          <QuickEntryForm
-            categories={categories}
-            categoriesLoading={categoriesLoading}
-            editing={null}
-            day={day}
-            title="Novo lançamento neste dia"
-            onCreate={handleCreate}
-            onFindDuplicates={findDuplicates}
-            onUpdate={async () => undefined}
-            onCancelEdit={() => undefined}
-          />
+          {adding ? (
+            <>
+              <div className={TOKENS.calendar.addHeader}>
+                <Button type="button" variant="outline" size="compact" onClick={() => setAdding(false)}>
+                  Fechar
+                </Button>
+              </div>
+              <QuickEntryForm
+                categories={categories}
+                categoriesLoading={categoriesLoading}
+                editing={null}
+                day={day}
+                title="Novo lançamento neste dia"
+                onCreate={handleCreate}
+                onFindDuplicates={findDuplicates}
+                onUpdate={async () => undefined}
+                onCancelEdit={() => undefined}
+              />
+            </>
+          ) : (
+            <button type="button" className={TOKENS.schedule.closed} aria-expanded={false} onClick={() => setAdding(true)}>
+              <span>Novo lançamento neste dia</span>
+              <span aria-hidden="true" className={TOKENS.schedule.closedSign}>
+                +
+              </span>
+            </button>
+          )}
         </div>
       </Card>
     </div>

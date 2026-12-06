@@ -9,6 +9,7 @@ import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
 import { PaymentTag } from '@/components/entry/PaymentTag';
 import { SeriesTag } from '@/components/entry/SeriesTag';
+import { EntryIcons } from '@/components/entry/EntryIcons';
 import { itemsLabel, markPaidLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import { paymentDateLabel } from '@/lib/entryForm';
 import { formatDate, formatSignedMoney, isValidISODate, todayISO } from '@/lib/format';
@@ -92,10 +93,15 @@ export function LedgerItem({
           <span className={TOKENS.ledger.deletedTag}>Excluído</span>
         ) : (
           <>
-            <SeriesTag entry={entry} />
-            <PaymentTag entry={entry} />
-            <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
-              {STATUS_LABELS[entry.approval_status]}
+            <span className={TOKENS.ledger.tagsWide}>
+              <SeriesTag entry={entry} />
+              <PaymentTag entry={entry} />
+              <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>
+                {STATUS_LABELS[entry.approval_status]}
+              </span>
+            </span>
+            <span className={TOKENS.ledger.tagsNarrow}>
+              <EntryIcons entry={entry} />
             </span>
           </>
         )}
