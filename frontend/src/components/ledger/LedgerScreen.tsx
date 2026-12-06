@@ -106,7 +106,7 @@ export function LedgerScreen() {
       return (
         <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           <p>{describeError(error)}</p>
-          <Button type="button" variant="outline" size="sm" onClick={refetch} className="mt-2">
+          <Button type="button" variant="outline" size="sm" onClick={refetch} className={TOKENS.feedback.retry}>
             Tentar de novo
           </Button>
         </div>

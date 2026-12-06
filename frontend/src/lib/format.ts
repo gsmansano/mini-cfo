@@ -1,5 +1,10 @@
 export type EntryType = 'inflow' | 'outflow';
 
+export const FIRST_YEAR = 2000;
+export const LAST_YEAR = 2099;
+export const MIN_DATE = `${FIRST_YEAR}-01-01`;
+export const MAX_DATE = `${LAST_YEAR}-12-31`;
+
 const MAX_INTEGER_DIGITS = 13;
 
 const currency = new Intl.NumberFormat('pt-BR', {

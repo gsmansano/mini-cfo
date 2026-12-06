@@ -1,4 +1,4 @@
-import { toCents } from './format';
+import { FIRST_YEAR, LAST_YEAR, toCents } from './format';
 
 export interface PeriodTotals {
   period: string;
@@ -50,9 +50,6 @@ export const MONTH_NAMES = [
   'Novembro',
   'Dezembro',
 ];
-
-export const FIRST_YEAR = 2000;
-export const LAST_YEAR = 2099;
 
 export const EMPTY_TOTALS: TotalsCents = { inflow: 0, outflow: 0, entryCount: 0, openCount: 0 };
 

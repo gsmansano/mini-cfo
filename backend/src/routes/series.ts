@@ -1,5 +1,4 @@
-import { Context, Hono, Next } from 'hono';
-import { z } from 'zod';
+import { Context, Hono } from 'hono';
 import {
   fetchSeriesList,
   fetchSeriesSummary,
@@ -12,7 +11,8 @@ import {
   type SeriesSummary,
   previewOpenOccurrenceFees,
 } from '../db/series';
-import { canReviewEntries } from '../core/finance/permissions';
+import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { centsToDecimal, toCents } from '../core/finance/entry_group';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
@@ -25,13 +25,6 @@ import { endSeriesSchema, updateSeriesSchema, type EndSeriesInput, type UpdateSe
 export const seriesRoute = new Hono();
 
 type User = { userId: string; role: string; businessId: string };
-
-const ownerOnly = async (c: Context, next: Next) => {
-  if (!canReviewEntries(c.get('user').role)) {
-    return c.json(createError('FORBIDDEN', 'Only the owner can do this'), 403);
-  }
-  await next();
-};
 
 seriesRoute.use('*', ownerOnly);
 
@@ -67,7 +60,7 @@ async function checkSeriesChange(
   user: User,
   version: string
 ): Promise<{ ok: true; series: LockedSeries; id: string } | { ok: false; failure: Failure }> {
-  if (!z.guid().safeParse(id).success || !id) {
+  if (!isId(id)) {
     return { ok: false, failure: seriesNotFound() };
   }
   const series = await lockSeries(user.businessId, id, version);

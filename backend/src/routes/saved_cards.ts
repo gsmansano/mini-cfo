@@ -1,5 +1,5 @@
 import { Context, Hono } from 'hono';
-import { z } from 'zod';
+import { isOwner } from '../core/finance/permissions';
 import {
   fetchSavedCard,
   fetchSavedCards,
@@ -11,6 +11,7 @@ import {
 import { isUniqueViolation } from '../db/categories';
 import { collapseSpaces } from '../core/finance/categories';
 import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import type { Failure } from './entry_checks';
@@ -24,7 +25,6 @@ import {
 
 export const savedCardsRoute = new Hono();
 
-const isId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
 
 const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
@@ -85,7 +85,7 @@ savedCardsRoute.get('/', async (c) => {
   const live = cards.filter((card) => card.deleted_at === null);
   return c.json({
     cards: live,
-    deleted: user.role === 'owner' ? cards.filter((card) => card.deleted_at !== null) : [],
+    deleted: isOwner(user.role) ? cards.filter((card) => card.deleted_at !== null) : [],
   });
 });
 

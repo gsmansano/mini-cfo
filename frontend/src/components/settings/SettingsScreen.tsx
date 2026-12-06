@@ -64,7 +64,7 @@ function CategoriesSettings() {
       {manage.error ? (
         <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           <p>{describeError(manage.error)}</p>
-          <Button type="button" variant="outline" size="sm" onClick={manage.refetch} className="mt-2">
+          <Button type="button" variant="outline" size="sm" onClick={manage.refetch} className={TOKENS.feedback.retry}>
             Tentar de novo
           </Button>
         </div>

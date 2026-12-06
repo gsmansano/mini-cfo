@@ -3,7 +3,9 @@ import {
   formatCents,
   formatCentsInput,
   formatDate,
+  FIRST_YEAR,
   isValidISODate,
+  LAST_YEAR,
   parseMoneyInput,
   toCents,
   type EntryType,
@@ -23,8 +25,6 @@ import {
 export const MAX_DESCRIPTION_LENGTH = 255;
 export const MAX_ITEM_LINES = 20;
 export const MAX_PAYMENT_LINES = 10;
-const MIN_YEAR = 2000;
-const MAX_YEAR = 2099;
 
 export interface ItemLine {
   key: string;
@@ -332,7 +332,7 @@ function paymentPayload(line: PaymentLine, cents: number, entryType: EntryType):
 
 function isPlausibleDate(date: string): boolean {
   const year = Number(date.slice(0, 4));
-  return isValidISODate(date) && year >= MIN_YEAR && year <= MAX_YEAR;
+  return isValidISODate(date) && year >= FIRST_YEAR && year <= LAST_YEAR;
 }
 
 function paymentDateOf(state: EntryFormState): string | null {

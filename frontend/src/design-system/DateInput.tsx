@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
+import { MAX_DATE, MIN_DATE } from '@/lib/format';
 import { useFieldControl } from './Field';
 import { TOKENS } from './tokens';
 import { displayToISO, isoToDisplay, maskDateInput } from '@/lib/dateInput';
@@ -22,8 +23,8 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function DateInput({
   value,
   onChange,
-  min = '2000-01-01',
-  max = '2099-12-31',
+  min = MIN_DATE,
+  max = MAX_DATE,
   disabled,
   invalid,
   autoFocus,

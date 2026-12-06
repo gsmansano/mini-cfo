@@ -1,5 +1,4 @@
 import { Context, Hono } from 'hono';
-import { z } from 'zod';
 import {
   fetchCategories,
   fetchCategory,
@@ -16,6 +15,7 @@ import {
 } from '../db/categories';
 import { collapseSpaces, isCategoryInUse, resolveCategoryExpenseType, type Direction } from '../core/finance/categories';
 import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import type { Failure } from './entry_checks';
@@ -32,7 +32,6 @@ import {
 
 export const categoriesRoute = new Hono();
 
-const isId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
 
 const categoryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Category not found') });
 const groupNotFound = (): Failure => ({

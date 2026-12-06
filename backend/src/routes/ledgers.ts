@@ -1,5 +1,4 @@
-import { Context, Hono, Next } from 'hono';
-import { z } from 'zod';
+import { Context, Hono } from 'hono';
 import {
   insertEntryGroup,
   fetchEntryGroup,
@@ -15,7 +14,9 @@ import {
   GroupTarget,
   LockedGroup,
 } from '../db/entry_groups';
-import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
+import { determineInitialApprovalStatus, entryChangeAccess, isOwner } from '../core/finance/permissions';
+import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { centsToDecimal, itemPaymentMethod, samePayments } from '../core/finance/entry_group';
 import { storedFeeCents } from '../core/finance/card_fees';
 import { checkCategories, checkTotals, type Failure } from './entry_checks';
@@ -48,17 +49,7 @@ export const ledgersRoute = new Hono();
 
 type User = { userId: string; role: string; businessId: string };
 
-const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
 const entryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Entry not found') });
-
-const isGroupId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
-
-const ownerOnly = async (c: Context, next: Next) => {
-  if (!canReviewEntries(c.get('user').role)) {
-    return c.json(forbidden(), 403);
-  }
-  await next();
-};
 
 async function checkGroupChange(
   id: string | undefined,
@@ -66,7 +57,7 @@ async function checkGroupChange(
   version: string,
   mustBePending = false
 ): Promise<{ ok: true; locked: LockedGroup; target: GroupTarget } | { ok: false; failure: Failure }> {
-  if (!isGroupId(id)) {
+  if (!isId(id)) {
     return { ok: false, failure: entryNotFound() };
   }
   const locked = await lockEntryGroup(user.businessId, id, version);
@@ -159,7 +150,7 @@ ledgersRoute.post('/duplicates', validateBody(duplicateCheckSchema), async (c) =
   const input = c.get('validatedBody') as DuplicateCheckInput;
   const count = await countDuplicateGroups({
     businessId: user.businessId,
-    onlyCreatedBy: user.role === 'owner' ? null : user.userId,
+    onlyCreatedBy: isOwner(user.role) ? null : user.userId,
     entryType: input.entry_type,
     competenceDate: input.competence_date,
     description: input.description,
@@ -220,8 +211,8 @@ ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema
   const input = c.get('validatedBody') as ReviewEntryGroupInput;
 
   const id = c.req.param('id');
-  const plan = isGroupId(id) ? await lockPendingPlan(user.businessId, id, input.updated_at) : null;
-  if (plan && isGroupId(id)) {
+  const plan = isId(id) ? await lockPendingPlan(user.businessId, id, input.updated_at) : null;
+  if (plan && isId(id)) {
     if (!plan.versionMatches) {
       return c.json(
         createError('CONFLICT', 'Entry changed since it was loaded', {
@@ -312,7 +303,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
       return c.json(priced.failure.body, priced.failure.status);
     }
     const oldFee = storedFeeCents(check.locked.payments);
-    if (user.role === 'owner' && priced.feeCents !== oldFee && !input.confirm_fee_change) {
+    if (isOwner(user.role) && priced.feeCents !== oldFee && !input.confirm_fee_change) {
       return c.json(
         createError('CONFLICT', 'The card fee would change', {
           reason: 'fee_change',
@@ -334,7 +325,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     })),
     payments,
   });
-  if (user.role === 'owner') {
+  if (isOwner(user.role)) {
     await markOccurrenceEdited(user.businessId, check.target.groupId);
   }
   return respondWithGroup(c, check.target);

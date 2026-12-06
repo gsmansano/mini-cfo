@@ -54,7 +54,7 @@ export function RecentEntries({ role, entries, isLoading, hasError, editingId, o
     return (
       <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
         <p>Não foi possível carregar seus últimos lançamentos.</p>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry} className="mt-2">
+        <Button type="button" variant="outline" size="sm" onClick={onRetry} className={TOKENS.feedback.retry}>
           Tentar de novo
         </Button>
       </div>

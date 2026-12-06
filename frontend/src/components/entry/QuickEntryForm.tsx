@@ -426,8 +426,6 @@ export function QuickEntryForm({
           >
             <DateInput
               value={state.date}
-              min="2000-01-01"
-              max="2099-12-31"
               onChange={(value) => updateField('date', value)}
               disabled={isSaving}
             />
@@ -441,8 +439,6 @@ export function QuickEntryForm({
             >
               <DateInput
                 value={state.paymentDate}
-                min="2000-01-01"
-                max="2099-12-31"
                 onChange={(value) => updateField('paymentDate', value)}
                 disabled={isSaving}
               />

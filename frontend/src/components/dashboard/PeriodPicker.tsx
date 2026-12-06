@@ -4,7 +4,7 @@ import { Field } from '@/design-system/Field';
 import { DateInput } from '@/design-system/DateInput';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import { FIRST_YEAR, LAST_YEAR, MONTH_NAMES, yearOptions } from '@/lib/calendar';
+import { MONTH_NAMES, yearOptions } from '@/lib/calendar';
 import { PERIOD_OPTIONS, rangeError, type PeriodChoice, type PeriodSelection } from '@/lib/dashboard';
 
 interface PeriodPickerProps {
@@ -19,7 +19,6 @@ export function PeriodPicker({ selection, today, onChange, caption }: PeriodPick
   const years = yearOptions(today, selection.year).map((year) => ({ value: String(year), label: String(year) }));
   const months = MONTH_NAMES.map((name, index) => ({ value: String(index + 1), label: name }));
   const error = selection.choice === 'range' ? rangeError(selection.from, selection.to) : null;
-  const dateBounds = { min: `${FIRST_YEAR}-01-01`, max: `${LAST_YEAR}-12-31` };
 
   return (
     <div className={TOKENS.dashboard.periodRow}>
@@ -43,10 +42,10 @@ export function PeriodPicker({ selection, today, onChange, caption }: PeriodPick
       {selection.choice === 'range' && (
         <>
           <Field label="De" className={TOKENS.dashboard.periodPart}>
-            <DateInput value={selection.from} {...dateBounds} onChange={(value) => set({ from: value })} />
+            <DateInput value={selection.from} onChange={(value) => set({ from: value })} />
           </Field>
           <Field label="Até" error={error} className={TOKENS.dashboard.periodPart}>
-            <DateInput value={selection.to} {...dateBounds} onChange={(value) => set({ to: value })} />
+            <DateInput value={selection.to} onChange={(value) => set({ to: value })} />
           </Field>
         </>
       )}
