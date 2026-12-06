@@ -58,20 +58,22 @@ export type AuditedEntryGroupView = EntryGroupView & {
 
 export type PendingEntryGroupView = EntryGroupView & { possible_duplicates: number };
 
-const GROUP_VIEW_CTE = `
+const shownRows = (scope: string) => `
 group_rows AS (
   SELECT le.*,
     bool_and(le.deleted_at IS NOT NULL) OVER (PARTITION BY le.entry_group_id) AS group_deleted,
     max(le.deleted_at) OVER (PARTITION BY le.entry_group_id) AS group_deleted_at
   FROM ledger_entries le
-  WHERE le.business_id = $1
+  WHERE le.business_id = $1 AND ${scope}
 ),
 shown_rows AS (
   SELECT r.*, fc.name AS category_name
   FROM group_rows r
   LEFT JOIN financial_categories fc ON fc.id = r.category_id
   WHERE r.deleted_at IS NULL OR (r.group_deleted AND r.deleted_at = r.group_deleted_at)
-),
+)`;
+
+const groupView = (scope = 'TRUE') => `${shownRows(scope)},
 groups AS (
   SELECT
     s.entry_group_id,
@@ -127,6 +129,29 @@ group_view AS (
   LEFT JOIN entry_series es ON es.business_id = eo.business_id AND es.id = eo.series_id
 )`;
 
+const GROUP_HEADS = `
+first_rows AS (
+  SELECT DISTINCT ON (s.entry_group_id)
+    s.entry_group_id, s.description, s.entry_type, s.competence_date, s.payment_date, s.approval_status,
+    s.created_by_user_id, s.created_at, s.group_deleted AS is_deleted
+  FROM shown_rows s
+  ORDER BY s.entry_group_id, s.created_at, s.id
+),
+row_lists AS (
+  SELECT s.entry_group_id,
+    array_agg(s.category_id) AS category_ids,
+    string_agg(coalesce(s.category_name, ''), ' ') AS category_names
+  FROM shown_rows s
+  GROUP BY s.entry_group_id
+),
+heads AS (
+  SELECT f.*, l.category_ids, l.category_names
+  FROM first_rows f
+  JOIN row_lists l ON l.entry_group_id = f.entry_group_id
+)`;
+
+const inGroups = (param: number) => `le.entry_group_id = ANY($${param}::uuid[])`;
+
 const GROUP_COLUMNS = `
   g.entry_group_id, g.business_id, g.description, g.entry_type,
   g.competence_date::text AS competence_date, g.payment_date::text AS payment_date,
@@ -151,7 +176,7 @@ const INPUT_SIGNATURE = (categoriesParam: number, amountsParam: number) => `
 
 export async function fetchEntryGroup(businessId: string, groupId: string): Promise<EntryGroupView | null> {
   const result = await db().query<EntryGroupView>(
-    `WITH ${GROUP_VIEW_CTE}
+    `WITH ${groupView('le.entry_group_id = $2')}
      SELECT ${GROUP_COLUMNS} FROM group_view g
      WHERE g.entry_group_id = $2`,
     [businessId, groupId]
@@ -164,13 +189,21 @@ export async function fetchOwnRecentGroups(
   userId: string,
   limit: number
 ): Promise<EntryGroupView[]> {
-  const result = await db().query<EntryGroupView>(
-    `WITH ${GROUP_VIEW_CTE}
-     SELECT ${GROUP_COLUMNS} FROM group_view g
+  const picked = await db().query<{ id: string }>(
+    `WITH ${shownRows('TRUE')}, ${GROUP_HEADS}
+     SELECT g.entry_group_id AS id FROM heads g
      WHERE g.created_by_user_id = $2 AND NOT g.is_deleted
      ORDER BY g.created_at DESC, g.entry_group_id DESC
      LIMIT $3`,
     [businessId, userId, limit]
+  );
+  const ids = picked.rows.map((row) => row.id);
+  if (ids.length === 0) return [];
+  const result = await db().query<EntryGroupView>(
+    `WITH ${groupView(inGroups(2))}
+     SELECT ${GROUP_COLUMNS} FROM group_view g
+     ORDER BY g.created_at DESC, g.entry_group_id DESC`,
+    [businessId, ids]
   );
   return result.rows;
 }
@@ -228,28 +261,37 @@ export async function fetchLedgerPage(filter: LedgerListFilter): Promise<LedgerP
     filter.includeDeleted,
     filter.payment,
   ];
+  const picked = await db().query<{ ids: string[]; total: number }>(
+    `WITH ${shownRows('TRUE')}, ${GROUP_HEADS},
+     matched AS (SELECT g.* FROM heads g WHERE ${LEDGER_LIST_WHERE})
+     SELECT
+       ARRAY(SELECT g.entry_group_id FROM matched g ORDER BY ${LEDGER_ORDER[filter.order]} LIMIT $10 OFFSET $11) AS ids,
+       (SELECT count(*)::int FROM matched) AS total`,
+    [...params, filter.limit, filter.offset]
+  );
+  const { ids, total } = picked.rows[0] ?? { ids: [], total: 0 };
+  if (ids.length === 0) return { items: [], total, limit: filter.limit, offset: filter.offset };
   const items = await db().query<AuditedEntryGroupView>(
-    `WITH ${GROUP_VIEW_CTE}
+    `WITH ${groupView(inGroups(2))}
      SELECT ${GROUP_COLUMNS}, ${AUDIT_COLUMNS}
      FROM group_view g
      ${AUDIT_JOINS}
-     WHERE ${LEDGER_LIST_WHERE}
-     ORDER BY ${LEDGER_ORDER[filter.order]}
-     LIMIT $10 OFFSET $11`,
-    [...params, filter.limit, filter.offset]
+     ORDER BY ${LEDGER_ORDER[filter.order]}`,
+    [filter.businessId, ids]
   );
-  const total = await db().query<{ total: number }>(
-    `WITH ${GROUP_VIEW_CTE}
-     SELECT count(*)::int AS total FROM group_view g
-     WHERE ${LEDGER_LIST_WHERE}`,
-    params
-  );
-  return { items: items.rows, total: total.rows[0]?.total ?? 0, limit: filter.limit, offset: filter.offset };
+  return { items: items.rows, total, limit: filter.limit, offset: filter.offset };
 }
+
+const PENDING_SCOPE = `le.entry_group_id IN (
+       SELECT c.entry_group_id FROM ledger_entries c
+       WHERE c.business_id = $1 AND c.deleted_at IS NULL
+         AND (c.entry_type, c.competence_date) IN (
+           SELECT p.entry_type, p.competence_date FROM ledger_entries p
+           WHERE p.business_id = $1 AND p.deleted_at IS NULL AND p.approval_status = 'pending'))`;
 
 export async function fetchPendingGroups(businessId: string): Promise<PendingEntryGroupView[]> {
   const result = await db().query<PendingEntryGroupView>(
-    `WITH ${GROUP_VIEW_CTE}
+    `WITH ${groupView(PENDING_SCOPE)}
      SELECT ${GROUP_COLUMNS},
        (SELECT count(*)::int
         FROM group_view d
@@ -278,9 +320,13 @@ export type DuplicateGroupCheck = {
   items: { categoryId: string; amount: string }[];
 };
 
+const DUPLICATE_SCOPE = `le.entry_group_id IN (
+       SELECT c.entry_group_id FROM ledger_entries c
+       WHERE c.business_id = $1 AND c.deleted_at IS NULL AND c.entry_type = $2 AND c.competence_date = $3::date)`;
+
 export async function countDuplicateGroups(check: DuplicateGroupCheck): Promise<number> {
   const result = await db().query<{ count: number }>(
-    `WITH ${GROUP_VIEW_CTE}
+    `WITH ${groupView(DUPLICATE_SCOPE)}
      SELECT count(*)::int AS count
      FROM group_view g
      WHERE NOT g.is_deleted

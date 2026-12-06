@@ -184,7 +184,7 @@ export async function nextOccurrenceIndex(businessId: string, seriesId: string):
 }
 
 const GROUP_STATE_CTE = `
-group_state AS (
+group_state AS MATERIALIZED (
   SELECT le.entry_group_id,
     min(le.competence_date) AS competence_date,
     bool_and(le.payment_date IS NOT NULL) AS paid,
@@ -192,6 +192,7 @@ group_state AS (
     sum(le.amount) AS total
   FROM ledger_entries le
   WHERE le.business_id = $1 AND le.deleted_at IS NULL
+    AND le.entry_group_id IN (SELECT so.entry_group_id FROM entry_series_occurrences so WHERE so.business_id = $1)
   GROUP BY le.entry_group_id
 )`;
 
