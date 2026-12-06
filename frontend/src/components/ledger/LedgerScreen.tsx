@@ -153,7 +153,7 @@ export function LedgerScreen() {
         title="Livro-caixa"
         description={
           seriesView
-            ? 'Lançamentos que se repetem e vendas ou compras parceladas.'
+            ? 'Lançamentos que se repetem e vendas ou compras em várias datas.'
             : openOnly
               ? 'Contas a pagar e valores a receber, do mais antigo ao mais novo.'
               : 'Todos os lançamentos, com busca e filtros.'
@@ -166,7 +166,7 @@ export function LedgerScreen() {
               onClick={toggleSeries}
               className={`${TOKENS.ledger.toggle} ${seriesView ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
             >
-              Recorrentes e parcelados
+              Recorrentes e em várias datas
             </button>
             <button
               type="button"

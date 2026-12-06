@@ -31,7 +31,7 @@ describe('groupRecentEntries', () => {
     if (first.kind !== 'series') throw new Error('expected a series row');
     expect(first.entries.map((item) => item.entry_group_id)).toEqual(['a', 'b', 'c']);
     expect(seriesRowTotalCents(first)).toBe(3001);
-    expect(seriesRowLabel(first)).toBe('Parcelado em 3x');
+    expect(seriesRowLabel(first)).toBe('Em 3 datas');
   });
 
   it('caps the rows but still gathers later members of a shown plan', () => {

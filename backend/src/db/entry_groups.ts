@@ -18,6 +18,14 @@ export type EntryGroupPaymentView = {
   id: string;
   payment_method: string;
   amount: string;
+  card_installments: number | null;
+  card_fee_table_id: string | null;
+  card_fee_table_name: string | null;
+  card_fee_rate?: string | null;
+  card_fee_amount?: string | null;
+  card_fee_estimated?: boolean;
+  saved_card_id: string | null;
+  saved_card_nickname: string | null;
 };
 
 export type EntryGroupSeries = {
@@ -108,11 +116,18 @@ groups AS (
 group_payments AS (
   SELECT p.entry_group_id,
     jsonb_agg(
-      jsonb_build_object('id', p.id, 'payment_method', p.payment_method, 'amount', p.amount::text)
-      ORDER BY p.created_at, p.id
+      jsonb_build_object(
+        'id', p.id, 'payment_method', p.payment_method, 'amount', p.amount::text,
+        'card_installments', p.card_installments, 'card_fee_table_id', p.card_fee_table_id,
+        'card_fee_table_name', ft.name, 'card_fee_rate', p.card_fee_rate::text,
+        'card_fee_amount', p.card_fee_amount::text, 'card_fee_estimated', p.card_fee_estimated,
+        'saved_card_id', p.saved_card_id, 'saved_card_nickname', sc.nickname
+      ) ORDER BY p.created_at, p.id
     ) AS payments
   FROM ledger_entry_payments p
   JOIN groups g ON g.entry_group_id = p.entry_group_id
+  LEFT JOIN card_fee_tables ft ON ft.business_id = p.business_id AND ft.id = p.card_fee_table_id
+  LEFT JOIN saved_cards sc ON sc.business_id = p.business_id AND sc.id = p.saved_card_id
   WHERE p.business_id = $1
     AND (p.deleted_at IS NULL OR (g.is_deleted AND p.deleted_at = g.deleted_at))
   GROUP BY p.entry_group_id
@@ -375,7 +390,16 @@ export type GroupFields = {
 };
 
 export type GroupItemInput = { id?: string; categoryId: string; amount: string; expenseType: ExpenseType | null };
-export type GroupPaymentInput = { paymentMethod: string; amount: string };
+export type GroupPaymentInput = {
+  paymentMethod: string;
+  amount: string;
+  cardInstallments?: number | null;
+  cardFeeTableId?: string | null;
+  cardFeeRate?: number | null;
+  cardFeeAmount?: string | null;
+  cardFeeEstimated?: boolean;
+  savedCardId?: string | null;
+};
 
 type RowStatus = {
   approvalStatus: ApprovalStatus;
@@ -425,9 +449,24 @@ async function insertPayments(
 ): Promise<void> {
   for (const payment of payments) {
     await db().query(
-      `INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount, created_by_user_id, created_at)
-       VALUES ($1, $2, $3, $4, $5, clock_timestamp())`,
-      [businessId, groupId, payment.paymentMethod, payment.amount, userId]
+      `INSERT INTO ledger_entry_payments (
+         business_id, entry_group_id, payment_method, amount, created_by_user_id, created_at,
+         card_installments, card_fee_table_id, card_fee_rate, card_fee_amount, card_fee_estimated, saved_card_id
+       )
+       VALUES ($1, $2, $3, $4, $5, clock_timestamp(), $6, $7, $8, $9, $10, $11)`,
+      [
+        businessId,
+        groupId,
+        payment.paymentMethod,
+        payment.amount,
+        userId,
+        payment.cardInstallments ?? null,
+        payment.cardFeeTableId ?? null,
+        payment.cardFeeRate ?? null,
+        payment.cardFeeAmount ?? null,
+        payment.cardFeeEstimated ?? false,
+        payment.savedCardId ?? null,
+      ]
     );
   }
 }
@@ -465,7 +504,16 @@ export type LockedItemRow = {
   approved_at: Date | null;
 };
 
-export type LockedPayment = { payment_method: string; amount: string };
+export type LockedPayment = {
+  payment_method: string;
+  amount: string;
+  card_installments: number | null;
+  card_fee_table_id: string | null;
+  card_fee_rate: number | null;
+  card_fee_amount: number | null;
+  card_fee_estimated: boolean;
+  saved_card_id: string | null;
+};
 
 export type LockedGroup = {
   rows: LockedItemRow[];
@@ -473,6 +521,7 @@ export type LockedGroup = {
   versionMatches: boolean;
   approvalStatus: ApprovalStatus;
   createdByUserId: string;
+  createdAt: Date;
   updatedAt: Date;
 };
 
@@ -498,15 +547,17 @@ export async function lockEntryGroup(
   if (rows.rows.length === 0) {
     return null;
   }
-  const state = await db().query<{ version_matches: boolean; updated_at: Date }>(
+  const state = await db().query<{ version_matches: boolean; updated_at: Date; created_at: Date }>(
     `SELECT date_trunc('milliseconds', max(updated_at)) = $3::timestamptz AS version_matches,
-       max(updated_at) AS updated_at
+       max(updated_at) AS updated_at, min(created_at) AS created_at
      FROM ledger_entries
      WHERE business_id = $1 AND entry_group_id = $2 AND deleted_at IS NULL`,
     [businessId, groupId, version]
   );
   const payments = await db().query<LockedPayment>(
-    `SELECT payment_method, amount::text AS amount
+    `SELECT payment_method, amount::text AS amount, card_installments, card_fee_table_id,
+       card_fee_rate::float8 AS card_fee_rate, card_fee_amount::float8 AS card_fee_amount,
+       card_fee_estimated, saved_card_id
      FROM ledger_entry_payments
      WHERE business_id = $1 AND entry_group_id = $2 AND deleted_at IS NULL
      ORDER BY created_at, id`,
@@ -519,6 +570,7 @@ export async function lockEntryGroup(
     versionMatches: state.rows[0].version_matches,
     approvalStatus: head.approval_status,
     createdByUserId: head.created_by_user_id,
+    createdAt: state.rows[0].created_at,
     updatedAt: state.rows[0].updated_at,
   };
 }

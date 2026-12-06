@@ -5,16 +5,21 @@ import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
-import type { SelectGroup } from '@/design-system/Select';
+import type { SelectGroup, SelectOption } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import { EntryTypeToggle } from '@/components/entry/EntryTypeToggle';
 import { ItemLines } from '@/components/entry/ItemLines';
-import { PaymentLines } from '@/components/entry/PaymentLines';
+import { PaymentLines, type CardChoices } from '@/components/entry/PaymentLines';
 import { ScheduleFields } from '@/components/entry/ScheduleFields';
 import { ApiError } from '@/lib/api';
-import type { EntryGroupView, EntryPayload } from '@/lib/entries';
+import { cardLabel } from '@/lib/cardFees';
+import { feeChangeMessage, feeChangeOf, type FeeChange } from '@/lib/entryErrors';
+import { useCardFeeOptions } from '@/hooks/useCardFees';
+import { useSavedCards } from '@/hooks/useSavedCards';
+import { cardKindOf, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import {
   balanceMessage,
+  cardFieldsFor,
   categoryExpenseType,
   dateLabel,
   dayEntryForm,
@@ -36,12 +41,16 @@ import {
   timingAfterSave,
   unpaidLabel,
   validateEntryForm,
+  withEntryType,
+  withMethodValue,
+  SAVED_CARD_PREFIX,
   type CategoryOption,
   type EntryFormErrors,
   type EntryFormState,
   type ItemLine,
   type PaymentLine,
   type PaymentTiming,
+  type SavedCardOption,
 } from '@/lib/entryForm';
 import { describeError } from '@/lib/errors';
 import { parseMoneyInput, todayISO, type EntryType } from '@/lib/format';
@@ -85,6 +94,45 @@ function groupCategories(categories: EntryCategory[], entryType: EntryType): Sel
     .map((group) => ({ ...group, options: group.options.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }));
 }
 
+function useCardChoices(editing: EntryGroupView | null, entryType: EntryType) {
+  const fees = useCardFeeOptions();
+  const saved = useSavedCards().list;
+
+  return useMemo(() => {
+    const kept = editing?.payments ?? [];
+    const live = (saved?.cards ?? []).map((card) => ({ id: card.id, nickname: card.nickname, kind: card.kind }));
+    const liveIds = new Set(live.map((card) => card.id));
+    const keptCards: SavedCardOption[] = [];
+    for (const payment of kept) {
+      if (!payment.saved_card_id || liveIds.has(payment.saved_card_id) || keptCards.some((card) => card.id === payment.saved_card_id)) continue;
+      keptCards.push({
+        id: payment.saved_card_id,
+        nickname: `${payment.saved_card_nickname ?? 'Cartão'} (excluído)`,
+        kind: cardKindOf(payment.payment_method) === 'debit' ? 'debit' : 'credit',
+      });
+    }
+    const cardOptions = [...live, ...keptCards];
+    const groups: SelectGroup[] =
+      entryType === 'outflow' && cardOptions.length > 0
+        ? [{ label: 'Meus cartões', options: cardOptions.map((card) => ({ value: `${SAVED_CARD_PREFIX}${card.id}`, label: cardLabel(card) })) }]
+        : [];
+    const tableOptions: SelectOption[] = (fees?.tables ?? []).map((table) => ({ value: table.id, label: table.name }));
+    for (const payment of kept) {
+      const id = payment.card_fee_table_id;
+      if (!id || tableOptions.some((option) => option.value === id)) continue;
+      tableOptions.push({ value: id, label: `${payment.card_fee_table_name ?? 'Tabela'} (excluída)` });
+    }
+    const mode = fees?.mode ?? null;
+    const choices: CardChoices = {
+      groups,
+      fieldsFor: (line) => cardFieldsFor(line, entryType, mode),
+      tableOptions,
+      defaultTableId: fees?.default_fee_table_id ?? null,
+    };
+    return { choices, cardOptions };
+  }, [editing, entryType, fees, saved]);
+}
+
 function itemsTotal(items: ItemLine[]): number | null {
   let total = 0;
   for (const item of items) {
@@ -112,6 +160,7 @@ export function QuickEntryForm({
   const [errors, setErrors] = useState<EntryFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [feeChange, setFeeChange] = useState<FeeChange | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleState | null>(null);
   const [scheduleErrors, setScheduleErrors] = useState<ScheduleErrors>({});
@@ -130,6 +179,7 @@ export function QuickEntryForm({
     const kept = keptCategoryOptions(editing.items, new Set(categories.map((category) => category.id.toLowerCase())));
     return kept.length > 0 ? [...groups, { label: 'Excluídas', options: kept }] : groups;
   }, [categories, state.entryType, editing]);
+  const cardChoices = useCardChoices(editing, state.entryType);
   const split = isSplitPayment(state);
   const balance = balanceMessage(paymentBalance(state));
   const totalCents = useMemo(() => itemsTotal(state.items), [state.items]);
@@ -147,6 +197,7 @@ export function QuickEntryForm({
   const edit = (change: (current: EntryFormState) => EntryFormState, clear: (current: EntryFormErrors) => EntryFormErrors) => {
     setState(change);
     setDuplicate(null);
+    setFeeChange(null);
     setErrors(clear);
   };
 
@@ -174,6 +225,17 @@ export function QuickEntryForm({
       (current) => ({
         ...current,
         payments: current.payments.map((payment) => (payment.key === key ? { ...payment, ...changes } : payment)),
+      }),
+      (current) => ({ ...current, payments: undefined, paymentLines: { ...current.paymentLines, [key]: {} } }),
+    );
+
+  const changePaymentMethod = (key: string, value: string) =>
+    edit(
+      (current) => ({
+        ...current,
+        payments: current.payments.map((payment) =>
+          payment.key === key ? withMethodValue(payment, value, cardChoices.cardOptions) : payment,
+        ),
       }),
       (current) => ({ ...current, payments: undefined, paymentLines: { ...current.paymentLines, [key]: {} } }),
     );
@@ -213,9 +275,11 @@ export function QuickEntryForm({
 
   const changeType = (entryType: EntryType) => {
     setDuplicate(null);
+    setFeeChange(null);
     setState((current) => ({
       ...current,
       entryType,
+      payments: current.payments.map((payment) => withEntryType(payment, entryType)),
       items: current.items.map((item) => {
         const category = categories.find((option) => option.id === item.categoryId);
         return category && category.direction === entryType ? item : { ...item, categoryId: '', expenseType: '' };
@@ -231,13 +295,24 @@ export function QuickEntryForm({
         return;
       }
       if (field === 'schedule') {
-        setFormError('Confira as parcelas ou a repetição e tente de novo.');
+        setFormError('Confira as datas ou a repetição e tente de novo.');
         return;
       }
       if (field === 'payments') {
-        setErrors((current) => ({ ...current, payments: 'Os pagamentos precisam somar o total dos itens.' }));
+        const reason = (error.details as { reason?: string } | null)?.reason;
+        setErrors((current) => ({
+          ...current,
+          payments: reason
+            ? 'Um cartão ou uma tabela da maquininha não está mais disponível. Escolha de novo.'
+            : 'Os pagamentos precisam somar o total dos itens.',
+        }));
         return;
       }
+    }
+    const change = feeChangeOf(error);
+    if (change) {
+      setFeeChange(change);
+      return;
     }
     setFormError(describeError(error));
   };
@@ -273,7 +348,7 @@ export function QuickEntryForm({
           onCancelEdit();
           return;
         }
-        await onUpdate(editing, result.payload);
+        await onUpdate(editing, feeChange ? { ...result.payload, confirm_fee_change: true } : result.payload);
         return;
       }
       if (!duplicate && onFindDuplicates) {
@@ -396,8 +471,10 @@ export function QuickEntryForm({
           totalError={errors.payments}
           balance={balance}
           options={paymentOptions}
+          cards={cardChoices.choices}
           disabled={isSaving}
           onChange={updatePayment}
+          onMethodChange={changePaymentMethod}
           onAdd={addPayment}
           onRemove={removePayment}
         />
@@ -424,12 +501,18 @@ export function QuickEntryForm({
             onClick={() => changeSchedule(emptySchedule())}
             disabled={isSaving}
           >
-            <span>{scheduleToggleLabel(state.entryType)}</span>
+            <span>{scheduleToggleLabel(state.entryType, allowRecurring)}</span>
             <span aria-hidden="true" className={TOKENS.schedule.closedSign}>
               +
             </span>
           </button>
         ))}
+
+      {feeChange && (
+        <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>
+          {feeChangeMessage(feeChange)}
+        </p>
+      )}
 
       {duplicate && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>
@@ -450,7 +533,15 @@ export function QuickEntryForm({
           </Button>
         )}
         <Button type="submit" size="lg" fullWidth disabled={isSaving || categoriesLoading}>
-          {isSaving ? 'Salvando...' : editing ? 'Salvar alterações' : duplicate ? 'Salvar mesmo assim' : 'Salvar lançamento'}
+          {isSaving
+            ? 'Salvando...'
+            : editing
+              ? feeChange
+                ? 'Salvar com a nova taxa'
+                : 'Salvar alterações'
+              : duplicate
+                ? 'Salvar mesmo assim'
+                : 'Salvar lançamento'}
         </Button>
       </div>
     </form>

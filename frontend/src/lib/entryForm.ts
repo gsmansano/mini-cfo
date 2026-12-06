@@ -8,7 +8,17 @@ import {
   toCents,
   type EntryType,
 } from './format';
-import { DEFAULT_PAYMENT_METHOD, PAYMENT_METHODS, type EntryGroupView, type EntryPayload, type ExpenseType } from './entries';
+import {
+  cardKindOf,
+  CREDIT_METHOD,
+  DEBIT_METHOD,
+  DEFAULT_PAYMENT_METHOD,
+  PAYMENT_METHODS,
+  type EntryGroupView,
+  type EntryPaymentPayload,
+  type EntryPayload,
+  type ExpenseType,
+} from './entries';
 
 export const MAX_DESCRIPTION_LENGTH = 255;
 export const MAX_ITEM_LINES = 20;
@@ -28,7 +38,18 @@ export interface PaymentLine {
   key: string;
   method: string;
   amount: string;
+  installments: string;
+  feeTableId: string;
+  savedCardId: string;
 }
+
+export interface SavedCardOption {
+  id: string;
+  nickname: string;
+  kind: 'credit' | 'debit';
+}
+
+export const SAVED_CARD_PREFIX = 'card:';
 
 export type PaymentTiming = 'same_day' | 'other_day' | 'unpaid';
 
@@ -72,7 +93,45 @@ export const emptyPaymentLine = (method: string = DEFAULT_PAYMENT_METHOD): Payme
   key: nextKey(),
   method,
   amount: '',
+  installments: '',
+  feeTableId: '',
+  savedCardId: '',
 });
+
+export function methodValue(line: Pick<PaymentLine, 'method' | 'savedCardId'>): string {
+  return line.savedCardId ? `${SAVED_CARD_PREFIX}${line.savedCardId}` : line.method;
+}
+
+export function withMethodValue(line: PaymentLine, value: string, cards: SavedCardOption[]): PaymentLine {
+  if (value.startsWith(SAVED_CARD_PREFIX)) {
+    const id = value.slice(SAVED_CARD_PREFIX.length);
+    const card = cards.find((option) => option.id === id);
+    const method = card?.kind === 'debit' ? DEBIT_METHOD : CREDIT_METHOD;
+    return { ...line, method, savedCardId: id, installments: '', feeTableId: '' };
+  }
+  const kind = cardKindOf(value);
+  return {
+    ...line,
+    method: value,
+    savedCardId: '',
+    installments: kind === 'credit' ? line.installments : '',
+    feeTableId: kind ? line.feeTableId : '',
+  };
+}
+
+export function withEntryType(line: PaymentLine, entryType: EntryType): PaymentLine {
+  return entryType === 'inflow' ? { ...line, savedCardId: '' } : { ...line, installments: '', feeTableId: '' };
+}
+
+export function cardFieldsFor(
+  line: Pick<PaymentLine, 'method'>,
+  entryType: EntryType,
+  mode: 'off' | 'simple' | 'full' | null,
+): { installments: boolean; table: boolean } {
+  const kind = cardKindOf(line.method);
+  const on = entryType === 'inflow' && (mode === 'simple' || mode === 'full');
+  return { installments: on && kind === 'credit', table: on && mode === 'full' && kind !== null };
+}
 
 export function emptyEntryForm(today: string): EntryFormState {
   return {
@@ -125,6 +184,9 @@ export function entryToFormState(entry: EntryGroupView): EntryFormState {
             key: nextKey(),
             method: payment.payment_method,
             amount: centsInput(payment.amount),
+            installments: payment.card_installments ? String(payment.card_installments) : '',
+            feeTableId: payment.card_fee_table_id ?? '',
+            savedCardId: payment.saved_card_id ?? '',
           }))
         : [emptyPaymentLine()],
   };
@@ -251,11 +313,20 @@ export function validateEntryForm(
           ...(expenseType ? { expense_type: expenseType } : {}),
         };
       }),
-      payments: payments.map(({ line, cents }) => ({
-        payment_method: line.method,
-        amount: centsToAmount(cents as number),
-      })),
+      payments: payments.map(({ line, cents }) => paymentPayload(line, cents as number, state.entryType)),
     },
+  };
+}
+
+function paymentPayload(line: PaymentLine, cents: number, entryType: EntryType): EntryPaymentPayload {
+  const kind = cardKindOf(line.method);
+  const installments = Number(line.installments);
+  return {
+    payment_method: line.method,
+    amount: centsToAmount(cents),
+    ...(entryType === 'inflow' && kind === 'credit' && installments >= 1 ? { card_installments: installments } : {}),
+    ...(entryType === 'inflow' && kind && line.feeTableId ? { card_fee_table_id: line.feeTableId } : {}),
+    ...(entryType === 'outflow' && line.savedCardId ? { saved_card_id: line.savedCardId } : {}),
   };
 }
 
@@ -326,7 +397,13 @@ export function isSameEntry(original: EntryGroupView, payload: EntryPayload): bo
     payload.payments.length === original.payments.length &&
     payload.payments.every((payment, index) => {
       const stored = original.payments[index];
-      return payment.payment_method === stored.payment_method && centsOf(payment.amount) === centsOf(stored.amount);
+      return (
+        payment.payment_method === stored.payment_method &&
+        centsOf(payment.amount) === centsOf(stored.amount) &&
+        (payment.card_installments ?? null) === (stored.card_installments ?? null) &&
+        (payment.card_fee_table_id ?? null) === (stored.card_fee_table_id ?? null) &&
+        (payment.saved_card_id ?? null) === (stored.saved_card_id ?? null)
+      );
     })
   );
 }

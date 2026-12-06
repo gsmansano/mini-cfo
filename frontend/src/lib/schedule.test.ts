@@ -65,8 +65,8 @@ describe('installment balance', () => {
       { key: 'b', date: '2026-12-25', amount: '150,00' },
     ];
     expect(installmentsDifference(lines, 30000)).toBe(5000);
-    expect(installmentsMessage(5000)).toBe('Falta distribuir R$ 50,00 nas parcelas.');
-    expect(installmentsMessage(-100)).toBe('As parcelas passaram R$ 1,00 do total.');
+    expect(installmentsMessage(5000)).toBe('Falta distribuir R$ 50,00 entre as datas.');
+    expect(installmentsMessage(-100)).toBe('As datas passaram R$ 1,00 do total.');
     expect(installmentsMessage(0)).toBeNull();
   });
 });
@@ -97,7 +97,7 @@ describe('validateSchedule for installments', () => {
   it('flags a wrong total, dates out of order and empty amounts', () => {
     const wrong = { ...filled, lines: filled.lines.map((line, index) => (index === 2 ? { ...line, amount: '50,00' } : line)) };
     const total = validateSchedule(wrong, context);
-    expect(!total.ok && total.errors.total).toBe('Falta distribuir R$ 50,00 nas parcelas.');
+    expect(!total.ok && total.errors.total).toBe('Falta distribuir R$ 50,00 entre as datas.');
 
     const reordered = { ...filled, lines: [filled.lines[1], filled.lines[0], filled.lines[2]] };
     const order = validateSchedule(reordered, context);
@@ -139,8 +139,9 @@ describe('validateSchedule for recurring entries', () => {
 
 describe('labels', () => {
   it('names an occurrence', () => {
-    expect(seriesTagLabel({ id: 's', kind: 'installments', index: 1, count: 3 })).toBe('Parcela 2/3');
-    expect(seriesTagLabel({ id: 's', kind: 'recurring', index: 4, count: null })).toBe('Recorrente');
+    expect(seriesTagLabel({ id: 's', kind: 'installments', index: 1, count: 3 }, 'inflow')).toBe('Recebimento 2 de 3');
+    expect(seriesTagLabel({ id: 's', kind: 'installments', index: 1, count: 3 }, 'outflow')).toBe('Pagamento 2 de 3');
+    expect(seriesTagLabel({ id: 's', kind: 'recurring', index: 4, count: null }, 'inflow')).toBe('Recorrente');
   });
 
   it('describes a rule in plain words', () => {
@@ -152,7 +153,7 @@ describe('labels', () => {
     expect(ruleLabel({ ...base, frequency: 'month', interval: 1, ended_on: '2027-01-10' })).toBe(
       'Todo mês, dia 10 · encerrado em 10/01/2027',
     );
-    expect(ruleLabel({ ...base, kind: 'installments', frequency: null, interval: null, count: 3 })).toBe('3 parcelas');
+    expect(ruleLabel({ ...base, kind: 'installments', frequency: null, interval: null, count: 3 })).toBe('Em 3 datas');
   });
 });
 

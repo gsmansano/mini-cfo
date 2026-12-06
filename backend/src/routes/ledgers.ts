@@ -16,8 +16,10 @@ import {
   LockedGroup,
 } from '../db/entry_groups';
 import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
-import { itemPaymentMethod, samePayments } from '../core/finance/entry_group';
+import { centsToDecimal, itemPaymentMethod, samePayments } from '../core/finance/entry_group';
+import { storedFeeCents } from '../core/finance/card_fees';
 import { checkCategories, checkTotals, type Failure } from './entry_checks';
+import { checkPaymentCards, forRole, priceEntryPayments } from './card_checks';
 import { createScheduledEntry, scheduleFailure } from './scheduled_entries';
 import { lockPendingPlan, markOccurrenceEdited } from '../db/series';
 import { serverToday } from '../utils/today';
@@ -110,7 +112,7 @@ async function checkGroupChange(
 
 async function respondWithGroup(c: Context, target: GroupTarget) {
   const group = await fetchEntryGroup(target.businessId, target.groupId);
-  return group ? c.json(group) : c.json(entryNotFound().body, 404);
+  return group ? c.json(forRole(c.get('user').role, group)) : c.json(entryNotFound().body, 404);
 }
 
 const toFields = (input: CreateEntryGroupInput | UpdateEntryGroupInput) => ({
@@ -120,9 +122,6 @@ const toFields = (input: CreateEntryGroupInput | UpdateEntryGroupInput) => ({
   paymentDate: input.payment_date ?? null,
   itemPaymentMethod: itemPaymentMethod(input.payments),
 });
-
-const toPayments = (payments: { payment_method: string; amount: number }[]) =>
-  payments.map((payment) => ({ paymentMethod: payment.payment_method, amount: payment.amount.toFixed(2) }));
 
 ledgersRoute.get('/', ownerOnly, validateQuery(ledgerListQuerySchema), async (c) => {
   const user = c.get('user');
@@ -151,7 +150,8 @@ ledgersRoute.get('/pending', ownerOnly, async (c) => {
 ledgersRoute.get('/mine', validateQuery(recentEntriesQuerySchema), async (c) => {
   const user = c.get('user');
   const { limit } = c.get('validatedQuery') as RecentEntriesQuery;
-  return c.json(await fetchOwnRecentGroups(user.businessId, user.userId, limit));
+  const groups = await fetchOwnRecentGroups(user.businessId, user.userId, limit);
+  return c.json(groups.map((group) => forRole(user.role, group)));
 });
 
 ledgersRoute.post('/duplicates', validateBody(duplicateCheckSchema), async (c) => {
@@ -186,9 +186,18 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
   if (!categories.ok) {
     return c.json(categories.failure.body, categories.failure.status);
   }
+  const cards = await checkPaymentCards(user.businessId, input.entry_type, input.payments);
+  if (cards) {
+    return c.json(cards.body, cards.status);
+  }
+  const priced = await priceEntryPayments(user.businessId, input.entry_type, input.payments);
+  if (!priced.ok) {
+    return c.json(priced.failure.body, priced.failure.status);
+  }
 
   if (input.schedule) {
-    return c.json(await createScheduledEntry(user, input, input.schedule, categories.types, serverToday()), 201);
+    const first = await createScheduledEntry(user, input, input.schedule, categories.types, serverToday());
+    return c.json(forRole(user.role, first), 201);
   }
 
   const created = await insertEntryGroup({
@@ -201,9 +210,9 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
       amount: item.amount.toFixed(2),
       expenseType: categories.types[index],
     })),
-    payments: toPayments(input.payments),
+    payments: priced.payments,
   });
-  return c.json(created, 201);
+  return c.json(forRole(user.role, created), 201);
 });
 
 ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema), async (c) => {
@@ -282,10 +291,39 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     return c.json(categories.failure.body, categories.failure.status);
   }
 
-  const lockedPayments = check.locked.payments.map((payment) => ({
-    payment_method: payment.payment_method,
-    amount: Number(payment.amount),
-  }));
+  const cards = await checkPaymentCards(
+    user.businessId,
+    input.entry_type,
+    input.payments,
+    check.locked.payments.map((payment) => payment.saved_card_id)
+  );
+  if (cards) {
+    return c.json(cards.body, cards.status);
+  }
+
+  const lockedPayments = check.locked.payments.map((payment) => ({ ...payment, amount: Number(payment.amount) }));
+  let payments = null;
+  if (!samePayments(lockedPayments, input.payments)) {
+    const priced = await priceEntryPayments(user.businessId, input.entry_type, input.payments, {
+      createdAt: check.locked.createdAt,
+      lines: check.locked.payments,
+    });
+    if (!priced.ok) {
+      return c.json(priced.failure.body, priced.failure.status);
+    }
+    const oldFee = storedFeeCents(check.locked.payments);
+    if (user.role === 'owner' && priced.feeCents !== oldFee && !input.confirm_fee_change) {
+      return c.json(
+        createError('CONFLICT', 'The card fee would change', {
+          reason: 'fee_change',
+          old_fee: centsToDecimal(oldFee),
+          new_fee: centsToDecimal(priced.feeCents),
+        }),
+        409
+      );
+    }
+    payments = priced.payments;
+  }
   await replaceEntryGroup(check.target, check.locked, {
     fields: toFields(input),
     items: input.items.map((item, index) => ({
@@ -294,7 +332,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
       amount: item.amount.toFixed(2),
       expenseType: categories.types[index],
     })),
-    payments: samePayments(lockedPayments, input.payments) ? null : toPayments(input.payments),
+    payments,
   });
   if (user.role === 'owner') {
     await markOccurrenceEdited(user.businessId, check.target.groupId);

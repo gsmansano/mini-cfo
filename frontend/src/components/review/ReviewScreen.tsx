@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from 'react';
+import { isStaleEntry } from '@/lib/entryErrors';
 import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
 import { TOKENS } from '@/design-system/tokens';
 import { ReviewItem } from '@/components/review/ReviewItem';
 import { ReviewPlanItem } from '@/components/review/ReviewPlanItem';
 import { useCategories } from '@/hooks/useCategories';
-import { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatSignedMoney } from '@/lib/format';
@@ -18,9 +18,6 @@ type Notice = { kind: 'success' | 'error'; text: string };
 
 const STALE_ENTRY = 'Este lançamento mudou ou já foi revisado. A fila foi atualizada.';
 
-function isStale(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND');
-}
 
 export function ReviewScreen() {
   const { entries, isLoading, error, refetch, review, update } = usePendingQueue();
@@ -39,7 +36,7 @@ export function ReviewScreen() {
         text: decision === 'approved' ? `Aprovado: ${amount} · ${entry.description}.` : `Recusado: ${amount} · ${entry.description}.`,
       });
     } catch (cause) {
-      setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
+      setNotice({ kind: 'error', text: isStaleEntry(cause) ? STALE_ENTRY : describeError(cause) });
     }
   };
 
@@ -50,7 +47,7 @@ export function ReviewScreen() {
       setEditingId(null);
       setNotice({ kind: 'success', text: 'Alterações salvas. O lançamento continua aguardando sua decisão.' });
     } catch (cause) {
-      if (!isStale(cause)) throw cause;
+      if (!isStaleEntry(cause)) throw cause;
       setEditingId(null);
       setNotice({ kind: 'error', text: STALE_ENTRY });
     }

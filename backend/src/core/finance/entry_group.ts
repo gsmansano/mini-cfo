@@ -1,5 +1,11 @@
 export type GroupItem = { amount: number };
-export type GroupPayment = { payment_method: string; amount: number };
+export type GroupPayment = {
+  payment_method: string;
+  amount: number;
+  card_installments?: number | null;
+  card_fee_table_id?: string | null;
+  saved_card_id?: string | null;
+};
 
 export function toCents(amount: number): number {
   return Math.round(amount * 100);
@@ -26,7 +32,15 @@ export function centsToDecimal(cents: number): string {
 export function samePayments(a: GroupPayment[], b: GroupPayment[]): boolean {
   const key = (lines: GroupPayment[]) =>
     lines
-      .map((line) => `${line.payment_method}\u0000${toCents(line.amount)}`)
+      .map((line) =>
+        [
+          line.payment_method,
+          toCents(line.amount),
+          line.card_installments ?? '',
+          line.card_fee_table_id?.toLowerCase() ?? '',
+          line.saved_card_id?.toLowerCase() ?? '',
+        ].join('\u0000')
+      )
       .sort()
       .join('\u0001');
   return a.length === b.length && key(a) === key(b);

@@ -18,6 +18,7 @@ import { createError } from '../utils/errors';
 import { serverToday } from '../utils/today';
 import { checkCategories, checkTotals, type Failure } from './entry_checks';
 import { buildTemplate } from './scheduled_entries';
+import { checkPaymentCards, priceEntryPayments } from './card_checks';
 import { endSeriesSchema, updateSeriesSchema, type EndSeriesInput, type UpdateSeriesInput } from './series.schema';
 
 export const seriesRoute = new Hono();
@@ -127,6 +128,19 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
   );
   if (!categories.ok) {
     return c.json(categories.failure.body, categories.failure.status);
+  }
+  const cards = await checkPaymentCards(
+    user.businessId,
+    entryType,
+    input.payments,
+    check.series.template.payments.map((payment) => payment.saved_card_id ?? null)
+  );
+  if (cards) {
+    return c.json(cards.body, cards.status);
+  }
+  const priced = await priceEntryPayments(user.businessId, entryType, input.payments);
+  if (!priced.ok) {
+    return c.json(priced.failure.body, priced.failure.status);
   }
 
   const template = buildTemplate({ ...input, entry_type: entryType }, categories.types);

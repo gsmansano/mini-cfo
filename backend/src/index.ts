@@ -7,6 +7,8 @@ import { categoriesRoute } from './routes/categories';
 import { categoryGroupsRoute } from './routes/category_groups';
 import { calendarRoute } from './routes/calendar';
 import { seriesRoute } from './routes/series';
+import { cardFeesRoute } from './routes/card_fees';
+import { savedCardsRoute } from './routes/saved_cards';
 import { authMiddleware } from './middleware/auth';
 import { recurringTopUp } from './middleware/recurring';
 import { createError } from './utils/errors';
@@ -24,6 +26,8 @@ app.route('/categories', categoriesRoute);
 app.route('/category-groups', categoryGroupsRoute);
 app.route('/calendar', calendarRoute);
 app.route('/series', seriesRoute);
+app.route('/card-fees', cardFeesRoute);
+app.route('/saved-cards', savedCardsRoute);
 
 app.notFound((c) => c.json(createError('NOT_FOUND', 'Route not found'), 404));
 app.onError((err, c) => {

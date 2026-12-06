@@ -4,6 +4,8 @@ import { Hono } from 'hono';
 vi.mock('../db/metrics', () => ({
   fetchMetricItems: vi.fn(),
   fetchMetricPayments: vi.fn(),
+  fetchMetricGroupFees: vi.fn(async () => []),
+  fetchFeesTurnedOnDays: vi.fn(async () => []),
 }));
 
 import { fetchMetricItems, fetchMetricPayments } from '../db/metrics';

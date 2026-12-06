@@ -9,11 +9,45 @@ import { PageHeader } from '@/components/PageHeader';
 import { useCategoryManagement } from '@/hooks/useCategoryManagement';
 import type { Notice } from '@/hooks/useLedgerActions';
 import { describeError } from '@/lib/errors';
+import { CardsSettings } from './cards/CardsSettings';
 import { CategorySection } from './CategorySection';
 import { DeletedCategories } from './DeletedCategories';
 import type { OpenForm } from './openForm';
 
+type Tab = 'categories' | 'cards';
+
+const TABS: { id: Tab; label: string; description: string }[] = [
+  { id: 'categories', label: 'Categorias', description: 'Categorias e grupos usados ao lançar.' },
+  { id: 'cards', label: 'Cartões', description: 'Taxas da maquininha nas vendas e os cartões da empresa.' },
+];
+
 export function SettingsScreen() {
+  const [tab, setTab] = useState<Tab>('categories');
+  const current = TABS.find((item) => item.id === tab) ?? TABS[0];
+
+  return (
+    <div className={TOKENS.settings.screen}>
+      <PageHeader title="Configurações" description={current.description} />
+      <div role="tablist" aria-label="Seções das configurações" className={TOKENS.settings.tabs}>
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={`${TOKENS.ledger.toggle} ${tab === item.id ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'categories' ? <CategoriesSettings /> : <CardsSettings />}
+    </div>
+  );
+}
+
+function CategoriesSettings() {
   const manage = useCategoryManagement();
   const [open, setOpenState] = useState<OpenForm | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -27,7 +61,6 @@ export function SettingsScreen() {
 
   return (
     <div className={TOKENS.settings.screen}>
-      <PageHeader title="Configurações" description="Categorias e grupos usados ao lançar." />
       {manage.error ? (
         <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           <p>{describeError(manage.error)}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from 'react';
-import { ApiError } from '@/lib/api';
+import { isStaleEntry } from '@/lib/entryErrors';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatDate, formatSignedMoney } from '@/lib/format';
@@ -17,9 +17,6 @@ type LedgerMutations = {
 
 const STALE_ENTRY = 'Este lançamento mudou enquanto você olhava. A lista foi atualizada.';
 
-function isStale(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND');
-}
 
 export function useLedgerActions({ updateEntry, deleteEntry, markPaid }: LedgerMutations, onChanged?: () => Promise<void>) {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -37,7 +34,7 @@ export function useLedgerActions({ updateEntry, deleteEntry, markPaid }: LedgerM
         setEditingId(null);
         setNotice({ kind: 'success', text: 'Alterações salvas.' });
       } catch (cause) {
-        if (!isStale(cause)) throw cause;
+        if (!isStaleEntry(cause)) throw cause;
         setEditingId(null);
         setNotice({ kind: 'error', text: STALE_ENTRY });
       } finally {
@@ -54,7 +51,7 @@ export function useLedgerActions({ updateEntry, deleteEntry, markPaid }: LedgerM
         await deleteEntry(entry);
         setNotice({ kind: 'success', text: `Excluído: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
       } catch (cause) {
-        setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
+        setNotice({ kind: 'error', text: isStaleEntry(cause) ? STALE_ENTRY : describeError(cause) });
       } finally {
         await afterChange();
       }
@@ -70,7 +67,7 @@ export function useLedgerActions({ updateEntry, deleteEntry, markPaid }: LedgerM
         const verb = entry.entry_type === 'inflow' ? 'Recebido' : 'Pago';
         setNotice({ kind: 'success', text: `${verb} em ${formatDate(paymentDate)}: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
       } catch (cause) {
-        setNotice({ kind: 'error', text: isStale(cause) ? STALE_ENTRY : describeError(cause) });
+        setNotice({ kind: 'error', text: isStaleEntry(cause) ? STALE_ENTRY : describeError(cause) });
       } finally {
         await afterChange();
       }

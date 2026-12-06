@@ -8,12 +8,26 @@ import { categoryErrorMessage, type Subject } from '@/lib/categories';
 interface ConfirmBoxProps {
   text: string;
   confirmLabel: string;
-  subject: Subject;
+  subject?: Subject;
+  describe?: (error: unknown) => string;
+  busyLabel?: string;
+  variant?: 'danger' | 'primary';
+  children?: React.ReactNode;
   onConfirm: () => Promise<void>;
   onCancel: () => void;
 }
 
-export function ConfirmBox({ text, confirmLabel, subject, onConfirm, onCancel }: ConfirmBoxProps) {
+export function ConfirmBox({
+  text,
+  confirmLabel,
+  subject = 'category',
+  describe,
+  busyLabel = 'Excluindo...',
+  variant = 'danger',
+  children,
+  onConfirm,
+  onCancel,
+}: ConfirmBoxProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -23,7 +37,7 @@ export function ConfirmBox({ text, confirmLabel, subject, onConfirm, onCancel }:
     try {
       await onConfirm();
     } catch (cause) {
-      setError(categoryErrorMessage(cause, subject));
+      setError(describe ? describe(cause) : categoryErrorMessage(cause, subject));
     } finally {
       setBusy(false);
     }
@@ -32,14 +46,15 @@ export function ConfirmBox({ text, confirmLabel, subject, onConfirm, onCancel }:
   return (
     <div className={TOKENS.settings.form}>
       <p className={TOKENS.typography.body}>{text}</p>
+      {children}
       {error && (
         <p role="alert" className={TOKENS.settings.error}>
           {error}
         </p>
       )}
       <div className={TOKENS.settings.actions}>
-        <Button type="button" variant="danger" size="sm" onClick={confirm} disabled={busy}>
-          {busy ? 'Excluindo...' : confirmLabel}
+        <Button type="button" variant={variant} size="sm" onClick={confirm} disabled={busy}>
+          {busy ? busyLabel : confirmLabel}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={busy}>
           {error ? 'Fechar' : 'Cancelar'}

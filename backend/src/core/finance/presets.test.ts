@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemFact, MetricFacts, PaymentFact } from './metric_engine';
 import { resolvePeriod } from './periods';
 import { buildDashboard } from './presets';
+import { applyCardFees } from './card_fees';
 
 const consulta = { categoryId: 'consulta', categoryName: 'Consulta', categoryGroupId: 'g-Serviços', categoryGroup: 'Serviços', expenseType: null };
 const vacina = { categoryId: 'vacina', categoryName: 'Vacina', categoryGroupId: 'g-Serviços', categoryGroup: 'Serviços', expenseType: null };
@@ -105,6 +106,7 @@ describe('buildDashboard on a hand-calculated month', () => {
         overdue: { toPay: { total: 7000, count: 2 }, toReceive: { total: 0, count: 0 } },
       },
       fixedCosts: { total: 20000, averagePerMonth: 20000 },
+      cardFees: { total: 0, estimated: false, turnedOn: null },
     });
   });
 });
@@ -130,5 +132,38 @@ describe('buildDashboard over several months', () => {
 
   it('averages fixed costs over the months elapsed', () => {
     expect(dashboard.fixedCosts).toEqual({ total: 3000, averagePerMonth: 1000 });
+  });
+});
+
+describe('buildDashboard with card fees', () => {
+  const today = '2026-06-15';
+  const base: MetricFacts = {
+    items: [
+      line('a', 'inflow', 10000, '2026-06-01', consulta),
+      line('a', 'inflow', 5000, '2026-06-01', vacina),
+      line('b', 'outflow', 2000, '2026-06-02', insumos),
+    ],
+    payments: [
+      { ...pay('a', 'inflow', 'Cartão de crédito', 15000, '2026-06-01'), feeCents: 600 },
+      { ...pay('b', 'outflow', 'Cartão de crédito', 2000, '2026-06-02'), savedCardId: 'card-1', savedCardName: 'Nubank' },
+    ],
+  };
+  const facts = applyCardFees(base, [{ entryGroupId: 'a', cents: 600, estimated: true }]);
+  const period = resolvePeriod({ period: 'month', year: 2026, month: 6 }, today);
+  const dashboard = buildDashboard(facts, period, today, ['2026-06-10', '2026-07-01']);
+
+  it('counts sales after card fees everywhere and reports the fees paid', () => {
+    expect(dashboard.totals).toEqual({ inflow: 14400, outflow: 2000, net: 12400 });
+    expect(dashboard.byCategory.inflow).toEqual([
+      { key: 'consulta', label: 'Consulta', value: 9600 },
+      { key: 'vacina', label: 'Vacina', value: 4800 },
+    ]);
+    expect(dashboard.byPaymentMethod.inflow).toEqual([{ key: 'Cartão de crédito', label: 'Cartão de crédito', value: 14400 }]);
+    expect(dashboard.series.day[0]).toEqual({ key: '2026-06-01', inflow: 14400, outflow: 0, net: 14400 });
+    expect(dashboard.cardFees).toEqual({ total: 600, estimated: true, turnedOn: '2026-06-10' });
+  });
+
+  it('splits spending by saved card', () => {
+    expect(dashboard.byPaymentMethod.outflow).toEqual([{ key: 'card:card-1', label: 'Nubank', value: 2000 }]);
   });
 });

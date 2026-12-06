@@ -9,6 +9,8 @@ import {
   type ExpenseType,
 } from './entry_groups';
 import { occurrencesBetween, recurringHorizon, type Frequency, type RecurrenceRule } from '../core/finance/schedule';
+import type { FeeConfig } from '../core/finance/card_fees';
+import { fetchFeeConfig, priceGeneratedPayments, type PlannedPayment } from './card_fees';
 
 export type SeriesKind = 'recurring' | 'installments';
 
@@ -16,8 +18,26 @@ export type SeriesTemplate = {
   description: string;
   entry_type: EntryType;
   items: { category_id: string; amount: string; expense_type: ExpenseType | null }[];
-  payments: { payment_method: string; amount: string }[];
+  payments: SeriesTemplatePayment[];
 };
+
+export type SeriesTemplatePayment = {
+  payment_method: string;
+  amount: string;
+  card_installments?: number | null;
+  card_fee_table_id?: string | null;
+  saved_card_id?: string | null;
+};
+
+export function plannedPayment(payment: SeriesTemplatePayment, amount = payment.amount): PlannedPayment {
+  return {
+    paymentMethod: payment.payment_method,
+    amount,
+    cardInstallments: payment.card_installments ?? null,
+    cardFeeTableId: payment.card_fee_table_id ?? null,
+    savedCardId: payment.saved_card_id ?? null,
+  };
+}
 
 export type SeriesRow = {
   id: string;
@@ -46,7 +66,7 @@ export type OccurrencePlan = {
   index: number;
   date: string;
   items: { categoryId: string; amount: string; expenseType: ExpenseType | null }[];
-  payments: { paymentMethod: string; amount: string }[];
+  payments: PlannedPayment[];
 };
 
 const SERIES_COLUMNS = `
@@ -73,7 +93,7 @@ export function templateOccurrence(template: SeriesTemplate, index: number, date
       amount: item.amount,
       expenseType: item.expense_type,
     })),
-    payments: template.payments.map((payment) => ({ paymentMethod: payment.payment_method, amount: payment.amount })),
+    payments: template.payments.map((payment) => plannedPayment(payment)),
   };
 }
 
@@ -118,6 +138,7 @@ export type GenerationContext = {
   description: string;
   entryType: EntryType;
   firstPaymentDate: string | null;
+  fees: FeeConfig | null;
 };
 
 export async function generateOccurrences(context: GenerationContext, plans: OccurrencePlan[]): Promise<EntryGroupView[]> {
@@ -135,7 +156,7 @@ export async function generateOccurrences(context: GenerationContext, plans: Occ
         itemPaymentMethod: plan.payments.length === 1 ? plan.payments[0].paymentMethod : null,
       },
       items: plan.items,
-      payments: plan.payments,
+      payments: priceGeneratedPayments(context.entryType, plan.payments, context.fees),
     });
     await db().query(
       `INSERT INTO entry_series_occurrences (business_id, series_id, occurrence_index, entry_group_id)
@@ -288,6 +309,7 @@ export async function rewriteOpenOccurrences(
   fromDate: string
 ): Promise<void> {
   const targets = await openOccurrences(businessId, seriesId, { date: fromDate, inclusive: true }, true);
+  const fees = targets.length > 0 ? await fetchFeeConfig(businessId) : null;
   for (const target of targets) {
     const locked = await lockEntryGroup(businessId, target.entry_group_id, new Date(0).toISOString());
     if (!locked) continue;
@@ -304,7 +326,7 @@ export async function rewriteOpenOccurrences(
           itemPaymentMethod: plan.payments.length === 1 ? plan.payments[0].paymentMethod : null,
         },
         items: plan.items.map((item, index) => ({ ...item, id: locked.rows[index]?.id })),
-        payments: plan.payments,
+        payments: priceGeneratedPayments(template.entry_type, plan.payments, fees),
       }
     );
   }
@@ -367,6 +389,7 @@ export async function lockPendingPlan(businessId: string, groupId: string, versi
 export async function topUpRecurringSeries(businessId: string, userId: string, today: string): Promise<number> {
   const horizon = recurringHorizon(today);
   const due = await lockSeriesToTopUp(businessId, horizon);
+  const fees = due.length > 0 ? await fetchFeeConfig(businessId) : null;
   let generated = 0;
   for (const series of due) {
     const from = await nextOccurrenceIndex(businessId, series.id);
@@ -382,6 +405,7 @@ export async function topUpRecurringSeries(businessId: string, userId: string, t
         description: series.template.description,
         entryType: series.template.entry_type,
         firstPaymentDate: null,
+        fees,
       },
       plans
     );

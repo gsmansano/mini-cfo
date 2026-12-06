@@ -16,6 +16,16 @@ vi.mock('../db/entry_groups', () => ({
   setEntryGroupPaymentDate: vi.fn(),
 }));
 
+vi.mock('../db/card_fees', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../db/card_fees')>()),
+  fetchFeeConfig: vi.fn(async () => null),
+  feeModeAt: vi.fn(async () => 'off'),
+}));
+
+vi.mock('../db/saved_cards', () => ({
+  fetchUsableCardKinds: vi.fn(async () => new Map()),
+}));
+
 vi.mock('../db/series', () => ({
   lockPendingPlan: vi.fn(async () => null),
   markOccurrenceEdited: vi.fn(async () => undefined),
@@ -127,8 +137,8 @@ beforeEach(() => {
   vi.mocked(fetchActiveCategories)
     .mockReset()
     .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, direction: 'inflow', expense_type: null })));
-  vi.mocked(insertEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
-  vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
+  vi.mocked(insertEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
+  vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
   vi.mocked(lockEntryGroup).mockReset().mockResolvedValue(lockedGroup());
   vi.mocked(reviewEntryGroup).mockReset().mockResolvedValue();
   vi.mocked(replaceEntryGroup).mockReset().mockResolvedValue();
@@ -266,8 +276,8 @@ describe('POST /ledgers insert', () => {
         { categoryId: OTHER_CATEGORY_ID, amount: '50.00', expenseType: null },
       ],
       payments: [
-        { paymentMethod: 'Dinheiro', amount: '85.00' },
-        { paymentMethod: 'Cartão Crédito', amount: '85.00' },
+        expect.objectContaining({ paymentMethod: 'Dinheiro', amount: '85.00', cardFeeAmount: null }),
+        expect.objectContaining({ paymentMethod: 'Cartão Crédito', amount: '85.00', cardFeeAmount: null }),
       ],
     });
   });
@@ -557,8 +567,8 @@ describe('PATCH /ledgers/:id', () => {
     expect(replacement.items[1]).toEqual({ id: undefined, categoryId: OTHER_CATEGORY_ID, amount: '19.50', expenseType: null });
     expect(replacement.fields.itemPaymentMethod).toBeNull();
     expect(replacement.payments).toEqual([
-      { paymentMethod: 'Pix', amount: '100.00' },
-      { paymentMethod: 'Dinheiro', amount: '70.00' },
+      expect.objectContaining({ paymentMethod: 'Pix', amount: '100.00', cardFeeAmount: null }),
+      expect.objectContaining({ paymentMethod: 'Dinheiro', amount: '70.00', cardFeeAmount: null }),
     ]);
   });
 
@@ -692,7 +702,7 @@ describe('PATCH /ledgers/:id/payment', () => {
     const res = await pay({ payment_date: '2026-06-10', updated_at: VERSION });
     expect(res.status).toBe(200);
     expect(setEntryGroupPaymentDate).toHaveBeenCalledWith(target, '2026-06-10');
-    expect(await res.json()).toEqual({ entry_group_id: GROUP_ID });
+    expect(await res.json()).toEqual({ entry_group_id: GROUP_ID, payments: [] });
 
     expect((await pay({ payment_date: null, updated_at: VERSION })).status).toBe(200);
     expect(setEntryGroupPaymentDate).toHaveBeenLastCalledWith(target, null);

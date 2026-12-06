@@ -14,13 +14,17 @@ import { StatCard } from '@/components/dashboard/StatCard';
 import { DashSection } from '@/components/dashboard/DashSection';
 import { useOpenSections } from '@/hooks/useOpenSections';
 import { useFinancialMetrics } from '@/hooks/useFinancialMetrics';
+import { cardLabel } from '@/lib/cardFees';
+import { useSavedCards } from '@/hooks/useSavedCards';
 import {
+  cardFeeLines,
   chartBuckets,
   chartGranularity,
   countLabel,
   expenseTypeLabel,
   hasEntries,
   initialSelection,
+  paymentMethodLabel,
   periodCaption,
   toMetricsPeriod,
   toRows,
@@ -54,6 +58,12 @@ function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: Peri
     return chartBuckets(metrics.series[granularity], granularity, period.from, period.to);
   }, [metrics, choice, period.from, period.to]);
   const empty = !hasEntries(metrics);
+  const fees = cardFeeLines(metrics.card_fees);
+  const savedCards = useSavedCards().list;
+  const methodLabel = useMemo(() => {
+    const cards = [...(savedCards?.cards ?? []), ...(savedCards?.deleted ?? [])];
+    return paymentMethodLabel(new Map(cards.map((card) => [card.id, cardLabel(card)])));
+  }, [savedCards]);
   const section = (key: string) => ({ open: sections.isOpen(key), onToggle: () => sections.toggle(key) });
 
   return (
@@ -63,6 +73,13 @@ function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: Peri
         <StatCard label="Saídas" value={formatMoney(totals.outflow)} tone="outflow" hint="Dinheiro que saiu" />
         <StatCard label="Saldo" value={formatMoney(totals.net)} tone={net < 0 ? 'outflow' : 'inflow'} hint="Entradas menos saídas" />
       </div>
+
+      {(fees.total || fees.turnedOn) && (
+        <div className={TOKENS.dashboard.feeNotes}>
+          {fees.total && <p>{fees.total}</p>}
+          {fees.turnedOn && <p>{fees.turnedOn}</p>}
+        </div>
+      )}
 
       {empty && (
         <Card>
@@ -129,11 +146,11 @@ function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: Peri
                   <div className={TOKENS.dashboard.splitLists}>
                     <div>
                       <p className={TOKENS.dashboard.subTitle}>Entradas</p>
-                      <BreakdownList rows={toRows(metrics.by_payment_method.inflow)} flow="inflow" />
+                      <BreakdownList rows={toRows(metrics.by_payment_method.inflow, methodLabel)} flow="inflow" />
                     </div>
                     <div>
                       <p className={TOKENS.dashboard.subTitle}>Saídas</p>
-                      <BreakdownList rows={toRows(metrics.by_payment_method.outflow)} flow="outflow" />
+                      <BreakdownList rows={toRows(metrics.by_payment_method.outflow, methodLabel)} flow="outflow" />
                     </div>
                   </div>
                 </Card>

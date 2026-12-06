@@ -32,6 +32,9 @@ const itemSchema = newItemSchema.extend({ id: z.guid().optional() });
 export const paymentSchema = z.strictObject({
   payment_method: z.string().trim().min(1).max(50),
   amount: amountField,
+  card_installments: z.number().int().min(1).max(12).nullable().optional(),
+  card_fee_table_id: z.guid().nullable().optional(),
+  saved_card_id: z.guid().nullable().optional(),
 });
 
 const groupFields = {
@@ -80,6 +83,7 @@ export const updateEntryGroupSchema = z
     ...groupFields,
     items: z.array(itemSchema).min(1).max(MAX_GROUP_ITEMS),
     updated_at: versionField,
+    confirm_fee_change: z.boolean().optional(),
   })
   .refine(
     (input) => {

@@ -1,5 +1,14 @@
 import { Hono } from 'hono';
-import { fetchMetricItems, fetchMetricPayments, type MetricItemRow, type MetricPaymentRow } from '../db/metrics';
+import {
+  fetchFeesTurnedOnDays,
+  fetchMetricGroupFees,
+  fetchMetricItems,
+  fetchMetricPayments,
+  type MetricGroupFeeRow,
+  type MetricItemRow,
+  type MetricPaymentRow,
+} from '../db/metrics';
+import { applyCardFees } from '../core/finance/card_fees';
 import { centsToDecimal, toCents } from '../core/finance/entry_group';
 import type { MetricBucket, MetricFacts } from '../core/finance/metric_engine';
 import { canReadReports } from '../core/finance/permissions';
@@ -12,7 +21,15 @@ import { metricsQuerySchema, toPeriodInput, type MetricsQuery } from './metrics.
 
 export const metricsRoute = new Hono();
 
-function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFacts {
+function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[], fees: MetricGroupFeeRow[] = []): MetricFacts {
+  return applyCardFees(baseFacts(items, payments), fees.map((row) => ({
+    entryGroupId: row.entry_group_id,
+    cents: toCents(Number(row.fee)),
+    estimated: row.estimated,
+  })));
+}
+
+function baseFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFacts {
   return {
     items: items.map((row) => ({
       entryGroupId: row.entry_group_id,
@@ -32,6 +49,9 @@ function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFa
       method: row.payment_method,
       amountCents: toCents(Number(row.amount)),
       date: row.date,
+      feeCents: row.card_fee_amount === null ? 0 : toCents(Number(row.card_fee_amount)),
+      savedCardId: row.saved_card_id,
+      savedCardName: row.saved_card_nickname,
     })),
   };
 }
@@ -83,6 +103,11 @@ function toResponse(dashboard: Dashboard) {
       total: money(dashboard.fixedCosts.total),
       average_per_month: money(dashboard.fixedCosts.averagePerMonth),
     },
+    card_fees: {
+      total: money(dashboard.cardFees.total),
+      estimated: dashboard.cardFees.estimated,
+      turned_on: dashboard.cardFees.turnedOn,
+    },
   };
 }
 
@@ -101,5 +126,7 @@ metricsRoute.get('/', validateQuery(metricsQuerySchema), async (c) => {
   const range = { businessId: user.businessId, from: period.from, to: period.to };
   const items = await fetchMetricItems({ ...range, today });
   const payments = await fetchMetricPayments(range);
-  return c.json(toResponse(buildDashboard(toFacts(items, payments), period, today)));
+  const fees = await fetchMetricGroupFees({ ...range, today });
+  const turnedOn = await fetchFeesTurnedOnDays(range);
+  return c.json(toResponse(buildDashboard(toFacts(items, payments, fees), period, today, turnedOn)));
 });

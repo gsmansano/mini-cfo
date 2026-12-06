@@ -16,6 +16,16 @@ vi.mock('../db/entry_groups', () => ({
   setEntryGroupPaymentDate: vi.fn(),
 }));
 
+vi.mock('../db/card_fees', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../db/card_fees')>()),
+  fetchFeeConfig: vi.fn(async () => null),
+  feeModeAt: vi.fn(async () => 'off'),
+}));
+
+vi.mock('../db/saved_cards', () => ({
+  fetchUsableCardKinds: vi.fn(async () => new Map()),
+}));
+
 vi.mock('../db/series', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../db/series')>()),
   insertSeries: vi.fn(),
@@ -116,7 +126,7 @@ beforeEach(() => {
       ids.map((id) => ({ id, direction: 'outflow', expense_type: 'fixed' as const }))
     );
   vi.mocked(insertEntryGroup).mockReset();
-  vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID } as never);
+  vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
   vi.mocked(insertSeries).mockReset().mockResolvedValue();
   vi.mocked(generateOccurrences)
     .mockReset()

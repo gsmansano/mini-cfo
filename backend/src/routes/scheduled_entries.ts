@@ -9,6 +9,8 @@ import {
   type SeriesTemplate,
 } from '../db/series';
 import { centsToDecimal, sumCents } from '../core/finance/entry_group';
+import { fetchFeeConfig } from '../db/card_fees';
+import { plannedPayment } from '../db/series';
 import {
   checkInstallments,
   checkRecurrence,
@@ -49,7 +51,13 @@ export function buildTemplate(
       amount: item.amount.toFixed(2),
       expense_type: types[index],
     })),
-    payments: input.payments.map((payment) => ({ payment_method: payment.payment_method, amount: payment.amount.toFixed(2) })),
+    payments: input.payments.map((payment) => ({
+      payment_method: payment.payment_method,
+      amount: payment.amount.toFixed(2),
+      ...(payment.card_installments != null ? { card_installments: payment.card_installments } : {}),
+      ...(payment.card_fee_table_id ? { card_fee_table_id: payment.card_fee_table_id.toLowerCase() } : {}),
+      ...(payment.saved_card_id ? { saved_card_id: payment.saved_card_id.toLowerCase() } : {}),
+    })),
   };
 }
 
@@ -123,7 +131,7 @@ export async function createScheduledEntry(
         index,
         date: installment.date,
         items: [{ categoryId: item.category_id, amount, expenseType: item.expense_type }],
-        payments: [{ paymentMethod: payment.payment_method, amount }],
+        payments: [plannedPayment(payment, amount)],
       };
     });
   }
@@ -147,6 +155,7 @@ export async function createScheduledEntry(
       description: template.description,
       entryType: template.entry_type,
       firstPaymentDate: input.payment_date ?? null,
+      fees: template.entry_type === 'inflow' ? await fetchFeeConfig(user.businessId) : null,
     },
     plans
   );

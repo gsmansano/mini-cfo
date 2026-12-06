@@ -42,7 +42,7 @@ Built presets (step 15) follow the clinic's summary sheets: totals, daily and we
 Dropped: the closed-day and Sunday logic of the old productive average. "Average per day" is total divided by days in the period. A "productive" variant (days with revenue above zero) is optional.
 
 ## Future-dated and recurring entries
-Entries can be dated in the future and unpaid, for revenue and spending alike, which powers upcoming bills, expected income and runway. Recurring entries (define once, generate the expected entries) and installments (one total paid in dated parts) come from one "Recorrente ou parcelado?" option on quick entry; each occurrence is a real open entry, and the ledger lists and ends them. [built 2026-12-05: recurring is owner only; staff may sell in installments, reviewed as one plan]
+Entries can be dated in the future and unpaid, for revenue and spending alike, which powers upcoming bills, expected income and runway. Recurring entries (define once, generate the expected entries) and installments (one total paid in dated parts) come from one "Repete ou é pago em várias datas?" option on quick entry (named "parcelado" until 2026-12-06; "parcela" now means card installments only); each occurrence is a real open entry, and the ledger lists and ends them. [built 2026-12-05: recurring is owner only; staff may sell in installments, reviewed as one plan]
 
 ## Entry quality
 Preventing bad input is a core requirement, not polish.

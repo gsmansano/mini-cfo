@@ -125,8 +125,9 @@ export function emptySchedule(kind: SeriesKind = 'installments'): ScheduleState 
   };
 }
 
-export function scheduleToggleLabel(entryType: EntryType): string {
-  return entryType === 'inflow' ? 'Recebimento recorrente ou parcelado?' : 'Pagamento recorrente ou parcelado?';
+export function scheduleToggleLabel(entryType: EntryType, allowRecurring = true): string {
+  const paid = entryType === 'inflow' ? 'recebido' : 'pago';
+  return allowRecurring ? `Repete ou é ${paid} em várias datas?` : `${entryType === 'inflow' ? 'Recebido' : 'Pago'} em várias datas?`;
 }
 
 function wholeNumber(value: string, min: number, max: number): number | null {
@@ -181,17 +182,17 @@ export function installmentsDifference(lines: InstallmentLine[], totalCents: num
 export function installmentsMessage(difference: number | null): string | null {
   if (difference === null || difference === 0) return null;
   return difference > 0
-    ? `Falta distribuir ${formatCents(difference)} nas parcelas.`
-    : `As parcelas passaram ${formatCents(-difference)} do total.`;
+    ? `Falta distribuir ${formatCents(difference)} entre as datas.`
+    : `As datas passaram ${formatCents(-difference)} do total.`;
 }
 
 function validateInstallments(state: ScheduleState, context: ScheduleContext): ScheduleResult {
   const errors: ScheduleErrors = {};
   if (context.itemCount !== 1 || context.paymentCount !== 1) {
-    return { ok: false, errors: { shape: 'Para parcelar, use uma categoria e uma forma de pagamento.' } };
+    return { ok: false, errors: { shape: 'Para dividir em várias datas, use uma categoria e uma forma de pagamento.' } };
   }
-  if (state.lines.length < 2) errors.count = 'Use pelo menos 2 parcelas.';
-  if (state.lines.length > MAX_OCCURRENCES) errors.count = `Use no máximo ${MAX_OCCURRENCES} parcelas.`;
+  if (state.lines.length < 2) errors.count = 'Use pelo menos 2 datas.';
+  if (state.lines.length > MAX_OCCURRENCES) errors.count = `Use no máximo ${MAX_OCCURRENCES} datas.`;
 
   const lineErrors: NonNullable<ScheduleErrors['lines']> = {};
   const installments = state.lines.map((line, index) => {
@@ -242,8 +243,10 @@ export function validateSchedule(state: ScheduleState, context: ScheduleContext)
   return state.kind === 'installments' ? validateInstallments(state, context) : validateRecurring(state, context);
 }
 
-export function seriesTagLabel(tag: EntrySeriesTag): string {
-  if (tag.kind === 'installments') return `Parcela ${tag.index + 1}/${tag.count ?? '?'}`;
+export function seriesTagLabel(tag: EntrySeriesTag, entryType: EntryType): string {
+  if (tag.kind === 'installments') {
+    return `${entryType === 'inflow' ? 'Recebimento' : 'Pagamento'} ${tag.index + 1} de ${tag.count ?? '?'}`;
+  }
   return 'Recorrente';
 }
 
@@ -273,7 +276,7 @@ const EVERY_ONE: Record<Frequency, string> = { day: 'Todo dia', week: 'Toda sema
 const EVERY_MANY: Record<Frequency, string> = { day: 'dias', week: 'semanas', month: 'meses', year: 'anos' };
 
 export function ruleLabel(series: Pick<SeriesView, 'kind' | 'frequency' | 'interval' | 'start_date' | 'end_date' | 'count' | 'ended_on'>): string {
-  if (series.kind === 'installments') return `${series.count ?? 0} parcelas`;
+  if (series.kind === 'installments') return `Em ${series.count ?? 0} datas`;
   const frequency = series.frequency ?? 'month';
   const interval = series.interval ?? 1;
   const day = Number(series.start_date.slice(8, 10));
@@ -288,7 +291,7 @@ export function ruleLabel(series: Pick<SeriesView, 'kind' | 'frequency' | 'inter
 
 export function savedVerb(schedule: SchedulePayload | undefined): string {
   if (!schedule) return 'Lançamento salvo';
-  if (schedule.kind === 'installments') return `Parcelado em ${schedule.installments.length} vezes`;
+  if (schedule.kind === 'installments') return `Em ${schedule.installments.length} datas`;
   return 'Recorrente salvo';
 }
 

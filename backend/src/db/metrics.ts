@@ -19,6 +19,15 @@ export type MetricPaymentRow = {
   payment_method: string;
   amount: string;
   date: string;
+  card_fee_amount: string | null;
+  saved_card_id: string | null;
+  saved_card_nickname: string | null;
+};
+
+export type MetricGroupFeeRow = {
+  entry_group_id: string;
+  fee: string;
+  estimated: boolean;
 };
 
 export type MetricFactsFilter = {
@@ -27,6 +36,15 @@ export type MetricFactsFilter = {
   to: string;
   today: string;
 };
+
+const METRIC_ITEMS_WHERE = `
+  e.business_id = $1
+  AND e.deleted_at IS NULL
+  AND e.approval_status = 'approved'
+  AND (
+    e.payment_date BETWEEN $2::date AND $3::date
+    OR (e.payment_date IS NULL AND (e.competence_date BETWEEN $2::date AND $3::date OR e.competence_date < $4::date))
+  )`;
 
 export async function fetchMetricItems(filter: MetricFactsFilter): Promise<MetricItemRow[]> {
   const result = await db().query<MetricItemRow>(
@@ -43,13 +61,7 @@ export async function fetchMetricItems(filter: MetricFactsFilter): Promise<Metri
      FROM ledger_entries e
      JOIN financial_categories c ON c.business_id = e.business_id AND c.id = e.category_id
      JOIN category_groups g ON g.business_id = c.business_id AND g.id = c.group_id
-     WHERE e.business_id = $1
-       AND e.deleted_at IS NULL
-       AND e.approval_status = 'approved'
-       AND (
-         e.payment_date BETWEEN $2::date AND $3::date
-         OR (e.payment_date IS NULL AND (e.competence_date BETWEEN $2::date AND $3::date OR e.competence_date < $4::date))
-       )`,
+     WHERE ${METRIC_ITEMS_WHERE}`,
     [filter.businessId, filter.from, filter.to, filter.today]
   );
   return result.rows;
@@ -61,7 +73,10 @@ export async function fetchMetricPayments(filter: Omit<MetricFactsFilter, 'today
             g.entry_type,
             p.payment_method,
             p.amount::text AS amount,
-            to_char(g.payment_date, 'YYYY-MM-DD') AS date
+            to_char(g.payment_date, 'YYYY-MM-DD') AS date,
+            p.card_fee_amount::text AS card_fee_amount,
+            p.saved_card_id,
+            sc.nickname AS saved_card_nickname
      FROM ledger_entry_payments p
      JOIN (
        SELECT DISTINCT entry_group_id, entry_type, payment_date
@@ -71,9 +86,38 @@ export async function fetchMetricPayments(filter: Omit<MetricFactsFilter, 'today
          AND approval_status = 'approved'
          AND payment_date BETWEEN $2::date AND $3::date
      ) g ON g.entry_group_id = p.entry_group_id
+     LEFT JOIN saved_cards sc ON sc.business_id = p.business_id AND sc.id = p.saved_card_id
      WHERE p.business_id = $1
        AND p.deleted_at IS NULL`,
     [filter.businessId, filter.from, filter.to]
   );
   return result.rows;
+}
+
+export async function fetchMetricGroupFees(filter: MetricFactsFilter): Promise<MetricGroupFeeRow[]> {
+  const result = await db().query<MetricGroupFeeRow>(
+    `SELECT p.entry_group_id, sum(p.card_fee_amount)::text AS fee, bool_or(p.card_fee_estimated) AS estimated
+     FROM ledger_entry_payments p
+     WHERE p.business_id = $1
+       AND p.deleted_at IS NULL
+       AND p.card_fee_amount IS NOT NULL
+       AND p.entry_group_id IN (SELECT e.entry_group_id FROM ledger_entries e WHERE ${METRIC_ITEMS_WHERE})
+     GROUP BY p.entry_group_id`,
+    [filter.businessId, filter.from, filter.to, filter.today]
+  );
+  return result.rows;
+}
+
+export async function fetchFeesTurnedOnDays(filter: Omit<MetricFactsFilter, 'today'>): Promise<string[]> {
+  const result = await db().query<{ day: string }>(
+    `SELECT DISTINCT to_char(changed_at, 'YYYY-MM-DD') AS day
+     FROM card_fee_changes
+     WHERE business_id = $1
+       AND subject = 'settings'
+       AND new_values->>'mode' <> 'off'
+       AND coalesce(old_values->>'mode', 'off') = 'off'
+       AND changed_at::date BETWEEN $2::date AND $3::date`,
+    [filter.businessId, filter.from, filter.to]
+  );
+  return result.rows.map((row) => row.day);
 }

@@ -44,11 +44,11 @@ export function seriesRowTotalCents(row: Extract<RecentRow, { kind: 'series' }>)
 }
 
 export function seriesRowLabel(row: Extract<RecentRow, { kind: 'series' }>): string {
-  if (row.seriesKind === 'installments') return `Parcelado em ${row.count ?? row.entries.length}x`;
+  if (row.seriesKind === 'installments') return `Em ${row.count ?? row.entries.length} datas`;
   return 'Recorrente';
 }
 
 export function seriesRowToggle(row: Extract<RecentRow, { kind: 'series' }>, open: boolean): string {
   if (open) return 'Esconder';
-  return row.seriesKind === 'installments' ? `Ver as ${row.entries.length} parcelas` : `Ver as ${row.entries.length} datas`;
+  return `Ver as ${row.entries.length} datas`;
 }

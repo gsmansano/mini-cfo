@@ -1,6 +1,6 @@
 import { addDays, MONTH_NAMES } from './calendar';
 import { EXPENSE_TYPE_LABELS, type ExpenseType } from './entries';
-import { formatDate, isValidISODate, toCents } from './format';
+import { formatCents, formatDate, isValidISODate, toCents } from './format';
 
 export type PeriodChoice =
   | 'this_week'
@@ -44,6 +44,23 @@ export interface FinancialMetrics {
   by_payment_method: { inflow: MetricBucket[]; outflow: MetricBucket[] };
   open: { to_pay: OpenTotal; to_receive: OpenTotal; overdue: { to_pay: OpenTotal; to_receive: OpenTotal } };
   fixed_costs: { total: string; average_per_month: string };
+  card_fees?: { total: string; estimated: boolean; turned_on: string | null };
+}
+
+export type CardNames = Map<string, string>;
+
+export function cardFeeLines(fees: FinancialMetrics['card_fees']): { total: string | null; turnedOn: string | null } {
+  if (!fees) return { total: null, turnedOn: null };
+  const cents = toCents(fees.total) ?? 0;
+  return {
+    total: cents > 0 ? `Você pagou ${fees.estimated ? '≈ ' : ''}${formatCents(cents)} em taxas de cartão. As entradas já estão sem elas.` : null,
+    turnedOn: fees.turned_on ? `Antes de ${formatDate(fees.turned_on)} as taxas de cartão eram lançadas como despesa.` : null,
+  };
+}
+
+export function paymentMethodLabel(names: CardNames) {
+  return (bucket: MetricBucket): string =>
+    bucket.key.startsWith('card:') ? names.get(bucket.key.slice(5)) ?? bucket.label : bucket.label;
 }
 
 export const PERIOD_OPTIONS: { value: PeriodChoice; label: string }[] = [

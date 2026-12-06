@@ -159,8 +159,8 @@ describe('metric facts', () => {
   it('returns the live payment lines of approved groups paid in the range', async () => {
     const lines = await asOwnerA(() => fetchMetricPayments({ businessId: ids.businessA, ...range }));
     expect([...lines].sort((a, b) => a.date.localeCompare(b.date))).toEqual([
-      { entry_group_id: groups.get('sale'), entry_type: 'inflow', payment_method: 'Pix', amount: '100.10', date: '2026-06-01' },
-      { entry_group_id: groups.get('paidLater'), entry_type: 'outflow', payment_method: 'Boleto', amount: '30.00', date: '2026-06-05' },
+      { entry_group_id: groups.get('sale'), entry_type: 'inflow', payment_method: 'Pix', amount: '100.10', date: '2026-06-01', card_fee_amount: null, saved_card_id: null, saved_card_nickname: null },
+      { entry_group_id: groups.get('paidLater'), entry_type: 'outflow', payment_method: 'Boleto', amount: '30.00', date: '2026-06-05', card_fee_amount: null, saved_card_id: null, saved_card_nickname: null },
     ]);
   });
 

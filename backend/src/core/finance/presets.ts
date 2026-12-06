@@ -1,5 +1,6 @@
 import { evaluateMetric, type GroupBy, type MetricBucket, type MetricFacts, type MetricSetting } from './metric_engine';
 import { addDays, monthsBetween, type Period } from './periods';
+import { feesTurnedOnWithin, summarizeCardFees } from './card_fees';
 
 type ScalarSetting = MetricSetting & { groupBy?: undefined };
 type GroupedSetting = MetricSetting & { groupBy: GroupBy };
@@ -40,6 +41,7 @@ export type Dashboard = {
   byPaymentMethod: { inflow: MetricBucket[]; outflow: MetricBucket[] };
   open: { toPay: OpenTotal; toReceive: OpenTotal; overdue: { toPay: OpenTotal; toReceive: OpenTotal } };
   fixedCosts: { total: number; averagePerMonth: number };
+  cardFees: { total: number; estimated: boolean; turnedOn: string | null };
 };
 
 const EARLIEST_DAY = '1900-01-01';
@@ -77,7 +79,12 @@ function openTotal(facts: MetricFacts, period: Period, flow: 'inflow' | 'outflow
   };
 }
 
-export function buildDashboard(facts: MetricFacts, period: Period, today: string): Dashboard {
+export function buildDashboard(
+  facts: MetricFacts,
+  period: Period,
+  today: string,
+  feesTurnedOnDays: string[] = []
+): Dashboard {
   const run = (setting: ScalarSetting) => evaluateMetric(setting, facts, period);
   const group = (setting: GroupedSetting) => evaluateMetric(setting, facts, period);
   const monthRows = series(facts, period, 'month');
@@ -108,5 +115,6 @@ export function buildDashboard(facts: MetricFacts, period: Period, today: string
       overdue: { toPay: openTotal(facts, overduePeriod, 'outflow'), toReceive: openTotal(facts, overduePeriod, 'inflow') },
     },
     fixedCosts: { total: fixedTotal, averagePerMonth: months.length > 0 ? Math.round(fixedTotal / months.length) : 0 },
+    cardFees: { ...summarizeCardFees(facts, period), turnedOn: feesTurnedOnWithin(feesTurnedOnDays, period) },
   };
 }

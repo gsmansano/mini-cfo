@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
+import { isStaleEntry } from '@/lib/entryErrors';
 import { Card } from '@/design-system/Card';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm } from '@/components/entry/QuickEntryForm';
 import { RecentEntries } from '@/components/entry/RecentEntries';
 import { useCategories } from '@/hooks/useCategories';
 import { useMyEntries } from '@/hooks/useMyEntries';
-import { ApiError } from '@/lib/api';
 import { itemsLabel, type EntryGroupView, type EntryPayload } from '@/lib/entries';
 import { payloadTotalCents } from '@/lib/entryForm';
 import { savedVerb } from '@/lib/schedule';
@@ -19,9 +19,6 @@ type Notice = { kind: 'success' | 'error'; text: string };
 
 const STALE_ENTRY = 'Este lançamento mudou ou já foi revisado. A lista foi atualizada.';
 
-function isStale(error: unknown): boolean {
-  return error instanceof ApiError && (error.code === 'CONFLICT' || error.code === 'NOT_FOUND');
-}
 
 export function QuickEntryScreen() {
   const { role } = useRole();
@@ -65,7 +62,7 @@ export function QuickEntryScreen() {
         text: savedText(updated.total, updated.entry_type, itemsLabel(updated), 'Alterações salvas'),
       });
     } catch (error) {
-      if (!isStale(error)) throw error;
+      if (!isStaleEntry(error)) throw error;
       setEditing(null);
       setNotice({ kind: 'error', text: STALE_ENTRY });
     }
@@ -78,7 +75,7 @@ export function QuickEntryScreen() {
       if (editing?.entry_group_id === entry.entry_group_id) setEditing(null);
       setNotice({ kind: 'success', text: 'Lançamento desfeito.' });
     } catch (error) {
-      setNotice({ kind: 'error', text: isStale(error) ? STALE_ENTRY : describeError(error) });
+      setNotice({ kind: 'error', text: isStaleEntry(error) ? STALE_ENTRY : describeError(error) });
     }
   };
 

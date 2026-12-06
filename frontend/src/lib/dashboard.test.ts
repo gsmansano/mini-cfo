@@ -124,3 +124,23 @@ describe('breakdowns', () => {
     ]);
   });
 });
+
+describe('card fees on the dashboard', () => {
+  it('writes the fee total, with ≈ for estimates, and the turned-on note', async () => {
+    const { cardFeeLines } = await import('./dashboard');
+    expect(cardFeeLines({ total: '37.00', estimated: true, turned_on: '2026-11-10' })).toEqual({
+      total: 'Você pagou ≈ R$ 37,00 em taxas de cartão. As entradas já estão sem elas.',
+      turnedOn: 'Antes de 10/11/2026 as taxas de cartão eram lançadas como despesa.',
+    });
+    expect(cardFeeLines({ total: '0.00', estimated: false, turned_on: null })).toEqual({ total: null, turnedOn: null });
+    expect(cardFeeLines(undefined)).toEqual({ total: null, turnedOn: null });
+  });
+
+  it('names saved cards in the payment list and keeps other labels', async () => {
+    const { paymentMethodLabel } = await import('./dashboard');
+    const label = paymentMethodLabel(new Map([['c1', 'Nubank (crédito)']]));
+    expect(label({ key: 'card:c1', label: 'Nubank', value: '10.00' })).toBe('Nubank (crédito)');
+    expect(label({ key: 'card:gone', label: 'Velho', value: '10.00' })).toBe('Velho');
+    expect(label({ key: 'Pix', label: 'Pix', value: '10.00' })).toBe('Pix');
+  });
+});

@@ -14,6 +14,8 @@ export type ItemFact = {
   categoryGroupId: string;
   categoryGroup: string;
   expenseType: ExpenseType | null;
+  cardFee?: boolean;
+  cardFeeEstimated?: boolean;
 };
 
 export type PaymentFact = {
@@ -22,6 +24,9 @@ export type PaymentFact = {
   method: string;
   amountCents: number;
   date: string;
+  feeCents?: number;
+  savedCardId?: string | null;
+  savedCardName?: string | null;
 };
 
 export type MetricFacts = { items: ItemFact[]; payments: PaymentFact[] };
@@ -102,7 +107,11 @@ function paymentFact(payment: PaymentFact): Fact {
   return {
     ...payment,
     key: (groupBy) => {
-      if (groupBy === 'payment_method') return { key: payment.method, label: payment.method };
+      if (groupBy === 'payment_method') {
+        return payment.savedCardId
+          ? { key: `card:${payment.savedCardId}`, label: payment.savedCardName ?? payment.method }
+          : { key: payment.method, label: payment.method };
+      }
       const key = TIME_KEYS[groupBy]!(payment.date);
       return { key, label: key };
     },

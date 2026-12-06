@@ -157,7 +157,7 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
         </span>
         <span className={TOKENS.ledger.meta}>{`${ruleLabel(series)} · ${ended ? 'Encerrado' : nextLabel(series)}`}</span>
         <span className={TOKENS.ledger.spacer} />
-        <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>{series.kind === 'installments' ? 'Parcelado' : 'Recorrente'}</span>
+        <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>{series.kind === 'installments' ? 'Em várias datas' : 'Recorrente'}</span>
         <span className={series.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
           {formatSignedMoney(series.total, series.entry_type)}
         </span>

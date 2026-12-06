@@ -79,7 +79,7 @@ export function ScheduleFields({
   return (
     <fieldset className={TOKENS.schedule.box}>
       <div className={TOKENS.schedule.header}>
-        <legend className={TOKENS.forms.label}>{allowRecurring ? 'Recorrente ou parcelado' : 'Parcelado'}</legend>
+        <legend className={TOKENS.forms.label}>{allowRecurring ? 'Repete ou em várias datas' : 'Em várias datas'}</legend>
         <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={disabled}>
           Não repetir
         </Button>
@@ -87,8 +87,8 @@ export function ScheduleFields({
 
       {allowRecurring && (
         <div className={TOKENS.schedule.kinds}>
-          {kindButton('installments', 'Parcelado')}
-          {kindButton('recurring', 'Recorrente')}
+          {kindButton('installments', 'Em várias datas')}
+          {kindButton('recurring', 'Repete')}
         </div>
       )}
 
@@ -101,7 +101,7 @@ export function ScheduleFields({
       {state.kind === 'installments' ? (
         <>
           <div className={TOKENS.schedule.fields}>
-            <Field label="Parcelas" error={errors.count} required>
+            <Field label="Quantas datas" error={errors.count} required>
               <Input
                 type="text"
                 inputMode="numeric"
@@ -143,7 +143,7 @@ export function ScheduleFields({
           </div>
 
           <p className={TOKENS.schedule.linesHint}>
-            Datas e valores de cada parcela podem ser mudados: digite por cima ou toque no calendário ao lado da data.
+            Cada data e cada valor podem ser mudados: digite por cima ou toque no calendário ao lado da data.
           </p>
           <div className={TOKENS.schedule.lines}>
             {state.lines.map((line, index) => (
@@ -151,7 +151,7 @@ export function ScheduleFields({
                 <span className={TOKENS.schedule.lineNumber}>{index + 1}ª</span>
                 <Field label={index === 0 ? 'Data' : ''} error={errors.lines?.[line.key]?.date}>
                   <DateInput
-                    aria-label={`Data da parcela ${index + 1}`}
+                    aria-label={`Data ${index + 1}`}
                     value={line.date}
                     {...DATE_BOUNDS}
                     onChange={(value) => setLine(line.key, { date: value })}
@@ -164,7 +164,7 @@ export function ScheduleFields({
                     inputMode="decimal"
                     autoComplete="off"
                     placeholder="0,00"
-                    aria-label={`Valor da parcela ${index + 1}`}
+                    aria-label={`Valor da data ${index + 1}`}
                     value={line.amount}
                     onChange={(event) => setLine(line.key, { amount: event.target.value })}
                     disabled={disabled}
@@ -190,7 +190,7 @@ export function ScheduleFields({
             </p>
           )}
           <p className={TOKENS.schedule.hint}>
-            Cada parcela vira um lançamento na sua data. A primeira segue a opção de {paidWord} acima; as outras ficam em aberto.
+            Cada data vira um lançamento. A primeira segue a opção de {paidWord} acima; as outras ficam em aberto.
           </p>
         </>
       ) : (

@@ -87,6 +87,12 @@ Table ledger_entry_payments {
   entry_group_id uuid [not null, note: 'matches ledger_entries.entry_group_id']
   payment_method varchar [not null]
   amount decimal(15,2) [not null, note: 'check: > 0; the group payments add up to its items (API rule)']
+  card_installments smallint [note: 'check: 1 to 12; "Vezes no cartão", picks the fee only (CARD-01)']
+  card_fee_table_id uuid [note: 'composite FK (business_id, card_fee_table_id) -> card_fee_tables']
+  card_fee_rate numeric(5,3) [note: 'percent, check: 0 to 30; the rate used, kept for recalculation']
+  card_fee_amount decimal(15,2) [note: 'check: >= 0 and <= amount']
+  card_fee_estimated boolean [not null, default: false, note: 'rate was a simple-mode estimate (2x to 11x)']
+  saved_card_id uuid [note: 'composite FK (business_id, saved_card_id) -> saved_cards; expense lines only (API rule)']
   created_at timestamptz [not null, default: `now()`]
   created_by_user_id uuid [not null, ref: > users.id]
   deleted_at timestamptz
@@ -95,7 +101,86 @@ Table ledger_entry_payments {
   indexes {
     (business_id, entry_group_id)
   }
-  Note: 'RLS: owner reads and changes all; staff only lines of their own pending groups (app.can_change_entry_group). No DELETE grant.'
+  Note: 'RLS: owner reads and changes all; staff only lines of their own pending groups (app.can_change_entry_group). No DELETE grant. Fee columns are all empty or table, rate and amount all set; a line never has both a saved card and a fee. Fees on sale lines only and never sent to staff (API rules).'
+}
+
+Table card_fee_settings {
+  business_id uuid [pk, ref: - businesses.id]
+  mode varchar [not null, default: 'off', note: 'off, simple, full; no row means off']
+  default_fee_table_id uuid [note: 'composite FK (business_id, default_fee_table_id) -> card_fee_tables']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+  Note: 'RLS: members read, owner writes. Changes logged to card_fee_changes by trigger.'
+}
+
+Table card_fee_tables {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  name varchar [not null, note: 'unique among live tables per business (app.normalize_name)']
+  kind varchar [not null, note: 'simple (at most one live per business) or full']
+  debit_rate numeric(5,3) [not null, note: 'percent, check: 0 to 30']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+  deleted_at timestamptz
+  deleted_by_user_id uuid [ref: > users.id]
+
+  indexes {
+    (business_id, id) [unique]
+  }
+  Note: 'RLS: members read, owner writes. Changes logged to card_fee_changes by trigger.'
+}
+
+Table card_fee_rates {
+  business_id uuid [not null]
+  table_id uuid [not null, note: 'composite FK (business_id, table_id) -> card_fee_tables']
+  installments smallint [not null, note: 'check: 1 to 12']
+  rate numeric(5,3) [not null, note: 'percent, check: 0 to 30']
+  is_estimate boolean [not null, default: false, note: 'simple mode 2x to 11x; never on 1x or 12x']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+
+  indexes {
+    (table_id, installments) [pk]
+  }
+  Note: 'Credit rates. RLS: members read, owner writes. Changes logged to card_fee_changes by trigger.'
+}
+
+Table card_fee_changes {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  subject varchar [not null, note: 'settings, table, rate']
+  table_id uuid
+  old_values jsonb [note: 'empty on insert']
+  new_values jsonb [not null]
+  changed_by_user_id uuid [ref: > users.id]
+  changed_at timestamptz [not null, default: `now()`]
+  Note: 'Audit of fee mode and rate changes, written by app.record_card_fee_change (SECURITY DEFINER). The settings rows give the periods a mode was on. RLS: owner reads only; the API role cannot write.'
+}
+
+Table saved_cards {
+  id uuid [pk, default: `gen_random_uuid()`]
+  business_id uuid [not null, ref: > businesses.id]
+  nickname varchar [not null, note: 'unique among live cards per business (app.normalize_name)']
+  bank varchar
+  brand varchar
+  kind varchar [not null, note: 'credit or debit']
+  created_at timestamptz [not null, default: `now()`]
+  created_by_user_id uuid [not null, ref: > users.id]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by_user_id uuid [ref: > users.id]
+  deleted_at timestamptz
+  deleted_by_user_id uuid [ref: > users.id]
+
+  indexes {
+    (business_id, id) [unique]
+  }
+  Note: 'CARD-02: the business own cards for spending; never card numbers or other card data. RLS: members read, owner writes.'
 }
 
 Table ledger_entry_history {

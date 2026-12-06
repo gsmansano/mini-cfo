@@ -39,7 +39,7 @@ export function SeriesPanel({ categories, onChanged }: { categories: EntryCatego
   if (series.length === 0) {
     return (
       <p className={`${TOKENS.typography.body} ${TOKENS.colors.textMuted}`}>
-        Nada recorrente ou parcelado ainda. Use &quot;Recorrente ou parcelado?&quot; ao lançar.
+        Nada que se repete ou em várias datas ainda. Use &quot;Repete ou é pago em várias datas?&quot; ao lançar.
       </p>
     );
   }

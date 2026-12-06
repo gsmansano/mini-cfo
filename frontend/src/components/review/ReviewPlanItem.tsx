@@ -45,7 +45,7 @@ export function ReviewPlanItem({ entries, onReview }: ReviewPlanItemProps) {
         <div className={TOKENS.entry.rowText}>
           <p className={TOKENS.typography.body}>{first.description}</p>
           <div className={TOKENS.entry.rowMeta}>
-            <span>{`Parcelado em ${first.series?.count ?? entries.length} vezes`}</span>
+            <span>{`Em ${first.series?.count ?? entries.length} datas`}</span>
             {items && <span>· {items}</span>}
             <span>· {paymentsLabel(first)}</span>
           </div>
@@ -72,7 +72,7 @@ export function ReviewPlanItem({ entries, onReview }: ReviewPlanItemProps) {
       </div>
       <div className={TOKENS.review.actions}>
         <Button type="button" variant="softSuccess" size="compact" className={TOKENS.review.action} onClick={() => decide('approved')} disabled={busy !== null}>
-          {busy === 'approved' ? 'Aprovando...' : 'Aprovar parcelas'}
+          {busy === 'approved' ? 'Aprovando...' : 'Aprovar todas as datas'}
         </Button>
         <Button
           type="button"
@@ -82,7 +82,7 @@ export function ReviewPlanItem({ entries, onReview }: ReviewPlanItemProps) {
           onClick={() => decide('rejected')}
           disabled={busy !== null}
         >
-          {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Recusar mesmo?' : 'Recusar parcelas'}
+          {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Recusar mesmo?' : 'Recusar todas as datas'}
         </Button>
       </div>
     </li>
