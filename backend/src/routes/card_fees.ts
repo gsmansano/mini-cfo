@@ -18,7 +18,7 @@ import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import { versionOnlySchema, type VersionOnlyInput } from './categories.schema';
 import {
   feeChangesQuerySchema,
@@ -38,7 +38,6 @@ export const cardFeesRoute = new Hono();
 const SIMPLE_TABLE_NAME = 'Simples';
 
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 const tableNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Fee table not found') });
 const nameTaken = (): Failure => ({
@@ -97,7 +96,7 @@ async function lockFullTable(
   businessId: string,
   id: string | undefined,
   version: string
-): Promise<{ ok: true; id: string } | { ok: false; failure: Failure }> {
+): Promise<Checked<{ id: string }>> {
   const locked = isId(id) ? await lockFeeTable(businessId, id, version) : null;
   if (!locked || locked.row.deleted_at || locked.row.kind !== 'full') {
     return { ok: false, failure: tableNotFound() };

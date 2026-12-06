@@ -18,7 +18,7 @@ import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import {
   createCategorySchema,
   restoreCategorySchema,
@@ -54,13 +54,12 @@ const changed = (updatedAt: Date): Failure => ({
   body: createError('CONFLICT', 'Category changed since it was loaded', { reason: 'changed', updated_at: updatedAt }),
 });
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 async function checkGroup(
   businessId: string,
   groupId: string,
   direction?: Direction
-): Promise<{ ok: true; direction: Direction } | { ok: false; failure: Failure }> {
+): Promise<Checked<{ direction: Direction }>> {
   const group = await shareLiveGroup(businessId, groupId);
   if (!group) {
     return { ok: false, failure: groupNotFound() };

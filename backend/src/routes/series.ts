@@ -16,8 +16,9 @@ import { isId } from '../utils/ids';
 import { centsToDecimal, toCents } from '../core/finance/entry_group';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import { serverToday } from '../utils/today';
-import { checkCategories, checkTotals, type Failure } from './entry_checks';
+import { checkCategories, checkTotals } from './entry_checks';
 import { buildTemplate } from './scheduled_entries';
 import { checkPaymentCards, priceEntryPayments } from './card_checks';
 import { endSeriesSchema, updateSeriesSchema, type EndSeriesInput, type UpdateSeriesInput } from './series.schema';
@@ -59,7 +60,7 @@ async function checkSeriesChange(
   id: string | undefined,
   user: User,
   version: string
-): Promise<{ ok: true; series: LockedSeries; id: string } | { ok: false; failure: Failure }> {
+): Promise<Checked<{ series: LockedSeries; id: string }>> {
   if (!isId(id)) {
     return { ok: false, failure: seriesNotFound() };
   }
@@ -101,11 +102,11 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
 
   const totals = checkTotals(input);
   if (totals) {
-    return c.json(totals.body, totals.status);
+    return fail(c, totals);
   }
   const check = await checkSeriesChange(c.req.param('id'), user, input.updated_at);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
   if (check.series.kind !== 'recurring') {
     return c.json(
@@ -121,7 +122,7 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
     check.series.template.items.map((item) => item.category_id)
   );
   if (!categories.ok) {
-    return c.json(categories.failure.body, categories.failure.status);
+    return fail(c, categories.failure);
   }
   const cards = await checkPaymentCards(
     user.businessId,
@@ -130,11 +131,11 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
     check.series.template.payments.map((payment) => payment.saved_card_id ?? null)
   );
   if (cards) {
-    return c.json(cards.body, cards.status);
+    return fail(c, cards);
   }
   const priced = await priceEntryPayments(user.businessId, entryType, input.payments);
   if (!priced.ok) {
-    return c.json(priced.failure.body, priced.failure.status);
+    return fail(c, priced.failure);
   }
 
   const template = buildTemplate({ ...input, entry_type: entryType }, categories.types);
@@ -163,7 +164,7 @@ seriesRoute.post('/:id/end', validateBody(endSeriesSchema), async (c) => {
 
   const check = await checkSeriesChange(c.req.param('id'), user, input.updated_at);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
 
   await markSeriesEnded(user.businessId, check.id, user.userId, input.end_date);

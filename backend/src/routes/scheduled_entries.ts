@@ -22,7 +22,7 @@ import {
 } from '../core/finance/schedule';
 import { canReviewEntries, determineInitialApprovalStatus } from '../core/finance/permissions';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import type { Failure } from '../utils/failure';
 import type { CreateEntryGroupInput, ScheduleInput } from './ledgers.schema';
 
 type User = { userId: string; role: string; businessId: string };

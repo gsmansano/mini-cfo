@@ -13,7 +13,7 @@ import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { fail, type Failure } from '../utils/failure';
 import {
   createGroupSchema,
   renameGroupSchema,
@@ -34,7 +34,6 @@ const nameTaken = (): Failure => ({
   body: createError('CONFLICT', 'A group with this name already exists', { field: 'name', reason: 'name_taken' }),
 });
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 async function respondWithGroup(c: Context, businessId: string, id: string, status: 200 | 201 = 200) {
   const group = await fetchGroup(businessId, id);

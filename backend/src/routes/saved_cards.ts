@@ -14,7 +14,7 @@ import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import { versionOnlySchema, type VersionOnlyInput } from './categories.schema';
 import {
   createSavedCardSchema,
@@ -26,7 +26,6 @@ import {
 export const savedCardsRoute = new Hono();
 
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 const cardNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Card not found') });
 
@@ -54,7 +53,7 @@ async function lockCard(
   id: string | undefined,
   version: string,
   deleted: boolean
-): Promise<{ ok: true; id: string } | { ok: false; failure: Failure }> {
+): Promise<Checked<{ id: string }>> {
   const locked = isId(id) ? await lockSavedCard(businessId, id, version) : null;
   if (!locked || (locked.row.deleted_at !== null) !== deleted) {
     return { ok: false, failure: cardNotFound() };
