@@ -8,7 +8,7 @@ import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import type { EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import type { SeriesChange } from '@/hooks/useSeries';
 import { feeChangeOf, seriesFeeChangeMessage, type FeeChange } from '@/lib/entryErrors';
 import { paymentMethodsFor } from '@/lib/entryForm';

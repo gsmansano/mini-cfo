@@ -7,7 +7,7 @@ import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import type { EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import { ENTRY_TYPE_LABELS, STATUS_LABELS, type ApprovalStatus } from '@/lib/entries';
 import type { EntryType } from '@/lib/format';
 import { EMPTY_FILTERS, filterError, hasFilters, type LedgerFilters as Filters } from '@/lib/ledger';

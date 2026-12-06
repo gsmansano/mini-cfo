@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/design-system/Button';
 import { TOKENS } from '@/design-system/tokens';
-import type { EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import { NoticeLine } from '@/components/NoticeLine';
 import { SeriesItem } from '@/components/ledger/SeriesItem';
 import type { Notice } from '@/hooks/useLedgerActions';

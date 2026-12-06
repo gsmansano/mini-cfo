@@ -437,3 +437,41 @@ export function duplicateFlag(count: number): string | null {
     ? 'Possível duplicado: igual ou parecido com 1 lançamento.'
     : `Possível duplicado: igual ou parecido com ${count} lançamentos.`;
 }
+
+export interface EntryCategory extends CategoryOption {
+  group_id: string;
+  group_name: string;
+}
+
+export interface CategoryGroup {
+  label: string;
+  options: { value: string; label: string }[];
+}
+
+export function groupCategories(categories: EntryCategory[], entryType: EntryType): CategoryGroup[] {
+  const groups = new Map<string, CategoryGroup>();
+  for (const category of categories) {
+    if (category.direction !== entryType) continue;
+    if (!groups.has(category.group_id)) groups.set(category.group_id, { label: category.group_name, options: [] });
+    groups.get(category.group_id)!.options.push({ value: category.id, label: category.name });
+  }
+  return Array.from(groups.values())
+    .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+    .map((group) => ({ ...group, options: group.options.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }));
+}
+
+export function itemsTotal(items: Pick<ItemLine, 'amount'>[]): number | null {
+  let total = 0;
+  for (const item of items) {
+    const cents = parseMoneyInput(item.amount);
+    if (cents === null || cents <= 0) return null;
+    total += cents;
+  }
+  return total;
+}
+
+export function submitLabel(state: { saving: boolean; editing: boolean; feeChange: boolean; duplicate: boolean }): string {
+  if (state.saving) return 'Salvando...';
+  if (state.editing) return state.feeChange ? 'Salvar com a nova taxa' : 'Salvar alterações';
+  return state.duplicate ? 'Salvar mesmo assim' : 'Salvar lançamento';
+}
