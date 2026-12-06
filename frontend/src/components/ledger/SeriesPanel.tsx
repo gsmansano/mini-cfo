@@ -9,6 +9,7 @@ import { SeriesItem } from '@/components/ledger/SeriesItem';
 import type { Notice } from '@/hooks/useLedgerActions';
 import { useSeries } from '@/hooks/useSeries';
 import { ApiError } from '@/lib/api';
+import { feeChangeOf } from '@/lib/entryErrors';
 import { describeError } from '@/lib/errors';
 import { formatDate } from '@/lib/format';
 
@@ -60,7 +61,7 @@ export function SeriesPanel({ categories, onChanged }: { categories: EntryCatego
                 onChanged();
                 setNotice({ kind: 'success', text: `Alterado: ${change.description}. As próximas vezes em aberto foram atualizadas.` });
               } catch (cause) {
-                setNotice(failure(cause));
+                if (!feeChangeOf(cause)) setNotice(failure(cause));
                 throw cause;
               }
             }}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
 import { cardFeeLabel, paymentsLabel, type EntryGroupView } from './entries';
-import { feeChangeMessage, feeChangeOf, isStaleEntry } from './entryErrors';
+import { feeChangeMessage, feeChangeOf, isStaleEntry, seriesFeeChangeMessage } from './entryErrors';
 import {
   cardFieldsFor,
   emptyEntryForm,
@@ -140,6 +140,14 @@ describe('fee change answers', () => {
     expect(feeChangeOf(feeError)).toEqual({ oldFee: '4.31', newFee: '8.62' });
     expect(isStaleEntry(feeError)).toBe(false);
     expect(isStaleEntry(new ApiError(409, 'CONFLICT', 'x', { updated_at: 'x' }))).toBe(true);
+    const seriesError = new ApiError(409, 'CONFLICT', 'x', { reason: 'fee_change', old_fee: '10.00', new_fee: '12.00', count: 2 });
+    expect(feeChangeOf(seriesError)).toEqual({ oldFee: '10.00', newFee: '12.00', count: 2 });
+    expect(seriesFeeChangeMessage({ oldFee: '10.00', newFee: '12.00', count: 2 })).toBe(
+      'As taxas do cartão das próximas 2 vendas em aberto vão mudar de R$ 10,00 para R$ 12,00 no total. Salvar com as novas taxas?'
+    );
+    expect(seriesFeeChangeMessage({ oldFee: '5.00', newFee: '6.00', count: 1 })).toBe(
+      'A taxa do cartão da próxima venda em aberto vai mudar de R$ 5,00 para R$ 6,00. Salvar com a nova taxa?'
+    );
     expect(feeChangeMessage({ oldFee: '4.31', newFee: '8.62' })).toBe(
       'A taxa do cartão vai mudar de R$ 4,31 para R$ 8,62. Salvar com a nova taxa?'
     );

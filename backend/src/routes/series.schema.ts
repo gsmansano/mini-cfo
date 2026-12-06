@@ -6,6 +6,7 @@ export const updateSeriesSchema = z.strictObject({
   items: z.array(newItemSchema).min(1).max(MAX_GROUP_ITEMS),
   payments: z.array(paymentSchema).min(1).max(MAX_GROUP_PAYMENTS),
   updated_at: versionField,
+  confirm_fee_change: z.boolean().optional(),
 });
 
 export type UpdateSeriesInput = z.infer<typeof updateSeriesSchema>;

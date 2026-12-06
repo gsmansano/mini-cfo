@@ -14,6 +14,7 @@ export const simpleRatesSchema = z.strictObject({
   debit_rate: rateField,
   credit_1x_rate: rateField,
   credit_12x_rate: rateField,
+  updated_at: versionField.nullable(),
 });
 
 export type SimpleRatesInput = z.infer<typeof simpleRatesSchema>;
@@ -33,6 +34,7 @@ export type UpdateFeeTableInput = z.infer<typeof updateFeeTableSchema>;
 export const feeModeSchema = z.strictObject({
   mode: z.enum(['off', 'simple', 'full']),
   default_fee_table_id: z.guid().nullable().optional(),
+  updated_at: versionField.nullable(),
 });
 
 export type FeeModeInput = z.infer<typeof feeModeSchema>;

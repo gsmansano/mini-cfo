@@ -9,6 +9,7 @@ import { cardFeesRoute } from '../routes/card_fees';
 import { savedCardsRoute } from '../routes/saved_cards';
 import { ledgersRoute } from '../routes/ledgers';
 import { metricsRoute } from '../routes/metrics';
+import { seriesRoute } from '../routes/series';
 import { serverToday } from '../utils/today';
 
 const admin = new Pool({
@@ -38,6 +39,7 @@ app.route('/card-fees', cardFeesRoute);
 app.route('/saved-cards', savedCardsRoute);
 app.route('/ledgers', ledgersRoute);
 app.route('/metrics', metricsRoute);
+app.route('/series', seriesRoute);
 
 async function call(userId: string, method: string, path: string, body?: unknown, businessId = ids.businessA) {
   const res = await app.request(path, {
@@ -50,6 +52,24 @@ async function call(userId: string, method: string, path: string, body?: unknown
 
 const owner = (method: string, path: string, body?: unknown) => call(ids.ownerA, method, path, body);
 const staff = (method: string, path: string, body?: unknown) => call(ids.staffA, method, path, body);
+
+type Rates = { debit_rate: number; credit_1x_rate: number; credit_12x_rate: number };
+
+async function versions(userId = ids.ownerA, businessId = ids.businessA) {
+  const { json } = await call(userId, 'GET', '/card-fees', undefined, businessId);
+  const simple = json.tables.find((table: { kind: string }) => table.kind === 'simple');
+  return { settings: json.updated_at as string | null, simple: (simple?.updated_at ?? null) as string | null };
+}
+
+async function saveSimple(rates: Rates, userId = ids.ownerA, businessId = ids.businessA) {
+  const { simple } = await versions(userId, businessId);
+  return call(userId, 'PUT', '/card-fees/simple', { ...rates, updated_at: simple }, businessId);
+}
+
+async function setMode(mode: string, userId = ids.ownerA, businessId = ids.businessA) {
+  const { settings } = await versions(userId, businessId);
+  return call(userId, 'PUT', '/card-fees/mode', { mode, updated_at: settings }, businessId);
+}
 
 const sale = (payments: unknown[], amount = 100) => ({
   description: 'Venda no cartão',
@@ -98,6 +118,7 @@ const editBody = (group: Group, changes: Record<string, unknown>) => ({
 
 let earlySale: Group;
 let ownerSale: Group;
+let recurringSeriesId: string;
 
 beforeAll(async () => {
   await admin.query(`INSERT INTO businesses (id, name) VALUES ($1, 'Card A'), ($2, 'Card B')`, [ids.businessA, ids.businessB]);
@@ -156,25 +177,53 @@ describe('card fee settings', () => {
   });
 
   it('lets only the owner change rates, mode and cards', async () => {
-    expect((await staff('PUT', '/card-fees/simple', { debit_rate: 1, credit_1x_rate: 2, credit_12x_rate: 3 })).status).toBe(403);
-    expect((await staff('PUT', '/card-fees/mode', { mode: 'simple' })).status).toBe(403);
+    expect((await staff('PUT', '/card-fees/simple', { debit_rate: 1, credit_1x_rate: 2, credit_12x_rate: 3, updated_at: null })).status).toBe(403);
+    expect((await staff('PUT', '/card-fees/mode', { mode: 'simple', updated_at: null })).status).toBe(403);
     expect((await staff('GET', '/card-fees/changes')).status).toBe(403);
     expect((await staff('POST', '/saved-cards', { nickname: 'X', kind: 'credit' })).status).toBe(403);
   });
 
   it('refuses to turn a mode on before rates exist, and rates above 30%', async () => {
-    expect((await owner('PUT', '/card-fees/mode', { mode: 'simple' })).json.error.details.reason).toBe('no_rates');
-    expect((await owner('PUT', '/card-fees/simple', { debit_rate: 49.9, credit_1x_rate: 2, credit_12x_rate: 3 })).status).toBe(400);
+    expect((await setMode('simple')).json.error.details.reason).toBe('no_rates');
+    expect((await saveSimple({ debit_rate: 49.9, credit_1x_rate: 2, credit_12x_rate: 3 })).status).toBe(400);
   });
 
   it('saves simple rates with estimates, turns the mode on and logs it', async () => {
-    const saved = await owner('PUT', '/card-fees/simple', { debit_rate: 1.99, credit_1x_rate: 3.49, credit_12x_rate: 12.49 });
+    const saved = await saveSimple({ debit_rate: 1.99, credit_1x_rate: 3.49, credit_12x_rate: 12.49 });
     expect(saved.status).toBe(200);
     expect(saved.json.tables[0].credit_rates[1]).toEqual({ installments: 2, rate: 4.308, is_estimate: true });
-    const on = await owner('PUT', '/card-fees/mode', { mode: 'simple' });
+    const on = await setMode('simple');
     expect(on.json.mode).toBe('simple');
     const changes = await owner('GET', '/card-fees/changes');
     expect(changes.json[0]).toMatchObject({ subject: 'settings', new_values: { mode: 'simple' } });
+  });
+
+  it('refuses a mode or rate save made from an old copy of the settings', async () => {
+    const before = await versions();
+    expect((await saveSimple({ debit_rate: 1.99, credit_1x_rate: 3.49, credit_12x_rate: 12.9 })).status).toBe(200);
+    const staleRates = await owner('PUT', '/card-fees/simple', {
+      debit_rate: 1.99,
+      credit_1x_rate: 3.49,
+      credit_12x_rate: 12.49,
+      updated_at: before.simple,
+    });
+    expect(staleRates.status).toBe(409);
+    expect(staleRates.json.error.details.reason).toBe('changed');
+    const missingVersion = await owner('PUT', '/card-fees/simple', {
+      debit_rate: 1.99,
+      credit_1x_rate: 3.49,
+      credit_12x_rate: 12.49,
+      updated_at: null,
+    });
+    expect(missingVersion.status).toBe(409);
+    expect((await saveSimple({ debit_rate: 1.99, credit_1x_rate: 3.49, credit_12x_rate: 12.49 })).status).toBe(200);
+
+    expect((await setMode('off')).status).toBe(200);
+    const staleMode = await owner('PUT', '/card-fees/mode', { mode: 'off', updated_at: before.settings });
+    expect(staleMode.status).toBe(409);
+    expect(staleMode.json.error.details.reason).toBe('changed');
+    expect((await owner('PUT', '/card-fees/mode', { mode: 'simple', updated_at: null })).status).toBe(409);
+    expect((await setMode('simple')).json.mode).toBe('simple');
   });
 
   it('shows staff the mode but never the rates', async () => {
@@ -226,7 +275,7 @@ describe('fees on sales', () => {
   });
 
   it('asks the owner to confirm a fee change, then recalculates with the stored rate', async () => {
-    await owner('PUT', '/card-fees/simple', { debit_rate: 1.99, credit_1x_rate: 5, credit_12x_rate: 16 });
+    await saveSimple({ debit_rate: 1.99, credit_1x_rate: 5, credit_12x_rate: 16 });
     const body = editBody(ownerSale, {
       items: [{ id: ownerSale.items[0].id, category_id: ids.salesA, amount: 200 }],
       payments: [{ payment_method: CREDIT, amount: 200, card_installments: 2, card_fee_table_id: ownerSale.payments[0].card_fee_table_id }],
@@ -270,12 +319,58 @@ describe('fees on sales', () => {
       [created.json.series.id]
     );
     expect(rows.map((row) => row.fee)).toEqual(['5.00', '5.00', '5.00']);
+    recurringSeriesId = created.json.series.id;
+  });
+
+  it('asks before a template edit changes the fees of the next open sales, and keeps the card choice', async () => {
+    const current = async () =>
+      (await owner('GET', '/series')).json.find((series: { id: string }) => series.id === recurringSeriesId);
+    const fees = async () =>
+      (
+        await admin.query(
+          `SELECT p.card_fee_amount::text AS fee, p.card_installments
+           FROM ledger_entry_payments p
+           JOIN entry_series_occurrences o ON o.entry_group_id = p.entry_group_id
+           WHERE o.series_id = $1 AND p.deleted_at IS NULL
+           ORDER BY o.occurrence_index`,
+          [recurringSeriesId]
+        )
+      ).rows;
+    const template = (series: { updated_at: string }, payment: Record<string, unknown>, extra = {}) => ({
+      description: 'Venda no cartão todo mês',
+      items: [{ category_id: ids.salesA, amount: 100 }],
+      payments: [{ payment_method: CREDIT, amount: 100, ...payment }],
+      updated_at: series.updated_at,
+      ...extra,
+    });
+
+    let series = await current();
+    expect(series.payments[0].card_installments).toBe(1);
+    expect((await owner('PATCH', `/series/${recurringSeriesId}`, template(series, { card_installments: 1 }))).status).toBe(200);
+
+    series = await current();
+    const asked = await owner('PATCH', `/series/${recurringSeriesId}`, template(series, { card_installments: 2 }));
+    expect(asked.status).toBe(409);
+    expect(asked.json.error.details).toMatchObject({ reason: 'fee_change', old_fee: '10.00', new_fee: '12.00', count: 2 });
+    expect((await fees()).map((row) => row.fee)).toEqual(['5.00', '5.00', '5.00']);
+
+    const confirmed = await owner(
+      'PATCH',
+      `/series/${recurringSeriesId}`,
+      template(series, { card_installments: 2 }, { confirm_fee_change: true })
+    );
+    expect(confirmed.status).toBe(200);
+    expect(await fees()).toEqual([
+      { fee: '5.00', card_installments: 1 },
+      { fee: '6.00', card_installments: 2 },
+      { fee: '6.00', card_installments: 2 },
+    ]);
   });
 });
 
 describe('full mode', () => {
   it('starts from a copy of the simple rates named Padrão and drops the simple table', async () => {
-    const full = await owner('PUT', '/card-fees/mode', { mode: 'full' });
+    const full = await setMode('full');
     expect(full.status).toBe(200);
     expect(full.json.tables).toHaveLength(1);
     expect(full.json.tables[0]).toMatchObject({ name: 'Padrão', kind: 'full', debit_rate: 1.99 });
@@ -285,12 +380,23 @@ describe('full mode', () => {
   });
 
   it('refuses a fee table from another business', async () => {
-    await call(ids.ownerB, 'PUT', '/card-fees/simple', { debit_rate: 1, credit_1x_rate: 2, credit_12x_rate: 3 }, ids.businessB);
-    const other = await call(ids.ownerB, 'PUT', '/card-fees/mode', { mode: 'full' }, ids.businessB);
+    await saveSimple({ debit_rate: 1, credit_1x_rate: 2, credit_12x_rate: 3 }, ids.ownerB, ids.businessB);
+    const other = await setMode('full', ids.ownerB, ids.businessB);
     const otherTable = other.json.tables[0].id;
     const created = await owner('POST', '/ledgers', sale([{ payment_method: DEBIT, amount: 100, card_fee_table_id: otherTable }]));
     expect(created.status).toBe(400);
     expect(created.json.error.details.reason).toBe('table_not_found');
+  });
+
+  it('refuses a table edit made before another edit changed only its credit rates', async () => {
+    const [table] = (await owner('GET', '/card-fees')).json.tables;
+    const rates = table.credit_rates.map((rate: { rate: number }) => rate.rate);
+    const change = { name: table.name, debit_rate: table.debit_rate, updated_at: table.updated_at };
+    const first = await owner('PATCH', `/card-fees/tables/${table.id}`, { ...change, credit_rates: [rates[0] + 0.1, ...rates.slice(1)] });
+    expect(first.status).toBe(200);
+    const stale = await owner('PATCH', `/card-fees/tables/${table.id}`, { ...change, credit_rates: rates });
+    expect(stale.status).toBe(409);
+    expect(stale.json.error.details.reason).toBe('changed');
   });
 
   it('keeps the last table while fees are on', async () => {

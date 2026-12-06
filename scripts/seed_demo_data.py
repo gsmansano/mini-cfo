@@ -6,7 +6,7 @@ import random
 import sys
 import uuid
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 import psycopg2
 
@@ -63,6 +63,23 @@ RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES,
     WASTE_SERIES, SUBLET_SERIES, SOFTWARE_SERIES, CHAIR_PLAN, BATHROOM_PLAN, PACKAGE_PLAN, STAFF_PLAN = \
     (series_id(n) for n in range(1, 15))
 DEMO_SERIES_IDS = [series_id(n) for n in range(1, 15)]
+
+FEES_ON_DAYS_AGO = 120
+CREDIT = "Cartão de crédito"
+DEBIT = "Cartão de débito"
+FEE_TABLES = [
+    ("d2000000-0000-4000-8000-000000000001", "Maquininha", Decimal("1.390"),
+     ["3.150", "4.590", "5.290", "5.990", "6.690", "7.390", "8.090", "8.790", "9.490", "10.190", "10.890", "11.590"]),
+    ("d2000000-0000-4000-8000-000000000002", "Link de pagamento", Decimal("1.990"),
+     ["4.290", "5.390", "6.090", "6.790", "7.490", "8.190", "8.890", "9.590", "10.290", "10.990", "11.690", "12.390"]),
+]
+DEMO_FEE_TABLE_IDS = [t[0] for t in FEE_TABLES]
+INSTALLMENT_WEIGHTS = [(1, 60), (2, 15), (3, 15), (6, 7), (10, 3)]
+SAVED_CARDS = [
+    ("d3000000-0000-4000-8000-000000000001", "Cartão roxo", "Nubank", "Mastercard", "credit", CREDIT),
+    ("d3000000-0000-4000-8000-000000000002", "Cartão da conta", "Banco do Brasil", "Visa", "debit", DEBIT),
+]
+DEMO_SAVED_CARD_IDS = [c[0] for c in SAVED_CARDS]
 
 SALE_CATEGORIES = [(ATENDIMENTO, 120, 280, 5), (SERVICOS, 80, 200, 3), (VENDAS, 30, 150, 3), (PACOTES, 400, 900, 1)]
 METHODS = [("Pix", 45), ("Cartão de crédito", 20), ("Cartão de débito", 15), ("Dinheiro", 15), ("Transferência", 5)]
@@ -326,7 +343,7 @@ class Builder:
 
     def card_fees(self, first):
         due = clamp_day(first, 28)
-        if due > self.today:
+        if due > self.today or due >= self.today - timedelta(days=FEES_ON_DAYS_AGO):
             return
         amount = money(self.rng, 90, 260)
         self.add("outflow", [(TAXAS, amount)], due, due, [("Pix", amount)], description="Taxas da maquininha")
@@ -499,8 +516,28 @@ def created_at(rng, day):
     return min(stamp, datetime.now())
 
 
-def insert_groups(cursor, groups, types):
+def fees_on_stamp(today):
+    return datetime.combine(today - timedelta(days=FEES_ON_DAYS_AGO), time(7, 0))
+
+
+def card_fields(rng, group, method, amount, stamp, cards):
+    if group["entry_type"] == "inflow" and cards["fees_on"] and stamp >= cards["fees_on"] and method in (CREDIT, DEBIT):
+        table_id, _, debit_rate, credit_rates = FEE_TABLES[0] if rng.random() < 0.85 else FEE_TABLES[1]
+        installments = None
+        rate = debit_rate
+        if method == CREDIT:
+            installments = rng.choices([n for n, _ in INSTALLMENT_WEIGHTS], weights=[w for _, w in INSTALLMENT_WEIGHTS])[0]
+            rate = Decimal(credit_rates[installments - 1])
+        fee = (amount * rate / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return installments, table_id, rate, fee, None
+    if group["entry_type"] == "outflow" and method in cards["saved"] and rng.random() < 0.7:
+        return None, None, None, None, cards["saved"][method]
+    return None, None, None, None, None
+
+
+def insert_groups(cursor, groups, types, cards):
     rng = random.Random(7)
+    card_rng = random.Random(11)
     for group in groups:
         payment_method = group["payments"][0][0] if len(group["payments"]) == 1 else None
         description = group["description"] or "Lançamento"
@@ -519,11 +556,14 @@ def insert_groups(cursor, groups, types):
                  expense_type, stamp + timedelta(microseconds=position), stamp + timedelta(microseconds=position)),
             )
         for method, amount in group["payments"]:
+            installments, table_id, rate, fee, saved_card = card_fields(card_rng, group, method, amount, stamp, cards)
             cursor.execute(
                 """INSERT INTO ledger_entry_payments (business_id, entry_group_id, payment_method, amount,
-                     created_by_user_id, created_at)
-                   VALUES (%s, %s, %s, %s, %s, %s)""",
-                (BUSINESS, group["id"], method, amount, group["created_by"], stamp),
+                     created_by_user_id, created_at, card_installments, card_fee_table_id, card_fee_rate,
+                     card_fee_amount, saved_card_id)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (BUSINESS, group["id"], method, amount, group["created_by"], stamp, installments, table_id, rate, fee,
+                 saved_card),
             )
 
 
@@ -582,6 +622,85 @@ def apply_changes(cursor, groups):
     cursor.execute("SELECT set_config('app.user_id', '', true)")
 
 
+def seed_cards(cursor, today):
+    cursor.execute("SELECT set_config('app.user_id', %s, true)", (OWNER,))
+    saved = {}
+    for card_id, nickname, bank, brand, kind, method in SAVED_CARDS:
+        cursor.execute(
+            """INSERT INTO saved_cards (id, business_id, nickname, bank, brand, kind, created_by_user_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING""",
+            (card_id, BUSINESS, nickname, bank, brand, kind, OWNER),
+        )
+        if cursor.rowcount:
+            saved[method] = card_id
+
+    cursor.execute("SELECT count(*) FROM card_fee_settings WHERE business_id = %s", (BUSINESS,))
+    if cursor.fetchone()[0] > 0:
+        cursor.execute("SELECT set_config('app.user_id', '', true)")
+        print("Card fees are already set up for the dev business; demo sales get no card fees.")
+        return {"fees_on": None, "saved": saved}
+
+    stamp = fees_on_stamp(today)
+    for table_id, name, debit_rate, credit_rates in FEE_TABLES:
+        cursor.execute(
+            """INSERT INTO card_fee_tables (id, business_id, name, kind, debit_rate, created_at, created_by_user_id,
+                 updated_at)
+               VALUES (%s, %s, %s, 'full', %s, %s, %s, %s)""",
+            (table_id, BUSINESS, name, debit_rate, stamp, OWNER, stamp),
+        )
+        for index, rate in enumerate(credit_rates):
+            cursor.execute(
+                """INSERT INTO card_fee_rates (business_id, table_id, installments, rate, created_at,
+                     created_by_user_id, updated_at)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                (BUSINESS, table_id, index + 1, rate, stamp, OWNER, stamp),
+            )
+    cursor.execute(
+        """INSERT INTO card_fee_settings (business_id, mode, default_fee_table_id, created_at, created_by_user_id,
+             updated_at)
+           VALUES (%s, 'full', %s, %s, %s, %s)""",
+        (BUSINESS, DEMO_FEE_TABLE_IDS[0], stamp, OWNER, stamp),
+    )
+    cursor.execute(
+        """UPDATE card_fee_changes SET changed_at = %s
+           WHERE business_id = %s AND changed_at = now() AND (subject = 'settings' OR table_id = ANY(%s::uuid[]))""",
+        (stamp, BUSINESS, DEMO_FEE_TABLE_IDS),
+    )
+    cursor.execute("SELECT set_config('app.user_id', '', true)")
+    return {"fees_on": stamp, "saved": saved}
+
+
+def clear_cards(cursor):
+    cursor.execute(
+        """DELETE FROM saved_cards s WHERE s.id = ANY(%s::uuid[])
+             AND NOT EXISTS (SELECT 1 FROM ledger_entry_payments p WHERE p.saved_card_id = s.id)""",
+        (DEMO_SAVED_CARD_IDS,),
+    )
+    cursor.execute(
+        """SELECT EXISTS (SELECT 1 FROM ledger_entry_payments WHERE card_fee_table_id = ANY(%s::uuid[]))""",
+        (DEMO_FEE_TABLE_IDS,),
+    )
+    if cursor.fetchone()[0]:
+        print("Demo fee tables are used by other sales and were kept.")
+        return
+    cursor.execute(
+        "DELETE FROM card_fee_settings WHERE business_id = %s AND default_fee_table_id = ANY(%s::uuid[])",
+        (BUSINESS, DEMO_FEE_TABLE_IDS),
+    )
+    if cursor.rowcount:
+        cursor.execute("DELETE FROM card_fee_changes WHERE business_id = %s AND subject = 'settings'", (BUSINESS,))
+    cursor.execute(
+        """SELECT EXISTS (SELECT 1 FROM card_fee_settings WHERE default_fee_table_id = ANY(%s::uuid[]))""",
+        (DEMO_FEE_TABLE_IDS,),
+    )
+    if cursor.fetchone()[0]:
+        print("Demo fee tables are the default of the current card fee settings and were kept.")
+        return
+    cursor.execute("DELETE FROM card_fee_changes WHERE table_id = ANY(%s::uuid[])", (DEMO_FEE_TABLE_IDS,))
+    cursor.execute("DELETE FROM card_fee_rates WHERE table_id = ANY(%s::uuid[])", (DEMO_FEE_TABLE_IDS,))
+    cursor.execute("DELETE FROM card_fee_tables WHERE id = ANY(%s::uuid[])", (DEMO_FEE_TABLE_IDS,))
+
+
 def seed(conn):
     cursor = conn.cursor()
     cursor.execute(
@@ -601,7 +720,8 @@ def seed(conn):
     types = category_types(cursor)
     today = date.today()
     groups, series = Builder(today, types).build()
-    insert_groups(cursor, groups, types)
+    cards = seed_cards(cursor, today)
+    insert_groups(cursor, groups, types, cards)
     insert_series(cursor, series, groups)
     apply_changes(cursor, groups)
     conn.commit()
@@ -613,7 +733,9 @@ def seed(conn):
     print(f"Demo data seeded: {len(groups)} entries ({open_past} overdue, {open_future} open in the future, "
           f"{pending} waiting for review, {len(groups) - len(live)} deleted), "
           f"{sum(1 for s in series if s['kind'] == 'recurring')} recurring series, "
-          f"{sum(1 for s in series if s['kind'] == 'installments')} installment plans.")
+          f"{sum(1 for s in series if s['kind'] == 'installments')} installment plans, "
+          f"{'card fees on since ' + str(cards['fees_on'].date()) if cards['fees_on'] else 'no card fees'}, "
+          f"{len(cards['saved'])} saved cards.")
 
 
 def clear(conn):
@@ -646,6 +768,7 @@ def clear(conn):
              AND NOT EXISTS (SELECT 1 FROM financial_categories c WHERE c.group_id = g.id)""",
         (BUSINESS, DEMO_GROUP_NAMES),
     )
+    clear_cards(cursor)
     conn.commit()
     print(f"Demo data cleared: {entries} entry lines and {series} series removed; "
           "demo categories still used by other entries were kept.")

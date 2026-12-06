@@ -10,6 +10,7 @@ import {
   updateSeriesTemplate,
   type LockedSeries,
   type SeriesSummary,
+  previewOpenOccurrenceFees,
 } from '../db/series';
 import { canReviewEntries } from '../core/finance/permissions';
 import { centsToDecimal, toCents } from '../core/finance/entry_group';
@@ -144,6 +145,20 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
   }
 
   const template = buildTemplate({ ...input, entry_type: entryType }, categories.types);
+  if (!input.confirm_fee_change) {
+    const fees = await previewOpenOccurrenceFees(user.businessId, check.id, template, serverToday());
+    if (fees.count > 0) {
+      return c.json(
+        createError('CONFLICT', 'The card fee of the next open entries would change', {
+          reason: 'fee_change',
+          old_fee: centsToDecimal(fees.oldCents),
+          new_fee: centsToDecimal(fees.newCents),
+          count: fees.count,
+        }),
+        409
+      );
+    }
+  }
   await updateSeriesTemplate(user.businessId, check.id, user.userId, template);
   await rewriteOpenOccurrences(user.businessId, check.id, user.userId, template, serverToday());
   return respondWithSeries(c, user.businessId, check.id);

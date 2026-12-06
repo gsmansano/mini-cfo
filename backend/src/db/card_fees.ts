@@ -129,11 +129,24 @@ export async function saveFeeSettings(
   );
 }
 
+export async function lockFeeSettings(businessId: string, version: string | null): Promise<boolean> {
+  const result = await db().query<{ version_matches: boolean }>(
+    `SELECT date_trunc('milliseconds', updated_at) = $2::timestamptz AS version_matches
+     FROM card_fee_settings
+     WHERE business_id = $1
+     FOR UPDATE`,
+    [businessId, version]
+  );
+  const row = result.rows[0];
+  return row ? row.version_matches === true : version === null;
+}
+
 export type FeeTableInput = { name: string; kind: 'simple' | 'full'; debitRate: number; creditRates: CreditRate[] };
 
-async function saveRates(businessId: string, tableId: string, userId: string, rates: CreditRate[]): Promise<void> {
+async function saveRates(businessId: string, tableId: string, userId: string, rates: CreditRate[]): Promise<number> {
+  let changed = 0;
   for (const rate of rates) {
-    await db().query(
+    const result = await db().query(
       `INSERT INTO card_fee_rates (business_id, table_id, installments, rate, is_estimate, created_by_user_id)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (table_id, installments) DO UPDATE
@@ -142,7 +155,9 @@ async function saveRates(businessId: string, tableId: string, userId: string, ra
           OR card_fee_rates.is_estimate IS DISTINCT FROM EXCLUDED.is_estimate`,
       [businessId, tableId, rate.installments, rate.rate, rate.is_estimate, userId]
     );
+    changed += result.rowCount ?? 0;
   }
+  return changed;
 }
 
 export async function insertFeeTable(businessId: string, userId: string, input: FeeTableInput): Promise<string> {
@@ -163,14 +178,14 @@ export async function updateFeeTable(
   userId: string,
   input: Omit<FeeTableInput, 'kind'>
 ): Promise<void> {
+  const ratesChanged = await saveRates(businessId, tableId, userId, input.creditRates);
   await db().query(
     `UPDATE card_fee_tables
      SET name = $3, debit_rate = $4, updated_by_user_id = $5, updated_at = NOW()
      WHERE business_id = $1 AND id = $2
-       AND (name IS DISTINCT FROM $3 OR debit_rate IS DISTINCT FROM $4::numeric)`,
-    [businessId, tableId, input.name, input.debitRate, userId]
+       AND (name IS DISTINCT FROM $3 OR debit_rate IS DISTINCT FROM $4::numeric OR $6::boolean)`,
+    [businessId, tableId, input.name, input.debitRate, userId, ratesChanged > 0]
   );
-  await saveRates(businessId, tableId, userId, input.creditRates);
 }
 
 export type LockedFeeTable = {

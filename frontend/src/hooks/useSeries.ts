@@ -8,7 +8,14 @@ import { useApiQuery } from './useApiQuery';
 export interface SeriesChange {
   description: string;
   items: { category_id: string; amount: number }[];
-  payments: { payment_method: string; amount: number }[];
+  payments: {
+    payment_method: string;
+    amount: number;
+    card_installments?: number;
+    card_fee_table_id?: string;
+    saved_card_id?: string;
+  }[];
+  confirm_fee_change?: boolean;
 }
 
 export function useSeries(enabled: boolean) {

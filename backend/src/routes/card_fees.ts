@@ -5,6 +5,7 @@ import {
   fetchFeeSettings,
   fetchLiveFeeTables,
   insertFeeTable,
+  lockFeeSettings,
   lockFeeTable,
   saveFeeSettings,
   softDeleteFeeTable,
@@ -44,6 +45,13 @@ const nameTaken = (): Failure => ({
   status: 409,
   body: createError('CONFLICT', 'A fee table with this name already exists', { field: 'name', reason: 'name_taken' }),
 });
+const changed = (updatedAt: Date | null): Failure => ({
+  status: 409,
+  body: createError('CONFLICT', 'Card fee settings changed since they were loaded', {
+    reason: 'changed',
+    updated_at: updatedAt,
+  }),
+});
 const noRates = (): Failure => ({
   status: 409,
   body: createError('CONFLICT', 'Enter the card fees before turning this mode on', { field: 'mode', reason: 'no_rates' }),
@@ -68,10 +76,16 @@ async function respondWithSettings(c: Context, status: 200 | 201 = 200) {
   return c.json(await settingsView(user.businessId, user.role), status);
 }
 
+const isSecondSimpleTable = (error: unknown) =>
+  (error as { constraint?: string }).constraint === 'uq_card_fee_tables_one_live_simple';
+
 async function withNameCheck(c: Context, write: () => Promise<Response>): Promise<Response> {
   try {
     return await write();
   } catch (error) {
+    if (isUniqueViolation(error) && isSecondSimpleTable(error)) {
+      return fail(c, changed(null));
+    }
     if (isUniqueViolation(error)) {
       return fail(c, nameTaken());
     }
@@ -89,16 +103,7 @@ async function lockFullTable(
     return { ok: false, failure: tableNotFound() };
   }
   if (!locked.versionMatches) {
-    return {
-      ok: false,
-      failure: {
-        status: 409,
-        body: createError('CONFLICT', 'Fee table changed since it was loaded', {
-          reason: 'changed',
-          updated_at: locked.row.updated_at,
-        }),
-      },
-    };
+    return { ok: false, failure: changed(locked.row.updated_at) };
   }
   return { ok: true, id: locked.row.id };
 }
@@ -115,6 +120,14 @@ cardFeesRoute.put('/simple', ownerOnly, validateBody(simpleRatesSchema), async (
   const input = c.get('validatedBody') as SimpleRatesInput;
   const tables = await fetchLiveFeeTables(user.businessId);
   const simple = tables.find((table) => table.kind === 'simple');
+  if (simple) {
+    const locked = input.updated_at ? await lockFeeTable(user.businessId, simple.id, input.updated_at) : null;
+    if (!locked || locked.row.deleted_at || !locked.versionMatches) {
+      return fail(c, changed(locked?.row.updated_at ?? simple.updated_at));
+    }
+  } else if (input.updated_at) {
+    return fail(c, changed(null));
+  }
   const rates = {
     debitRate: input.debit_rate,
     creditRates: interpolateCreditRates(input.credit_1x_rate, input.credit_12x_rate),
@@ -187,6 +200,10 @@ cardFeesRoute.delete('/tables/:id', ownerOnly, validateBody(versionOnlySchema), 
 cardFeesRoute.put('/mode', ownerOnly, validateBody(feeModeSchema), async (c) => {
   const user = c.get('user');
   const input = c.get('validatedBody') as FeeModeInput;
+  if (!(await lockFeeSettings(user.businessId, input.updated_at))) {
+    const current = await fetchFeeSettings(user.businessId);
+    return fail(c, changed(current?.updated_at ?? null));
+  }
   const [settings, tables] = await Promise.all([fetchFeeSettings(user.businessId), fetchLiveFeeTables(user.businessId)]);
   const simple = tables.find((table) => table.kind === 'simple');
   let defaultTableId = settings?.default_fee_table_id ?? null;

@@ -250,6 +250,14 @@ export function seriesTagLabel(tag: EntrySeriesTag, entryType: EntryType): strin
   return 'Recorrente';
 }
 
+export interface SeriesPayment {
+  payment_method: string;
+  amount: string;
+  card_installments?: number | null;
+  card_fee_table_id?: string | null;
+  saved_card_id?: string | null;
+}
+
 export interface SeriesView {
   id: string;
   kind: SeriesKind;
@@ -257,7 +265,7 @@ export interface SeriesView {
   entry_type: EntryType;
   total: string;
   items: { category_id: string; amount: string; expense_type: string | null }[];
-  payments: { payment_method: string; amount: string }[];
+  payments: SeriesPayment[];
   frequency: Frequency | null;
   interval: number | null;
   start_date: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { FeeChange, FeeMode, FeeTableView, OwnerFeeSettings, StaffFeeSettings } from '@/lib/cardFees';
 import { useApi, useRole } from '@/state/role';
 import { useApiQuery } from './useApiQuery';
@@ -23,11 +23,16 @@ export function useCardFeeSettings() {
   const { role } = useRole();
   const request = useApi();
   const { data, error, refetch } = useApiQuery<OwnerFeeSettings>('/card-fees', { enabled: role === 'owner' });
+  const latest = useRef<OwnerFeeSettings | undefined>(data ?? undefined);
+
+  useEffect(() => {
+    if (data) latest.current = data;
+  }, [data]);
 
   const send = useCallback(
     async (method: Method, path: string, body: unknown) => {
       try {
-        await request<OwnerFeeSettings>(path, { method, body });
+        latest.current = await request<OwnerFeeSettings>(path, { method, body });
       } finally {
         await refetch();
       }
@@ -35,11 +40,19 @@ export function useCardFeeSettings() {
     [request, refetch],
   );
 
-  const saveSimpleRates = useCallback((rates: SimpleRates) => send('PUT', '/card-fees/simple', rates), [send]);
+  const saveSimpleRates = useCallback(
+    (rates: SimpleRates) =>
+      send('PUT', '/card-fees/simple', { ...rates, updated_at: simpleTableOf(latest.current)?.updated_at ?? null }),
+    [send],
+  );
 
   const setMode = useCallback(
     (mode: FeeMode, defaultTableId?: string) =>
-      send('PUT', '/card-fees/mode', { mode, ...(defaultTableId ? { default_fee_table_id: defaultTableId } : {}) }),
+      send('PUT', '/card-fees/mode', {
+        mode,
+        ...(defaultTableId ? { default_fee_table_id: defaultTableId } : {}),
+        updated_at: latest.current?.updated_at ?? null,
+      }),
     [send],
   );
 
@@ -57,6 +70,10 @@ export function useCardFeeSettings() {
   );
 
   return { settings: data, error, refetch, saveSimpleRates, setMode, createTable, updateTable, deleteTable };
+}
+
+function simpleTableOf(settings: OwnerFeeSettings | undefined): FeeTableView | undefined {
+  return settings?.tables.find((table) => table.kind === 'simple');
 }
 
 export function useFeeChanges(enabled: boolean) {

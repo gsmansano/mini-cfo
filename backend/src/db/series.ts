@@ -301,6 +301,44 @@ async function openOccurrences(
   return result.rows;
 }
 
+export type OccurrenceFeeChange = { count: number; oldCents: number; newCents: number };
+
+export async function previewOpenOccurrenceFees(
+  businessId: string,
+  seriesId: string,
+  template: SeriesTemplate,
+  fromDate: string
+): Promise<OccurrenceFeeChange> {
+  const targets = await openOccurrences(businessId, seriesId, { date: fromDate, inclusive: true }, true);
+  if (targets.length === 0 || template.entry_type !== 'inflow') {
+    return { count: 0, oldCents: 0, newCents: 0 };
+  }
+  const stored = await db().query<{ entry_group_id: string; fee_cents: string }>(
+    `SELECT entry_group_id, coalesce(sum(round(card_fee_amount * 100)), 0)::text AS fee_cents
+     FROM ledger_entry_payments
+     WHERE business_id = $1 AND entry_group_id = ANY($2::uuid[]) AND deleted_at IS NULL
+     GROUP BY entry_group_id`,
+    [businessId, targets.map((target) => target.entry_group_id)]
+  );
+  const oldByGroup = new Map(stored.rows.map((row) => [row.entry_group_id, Number(row.fee_cents)]));
+  const fees = await fetchFeeConfig(businessId);
+  const change: OccurrenceFeeChange = { count: 0, oldCents: 0, newCents: 0 };
+  for (const target of targets) {
+    const plan = templateOccurrence(template, 1, target.competence_date);
+    const newCents = priceGeneratedPayments(template.entry_type, plan.payments, fees).reduce(
+      (total, payment) => total + (payment.cardFeeAmount === null ? 0 : Math.round(Number(payment.cardFeeAmount) * 100)),
+      0
+    );
+    const oldCents = oldByGroup.get(target.entry_group_id) ?? 0;
+    if (newCents !== oldCents) {
+      change.count += 1;
+      change.oldCents += oldCents;
+      change.newCents += newCents;
+    }
+  }
+  return change;
+}
+
 export async function rewriteOpenOccurrences(
   businessId: string,
   seriesId: string,

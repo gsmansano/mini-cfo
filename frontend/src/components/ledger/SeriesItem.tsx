@@ -10,9 +10,10 @@ import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import type { EntryCategory } from '@/components/entry/QuickEntryForm';
 import type { SeriesChange } from '@/hooks/useSeries';
+import { feeChangeOf, seriesFeeChangeMessage, type FeeChange } from '@/lib/entryErrors';
 import { paymentMethodsFor } from '@/lib/entryForm';
 import { centsToAmount, formatCentsInput, formatDate, formatSignedMoney, isValidISODate, parseMoneyInput, todayISO, toCents } from '@/lib/format';
-import { ruleLabel, type SeriesView } from '@/lib/schedule';
+import { ruleLabel, type SeriesPayment, type SeriesView } from '@/lib/schedule';
 
 interface SeriesItemProps {
   series: SeriesView;
@@ -31,6 +32,14 @@ function nextLabel(series: SeriesView): string {
   return 'Nada em aberto';
 }
 
+function cardFieldsOf(payment: SeriesPayment) {
+  return {
+    ...(payment.card_installments != null ? { card_installments: payment.card_installments } : {}),
+    ...(payment.card_fee_table_id ? { card_fee_table_id: payment.card_fee_table_id } : {}),
+    ...(payment.saved_card_id ? { saved_card_id: payment.saved_card_id } : {}),
+  };
+}
+
 function EditForm({ series, categories, onSave, onCancel }: {
   series: SeriesView;
   categories: EntryCategory[];
@@ -45,6 +54,11 @@ function EditForm({ series, categories, onSave, onCancel }: {
   const [method, setMethod] = useState(payment.payment_method);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [feeChange, setFeeChange] = useState<FeeChange | null>(null);
+  const changed = <T,>(set: (value: T) => void) => (value: T) => {
+    setFeeChange(null);
+    set(value);
+  };
   const options = categories
     .filter((category) => category.direction === series.entry_type)
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
@@ -69,8 +83,13 @@ function EditForm({ series, categories, onSave, onCancel }: {
       await onSave({
         description: description.trim(),
         items: [{ category_id: categoryId, amount: value }],
-        payments: [{ payment_method: method, amount: value }],
+        payments: [
+          { payment_method: method, amount: value, ...(method === payment.payment_method ? cardFieldsOf(payment) : {}) },
+        ],
+        ...(feeChange ? { confirm_fee_change: true } : {}),
       });
+    } catch (cause) {
+      setFeeChange(feeChangeOf(cause));
     } finally {
       setSaving(false);
     }
@@ -79,22 +98,27 @@ function EditForm({ series, categories, onSave, onCancel }: {
   return (
     <form onSubmit={save} noValidate className={TOKENS.schedule.box}>
       <Field label="Descrição" required>
-        <Input type="text" maxLength={255} value={description} onChange={(event) => setDescription(event.target.value)} disabled={saving} />
+        <Input type="text" maxLength={255} value={description} onChange={(event) => changed(setDescription)(event.target.value)} disabled={saving} />
       </Field>
       <div className={TOKENS.schedule.fields}>
         <Field label="Categoria" required>
-          <Select value={categoryId} options={options} onChange={(event) => setCategoryId(event.target.value)} disabled={saving} />
+          <Select value={categoryId} options={options} onChange={(event) => changed(setCategoryId)(event.target.value)} disabled={saving} />
         </Field>
         <Field label="Valor (R$)" error={error ?? undefined} required>
-          <Input type="text" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={saving} />
+          <Input type="text" inputMode="decimal" value={amount} onChange={(event) => changed(setAmount)(event.target.value)} disabled={saving} />
         </Field>
         <Field label="Forma de pagamento" required>
-          <Select value={method} options={methods} onChange={(event) => setMethod(event.target.value)} disabled={saving} />
+          <Select value={method} options={methods} onChange={(event) => changed(setMethod)(event.target.value)} disabled={saving} />
         </Field>
       </div>
       <p className={TOKENS.schedule.hint}>
         Muda as próximas vezes em aberto, de hoje em diante. As já pagas e as que você editou uma a uma ficam como estão.
       </p>
+      {feeChange && (
+        <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>
+          {seriesFeeChangeMessage(feeChange)}
+        </p>
+      )}
       <div className={TOKENS.ledger.payRow}>
         <Button type="submit" size="sm" disabled={saving}>
           {saving ? 'Salvando...' : 'Salvar'}
@@ -182,9 +206,8 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
             categories={categories}
             onCancel={() => setMode('view')}
             onSave={async (change) => {
-              await onUpdate(series, change)
-                .then(() => setMode('view'))
-                .catch(() => undefined);
+              await onUpdate(series, change);
+              setMode('view');
             }}
           />
         ) : (
