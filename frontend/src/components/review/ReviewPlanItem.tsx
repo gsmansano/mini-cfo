@@ -71,17 +71,18 @@ export function ReviewPlanItem({ entries, onReview }: ReviewPlanItemProps) {
         </span>
       </div>
       <div className={TOKENS.review.actions}>
-        <Button type="button" size="md" onClick={() => decide('approved')} disabled={busy !== null}>
+        <Button type="button" variant="softSuccess" size="compact" className={TOKENS.review.action} onClick={() => decide('approved')} disabled={busy !== null}>
           {busy === 'approved' ? 'Aprovando...' : 'Aprovar parcelas'}
         </Button>
         <Button
           type="button"
-          variant={confirmingReject ? 'danger' : 'outline'}
-          size="md"
+          variant={confirmingReject ? 'dangerSolid' : 'danger'}
+          size="compact"
+          className={TOKENS.review.action}
           onClick={() => decide('rejected')}
           disabled={busy !== null}
         >
-          {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Toque de novo para recusar' : 'Recusar parcelas'}
+          {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Recusar mesmo?' : 'Recusar parcelas'}
         </Button>
       </div>
     </li>

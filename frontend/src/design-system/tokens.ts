@@ -12,6 +12,9 @@ export const TOKENS = {
     textMuted: 'text-brand-secondary-light dark:text-brand-secondary-light/60',
     textLight: 'text-brand-secondary-light/85 dark:text-brand-secondary-light/40',
     danger: 'bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 dark:border-rose-900 dark:text-rose-400',
+    softSuccess: 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-300',
+    softNeutral: 'bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 dark:bg-slate-800/60 dark:hover:bg-slate-800 dark:border-slate-600 dark:text-slate-200',
+    dangerSolid: 'bg-rose-600 hover:bg-rose-700 border border-rose-600 text-white dark:bg-rose-700 dark:hover:bg-rose-600 dark:border-rose-700',
     outline: 'bg-white hover:bg-slate-50 border border-brand-secondary-light text-slate-700 dark:bg-brand-bg-dark dark:hover:bg-brand-secondary-dark/20 dark:border-brand-secondary-dark/30 dark:text-brand-text-dark',
     emerald: 'text-emerald-600 dark:text-emerald-400',
     rose: 'text-rose-600 dark:text-rose-400',
@@ -240,7 +243,8 @@ export const TOKENS = {
   },
   review: {
     duplicate: 'mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/20 dark:border-amber-900 dark:text-amber-200',
-    actions: 'grid grid-cols-1 sm:grid-cols-3 gap-2',
+    actions: 'flex flex-nowrap justify-center gap-2',
+    action: 'min-w-[6.25rem] sm:min-w-[7.5rem]',
   },
   status: {
     base: 'inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium',

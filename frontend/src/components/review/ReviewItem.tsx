@@ -87,20 +87,21 @@ export function ReviewItem({
         />
       ) : (
         <div className={TOKENS.review.actions}>
-          <Button type="button" size="md" onClick={() => decide('approved')} disabled={busy !== null}>
+          <Button type="button" variant="softSuccess" size="compact" className={TOKENS.review.action} onClick={() => decide('approved')} disabled={busy !== null}>
             {busy === 'approved' ? 'Aprovando...' : 'Aprovar'}
           </Button>
-          <Button type="button" variant="outline" size="md" onClick={onEdit} disabled={busy !== null}>
+          <Button type="button" variant="softNeutral" size="compact" className={TOKENS.review.action} onClick={onEdit} disabled={busy !== null}>
             Editar
           </Button>
           <Button
             type="button"
-            variant={confirmingReject ? 'danger' : 'outline'}
-            size="md"
+            variant={confirmingReject ? 'dangerSolid' : 'danger'}
+            size="compact"
+            className={TOKENS.review.action}
             onClick={() => decide('rejected')}
             disabled={busy !== null}
           >
-            {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Toque de novo para recusar' : 'Recusar'}
+            {busy === 'rejected' ? 'Recusando...' : confirmingReject ? 'Recusar mesmo?' : 'Recusar'}
           </Button>
         </div>
       )}
