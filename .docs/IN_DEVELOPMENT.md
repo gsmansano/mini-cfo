@@ -1,20 +1,22 @@
 # In development
 
-Updated: 2026-12-06 (8, wrap). Work in flight only; loaded every session, keep it short.
+Updated: 2026-12-06 (9). Work in flight only; loaded every session, keep it short.
 Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- The MVP is merged to `main` (PR #3, 2026-12-06). Next PR, on `feat/colours-ci`: COL-01 (done), a CI scaffold and an architecture doc trim (owner, 2026-12-06).
+- The MVP is merged to `main` (PR #3, 2026-12-06). Next PR, on `feat/colours-ci`: COL-01, CI-01 and DOC-02, all done and committed; to be pushed and opened (owner, 2026-12-06).
 - The clinic owner's test comes much later (owner and clinic owner apart for about 10 more days from 2026-12-05); until then, polish before handover.
 
 ## Next up (max 3)
-- BACKLOG CI-01: CI scaffold, a GitHub Actions workflow on PRs to `main` (install, `npm test`, both builds, lint); whether `test:db` runs in CI against a Postgres service is TBD (owner). No deploy before handover.
-- BACKLOG DOC-02: trim `ARCHITECTURE.md` (scope TBD with the owner). After this PR: HELP-01 and the POL-06 leftovers (COPY-01, in-app help), then step 17 (MVP dry run).
+- Push `feat/colours-ci` and open the PR to `main` (COL-01, CI-01, DOC-02); the first CI run happens there. Requiring the checks before merge is a GitHub setting (owner, TBD).
+- HELP-01 (questions TBD, the owner picks) and the POL-06 leftovers (COPY-01, in-app help).
+- Step 17 (MVP dry run) before handover.
 
 ## Blocked
 - None.
 
 ## Done recently
+- 2026-12-06: CI-01 (`8112aae`): GitHub Actions on PRs to `main`, tests, builds, lint and the database tests on a Postgres 15 service (rehearsed locally: 117 pass on migrations only). DOC-02 (`e1484bb`): `ARCHITECTURE.md` rules only, detail moved to the specs, stale calendar and dashboard spec text fixed.
 - 2026-12-06: COL-01 colour review: teal grey roles as CSS variables (variant C: deeper light surfaces, dark teal sidebar), tokens without `slate`, `design-system/contrast.test.ts`, tinted section panels on the dashboard; owner approved, user feedback later (COL-02 `<Section>` waits for it).
 - 2026-12-06: owner approved the card screens in the browser; CARD-03 built: version checks on fee mode and simple-rate saves (table versions now move on rate-only edits), a fee warning on recurring template edits, which now keep installments, table and saved card, and card fees and saved cards in the demo seed; calendar stays at the full sale value.
 - 2026-12-06: CARD-01 and CARD-02 built: two migrations (fee modes, tables, per-line stored fees, audit, `app.card_fee_mode_at`; saved cards), `/card-fees` and `/saved-cards` APIs, "Configurações > Cartões", "Vezes no cartão" and the table picker on sales, fee-change confirmation on owner edits, saved cards in the expense list, dashboard net of fees with a fees line; the app's installment plans renamed "Em várias datas".
@@ -26,12 +28,11 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - 2026-12-05: recurring and installment entries (`23cd542`, `c18435e`): `entry_series` migration, `/series` routes, 12-month top-up, staff plans reviewed as one; "Recorrente ou parcelado?" on quick entry, the ledger's "Recorrentes e parcelados" view, a review plan card; every date field now reads dd/mm/aaaa (`DateInput`); "Dividir forma de pagamento".
 
 ## Repo state
-- `main` at `49e5109` (merge of PR #3, the MVP). Working branch `feat/colours-ci`, made from `main`, with the COL-01 commit; local `feat/stage-a` is fully merged and can be deleted.
+- `main` at `49e5109` (merge of PR #3, the MVP). Working branch `feat/colours-ci`, made from `main`, with the COL-01 (`e1d88ad`), CI-01 (`8112aae`) and DOC-02 (`e1484bb`) commits, not pushed yet; local `feat/stage-a` is fully merged and can be deleted.
 - `npm run build -w frontend` passed this session after `sudo rm -rf frontend/.next` (root-owned files from the Docker `web` container come back whenever that container runs).
 - Local database: the owner's test fee setup was deleted and the demo data reseeded with card fees (on since 2026-08-08) and two saved cards. Dev servers running (owner started them).
-- Latest log: `.agents/logs/2026-12-06-8.md`.
+- Latest log: `.agents/logs/2026-12-06-9.md`.
 - `frontend/.next/types/app/colours/` (stale types of a deleted preview page, root-owned) fails `tsc` until the dev server recompiles or `sudo rm -rf frontend/.next`.
-- `spec_frontend.md` still describes the old calendar side calendar and the unfolded dashboard (code is the truth).
 
 ## Active risks
 - Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients. No other business may use the app before real auth.

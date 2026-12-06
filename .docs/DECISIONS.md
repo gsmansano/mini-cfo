@@ -90,6 +90,8 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 
 - 2026-12-06 **Colour roles and a darker light theme (COL-01).** Colours are named by role (page, panel, card, hover, line, control, ink, muted, selected, inflow, outflow, sidebar) as CSS variables per theme, so `TOKENS` never pairs light and dark classes and a palette change touches one file; a test holds text at 4.5:1 and control borders at 3:1. Compared side by side on a throwaway page, the first light proposal was too bright; the owner picked variant C (deeper page and panel greys plus a dark teal sidebar and phone top bar) over deeper surfaces alone or the dark sidebar alone. Dark mode kept the first proposal. Light green text moved to emerald-800 to pass on the darker greys. Tinted section panels return on the dashboard; a shared `<Section>` waits for user feedback (COL-02).
 
+- 2026-12-06 **CI runs the database tests; the architecture doc keeps rules only (CI-01, DOC-02).** The tenancy, RLS and migration tests catch the bugs that matter most for security, so CI runs them on every PR against a throwaway Postgres with the migrations applied, not only locally. `ARCHITECTURE.md` is loaded every session, so it holds one line per project-wide rule; feature mechanics, endpoint parameters and screens live in the specs (owner chose "rules only" over a half trim or removing duplicates only).
+
 ## Open
 - Final product name ("name tbc").
 - Calendar day notes or tags, and the future of `business_calendar_context`.
