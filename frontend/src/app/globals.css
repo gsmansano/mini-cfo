@@ -4,8 +4,48 @@
 
 :root {
   color-scheme: light;
+  --c-page: 228 237 237;
+  --c-panel: 213 226 227;
+  --c-card: 255 255 255;
+  --c-hover: 219 231 232;
+  --c-line: 185 206 207;
+  --c-control: 95 128 130;
+  --c-ink: 6 30 30;
+  --c-muted: 63 96 99;
+  --c-primary: 97 175 179;
+  --c-on-primary: 6 30 30;
+  --c-accent: 195 151 131;
+  --c-selected: 22 58 60;
+  --c-on-selected: 255 255 255;
+  --c-inflow: 6 95 70;
+  --c-outflow: 190 18 60;
+  --c-side: 22 58 60;
+  --c-side-ink: 225 249 249;
+  --c-side-muted: 169 201 203;
+  --c-side-active: 36 82 84;
+  --c-side-line: 22 58 60;
 }
 
 .dark {
   color-scheme: dark;
+  --c-page: 4 16 16;
+  --c-panel: 10 26 27;
+  --c-card: 15 34 35;
+  --c-hover: 26 53 54;
+  --c-line: 36 64 63;
+  --c-control: 86 121 123;
+  --c-ink: 225 249 249;
+  --c-muted: 147 180 182;
+  --c-primary: 76 154 158;
+  --c-on-primary: 4 16 16;
+  --c-accent: 124 80 60;
+  --c-selected: 213 238 238;
+  --c-on-selected: 6 30 30;
+  --c-inflow: 52 211 153;
+  --c-outflow: 251 113 133;
+  --c-side: 10 26 27;
+  --c-side-ink: 225 249 249;
+  --c-side-muted: 147 180 182;
+  --c-side-active: 26 53 54;
+  --c-side-line: 36 64 63;
 }

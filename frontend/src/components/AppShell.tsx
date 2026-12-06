@@ -45,12 +45,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         title={isCollapsed ? 'Expandir menu' : 'Recolher menu'}
         aria-controls="app-sidebar"
         aria-expanded={!isCollapsed}
-        className={`${TOKENS.layout.collapseButton} ${isCollapsed ? TOKENS.layout.collapseButtonCollapsed : TOKENS.layout.collapseButtonExpanded} ${TOKENS.colors.border} ${TOKENS.colors.bg} ${TOKENS.colors.interactiveHover}`}
+        className={`${TOKENS.layout.collapseButton} ${isCollapsed ? TOKENS.layout.collapseButtonCollapsed : TOKENS.layout.collapseButtonExpanded} ${TOKENS.colors.raised}`}
       >
         <NavIcon name={isCollapsed ? 'expand' : 'collapse'} className={TOKENS.icons.small} />
       </button>
       <div className={isCollapsed ? TOKENS.layout.mainCollapsed : TOKENS.layout.main}>
-        <header className={`${TOKENS.layout.topbar} ${TOKENS.colors.border} ${TOKENS.colors.bg}`}>
+        <header className={`${TOKENS.layout.topbar} ${TOKENS.colors.sidebar}`}>
           <span className={TOKENS.typography.subtitle}>{title}</span>
           <button
             type="button"
@@ -58,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label={pendingCount > 0 ? `Abrir menu (${pendingCount} pendente${pendingCount === 1 ? '' : 's'})` : 'Abrir menu'}
             aria-expanded={isMenuOpen}
             aria-controls="app-sidebar"
-            className={`${TOKENS.layout.iconButton} ${TOKENS.colors.interactiveHover}`}
+            className={`${TOKENS.layout.iconButton} ${TOKENS.colors.sidebarHover}`}
           >
             ☰
             {pendingCount > 0 && <span aria-hidden="true" className={TOKENS.layout.menuAlert} />}

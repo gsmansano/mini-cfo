@@ -6,26 +6,28 @@
 - **Mobile Web Fallback:** A fully fluid mobile web fallback layout strategy must be strictly enforced. Avoid desktop-only blockers; the Next.js frontend must gracefully stack columns and shrink typography for iOS/Android browser accessibility.
 - **Navigation Framework:** A sticky, unbordered left-hand vertical bar. The target screens are listed in section 4. It lists only the current role's screens (Lançar, Revisão, Livro-caixa, Painel for the owner; Lançar for staff) and marks the current one. On phones (below `md`) it becomes a drawer opened by a menu button in a top bar that shows the screen title; it closes on navigation, Escape or a tap outside. [built]
 
-### Design Token Color Matrix
+### Colour roles
 
-- **Light Mode Constants:**
-  - `text`: `#061e1e` (Deep Mint Slate)
-  - `background`: `#effbfb` (Clean Icy White Mint)
-  - `primary`: `#61afb3` (Soft Brand Teal)
-  - `secondary`: `#a4cacc` (Muted Structural Teal)
-  - `accent`: `#c39783` (Terracotta Accent Amber)
-- **Dark Mode Constants:**
-  - `text`: `#e1f9f9` (Bright Translucent Ice)
-  - `background`: `#041010` (Deep Absolute Obsidian Teal)
-  - `primary`: `#4c9a9e` (Vibrant Dark Teal)
-  - `secondary`: `#33595b` (Deep Muted Structural Teal)
-  - `accent`: `#7c503c` (Muted Accent Terracotta)
+Colours are CSS variables (RGB triples) in `frontend/src/app/globals.css`, one block for light (`:root`) and one for dark (`.dark`), exposed to Tailwind under role names (`tailwind.config.ts`); `TOKENS` uses the roles, never light/dark pairs or Tailwind greys. One grey family made from the brand teal (COL-01, 2026-12-06; owner picked variant C: deeper light surfaces and a dark teal sidebar). [built]
 
-### Semantic & Architectural Tokens
+| Role | Light | Dark | Use |
+|---|---|---|---|
+| `page` | `#e4eded` | `#041010` | app background |
+| `panel` | `#d5e2e3` | `#0a1a1b` | section panels, neutral buttons, tags |
+| `card` | `#ffffff` | `#0f2223` | cards, inputs, menus |
+| `hover` | `#dbe7e8` | `#1a3536` | hover and active rows, chart tracks |
+| `line` | `#b9cecf` | `#24403f` | card outlines, dividers (decorative) |
+| `control` | `#5f8082` | `#56797b` | input, select and toggle borders |
+| `ink` | `#061e1e` | `#e1f9f9` | text |
+| `muted` | `#3f6063` | `#93b4b6` | hints, dates, captions |
+| `primary` / `on-primary` | `#61afb3` / `#061e1e` | `#4c9a9e` / `#041010` | primary button |
+| `accent` | `#c39783` | `#7c503c` | terracotta accent |
+| `selected` / `on-selected` | `#163a3c` / `#ffffff` | `#d5eeee` / `#061e1e` | "on" toggles, selected day |
+| `inflow` / `outflow` | `#065f46` / `#be123c` | `#34d399` / `#fb7185` | money in and out as text |
+| `side`, `side-ink`, `side-muted`, `side-active`, `side-line` | dark teal `#163a3c` with light text | same as `panel`, `ink`, `muted`, `hover`, `line` | sidebar and phone top bar |
 
-- **Inflow**: Emerald metrics (`TOKENS.colors.inflow`) for positive asset yields.
-- **Outflow**: Rose metrics (`TOKENS.colors.outflow`) for expenses and negative balances.
-- **Warning**: Slate metrics (`TOKENS.colors.warning`) for pending review states or unpaid liabilities.
+- Text pairs reach 4.5:1 and control borders 3:1 on every surface in both themes; `design-system/contrast.test.ts` checks it in `npm test`.
+- Status colours (approved, pending, rejected, open, overdue, series badges and icons; danger and success buttons; dashboard chart bars) stay on Tailwind's emerald, amber, rose, sky and violet scales.
 
 ### Design System Primitives
 All layout wrappers exclusively consume the isolated design system to prevent styling leakage:
