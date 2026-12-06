@@ -1,37 +1,15 @@
-import { useState, useEffect } from 'react';
+"use client";
 
-export interface FinancialMetrics {
-  mediaDiaria: number;
-  burnRate: number;
-  runway: number;
-  mediaProdutiva: number;
-}
+import { metricsQuery, type FinancialMetrics, type MetricsPeriod } from '@/lib/dashboard';
+import { todayISO } from '@/lib/format';
+import { useRole } from '@/state/role';
+import { useApiQuery } from './useApiQuery';
 
-export function useFinancialMetrics(role?: string) {
-  const [metrics, setMetrics] = useState<FinancialMetrics | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const fetchMetrics = async () => {
-    setIsLoading(true);
-    try {
-      const headers: Record<string, string> = {};
-      if (role) headers['X-User-Role'] = role;
-
-      const response = await fetch('http://localhost:8000/metrics', { headers });
-      if (response.ok) {
-        const data = await response.json();
-        setMetrics(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch metrics', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchMetrics();
-  }, [role]);
-
-  return { metrics, isLoading, refetch: fetchMetrics };
+export function useFinancialMetrics(period: MetricsPeriod | null, today: string = todayISO()) {
+  const { role } = useRole();
+  const path = period ? metricsQuery(period, today) : '/metrics';
+  const { data, error, isLoading, refetch } = useApiQuery<FinancialMetrics>(path, {
+    enabled: role === 'owner' && period !== null,
+  });
+  return { metrics: data, error, isLoading, refetch };
 }

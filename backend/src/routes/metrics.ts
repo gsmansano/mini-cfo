@@ -1,99 +1,132 @@
 import { Hono } from 'hono';
-import { fetchLedgerEntries, fetchCalendarExceptions } from '../db/client';
-import { calculateDailyAverage, calculateFixedBurnRate, calculateCashFlowRunway } from '../core/finance/metrics';
-import { calculateProductiveAverage } from '../core/finance/productive_average';
+import {
+  fetchFeesTurnedOnDays,
+  fetchMetricGroupFees,
+  fetchMetricItems,
+  fetchMetricPayments,
+  type MetricGroupFeeRow,
+  type MetricItemRow,
+  type MetricPaymentRow,
+} from '../db/metrics';
+import { applyCardFees } from '../core/finance/card_fees';
+import { centsToDecimal, toCents } from '../core/finance/entry_group';
+import type { MetricBucket, MetricFacts } from '../core/finance/metric_engine';
 import { canReadReports } from '../core/finance/permissions';
+import { buildDashboard, type Dashboard, type Extremes, type OpenTotal, type SeriesRow } from '../core/finance/presets';
+import { resolvePeriod } from '../core/finance/periods';
+import { validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
+import { serverToday } from '../utils/today';
+import { metricsQuerySchema, toPeriodInput, type MetricsQuery } from './metrics.schema';
 
 export const metricsRoute = new Hono();
 
-metricsRoute.get('/', async (c) => {
-  const user = c.get('user');
-  if (!canReadReports(user.role)) {
+function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[], fees: MetricGroupFeeRow[] = []): MetricFacts {
+  return applyCardFees(baseFacts(items, payments), fees.map((row) => ({
+    entryGroupId: row.entry_group_id,
+    cents: toCents(Number(row.fee)),
+    estimated: row.estimated,
+  })));
+}
+
+function baseFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFacts {
+  return {
+    items: items.map((row) => ({
+      entryGroupId: row.entry_group_id,
+      entryType: row.entry_type,
+      amountCents: toCents(Number(row.amount)),
+      date: row.date,
+      paid: row.paid,
+      categoryId: row.category_id,
+      categoryName: row.category_name,
+      categoryGroupId: row.category_group_id,
+      categoryGroup: row.category_group,
+      expenseType: row.expense_type,
+    })),
+    payments: payments.map((row) => ({
+      entryGroupId: row.entry_group_id,
+      entryType: row.entry_type,
+      method: row.payment_method,
+      amountCents: toCents(Number(row.amount)),
+      date: row.date,
+      feeCents: row.card_fee_amount === null ? 0 : toCents(Number(row.card_fee_amount)),
+      savedCardId: row.saved_card_id,
+      savedCardName: row.saved_card_nickname,
+    })),
+  };
+}
+
+const money = centsToDecimal;
+const buckets = (list: MetricBucket[]) => list.map((bucket) => ({ ...bucket, value: money(bucket.value) }));
+const seriesRows = (rows: SeriesRow[]) =>
+  rows.map((row) => ({ key: row.key, inflow: money(row.inflow), outflow: money(row.outflow), net: money(row.net) }));
+const open = (value: OpenTotal) => ({ total: money(value.total), count: value.count });
+const extreme = (value: Extremes) =>
+  value && {
+    highest: { key: value.highest.key, value: money(value.highest.value) },
+    lowest: { key: value.lowest.key, value: money(value.lowest.value) },
+  };
+
+function toResponse(dashboard: Dashboard) {
+  return {
+    period: { from: dashboard.period.from, to: dashboard.period.to, elapsed_to: dashboard.period.elapsedTo },
+    totals: {
+      inflow: money(dashboard.totals.inflow),
+      outflow: money(dashboard.totals.outflow),
+      net: money(dashboard.totals.net),
+    },
+    averages: {
+      inflow_per_day: money(dashboard.averages.inflowPerDay),
+      inflow_per_active_day: money(dashboard.averages.inflowPerActiveDay),
+    },
+    by_weekday: buckets(dashboard.byWeekday),
+    series: {
+      day: seriesRows(dashboard.series.day),
+      week: seriesRows(dashboard.series.week),
+      month: seriesRows(dashboard.series.month),
+      year: seriesRows(dashboard.series.year),
+    },
+    extremes: { inflow: extreme(dashboard.extremes.inflow), outflow: extreme(dashboard.extremes.outflow) },
+    by_category: { inflow: buckets(dashboard.byCategory.inflow), outflow: buckets(dashboard.byCategory.outflow) },
+    by_group: buckets(dashboard.byGroup),
+    by_expense_type: buckets(dashboard.byExpenseType),
+    by_payment_method: {
+      inflow: buckets(dashboard.byPaymentMethod.inflow),
+      outflow: buckets(dashboard.byPaymentMethod.outflow),
+    },
+    open: {
+      to_pay: open(dashboard.open.toPay),
+      to_receive: open(dashboard.open.toReceive),
+      overdue: { to_pay: open(dashboard.open.overdue.toPay), to_receive: open(dashboard.open.overdue.toReceive) },
+    },
+    fixed_costs: {
+      total: money(dashboard.fixedCosts.total),
+      average_per_month: money(dashboard.fixedCosts.averagePerMonth),
+    },
+    card_fees: {
+      total: money(dashboard.cardFees.total),
+      estimated: dashboard.cardFees.estimated,
+      turned_on: dashboard.cardFees.turnedOn,
+    },
+  };
+}
+
+metricsRoute.use('*', async (c, next) => {
+  if (!canReadReports(c.get('user').role)) {
     return c.json(createError('FORBIDDEN', 'Only the owner can do this'), 403);
   }
-  const query = c.req.query();
-  const now = new Date();
-  
-  const defaultStartDate = new Date(now.getUTCFullYear(), 0, 1).toISOString().split('T')[0];
-  const defaultEndDate = now.toISOString().split('T')[0];
-  
-  const startDate = query.startDate || defaultStartDate;
-  const endDate = query.endDate || defaultEndDate;
+  await next();
+});
 
-  const [ledgerEntries, calendarExceptions] = await Promise.all([
-    fetchLedgerEntries(user.businessId, startDate, endDate),
-    fetchCalendarExceptions(user.businessId, startDate, endDate)
-  ]);
-
-  const closedDates = calendarExceptions.map(e => {
-    const d = new Date(e.context_date);
-    return d.toISOString().split('T')[0];
-  });
-
-  const productiveTransactions = ledgerEntries
-    .filter(e => e.entry_type === 'inflow')
-    .map(e => {
-      const d = new Date(e.competence_date);
-      return {
-        date: d.toISOString().split('T')[0],
-        revenue: Number(e.amount)
-      };
-    });
-
-  const mediaProdutiva = calculateProductiveAverage(
-    productiveTransactions,
-    startDate,
-    endDate,
-    closedDates
-  );
-
-  const dailyTotalsMap = new Map<string, number>();
-  
-  ledgerEntries.forEach(e => {
-    const dateObj = e.payment_date ? new Date(e.payment_date) : new Date(e.competence_date);
-    const dateStr = dateObj.toISOString().split('T')[0];
-    const amount = Number(e.amount) * (e.entry_type === 'inflow' ? 1 : -1);
-    
-    dailyTotalsMap.set(dateStr, (dailyTotalsMap.get(dateStr) || 0) + amount);
-  });
-
-  const dailyTotals = Array.from(dailyTotalsMap.entries())
-    .map(([date, netAmount]) => ({ date, netAmount }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const startMs = new Date(`${startDate}T00:00:00Z`).getTime();
-  const endMs = new Date(`${endDate}T00:00:00Z`).getTime();
-  const daysWindow = Math.max(1, Math.ceil((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1);
-
-  const mediaDiaria = calculateDailyAverage(dailyTotals, daysWindow);
-
-  const expenseEntries = ledgerEntries
-    .filter(e => e.entry_type === 'outflow')
-    .map(e => ({
-      amount: Number(e.amount),
-      isFixed: true
-    }));
-
-  const burnRate = calculateFixedBurnRate(expenseEntries);
-  const dailyNetBurn = burnRate / daysWindow;
-
-  let availableLiquidity = 0;
-  ledgerEntries.forEach(e => {
-    const amount = Number(e.amount);
-    if (e.entry_type === 'inflow') {
-      availableLiquidity += amount;
-    } else {
-      availableLiquidity -= amount;
-    }
-  });
-
-  const runway = calculateCashFlowRunway(availableLiquidity, dailyNetBurn);
-
-  return c.json({
-    mediaDiaria,
-    burnRate,
-    runway,
-    mediaProdutiva
-  });
+metricsRoute.get('/', validateQuery(metricsQuerySchema), async (c) => {
+  const user = c.get('user');
+  const query = c.get('validatedQuery') as MetricsQuery;
+  const today = query.today ?? serverToday();
+  const period = resolvePeriod(toPeriodInput(query), today);
+  const range = { businessId: user.businessId, from: period.from, to: period.to };
+  const items = await fetchMetricItems({ ...range, today });
+  const payments = await fetchMetricPayments(range);
+  const fees = await fetchMetricGroupFees({ ...range, today });
+  const turnedOn = await fetchFeesTurnedOnDays(range);
+  return c.json(toResponse(buildDashboard(toFacts(items, payments, fees), period, today, turnedOn)));
 });

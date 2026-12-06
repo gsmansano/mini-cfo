@@ -36,10 +36,11 @@ Run from the repo root. `make help` lists everything.
 - Install: `make install` (`npm install`, all workspaces). Env: `cp .env.example .env`.
 - Dev stack (Docker, hot reload): `make dev` (db + api + web). Parts: `make dev-db`, `make dev-api`, `make dev-web`, `make dev+` (api + web). Stop: `make down`.
 - Reset and seed DB: `make db-reset` (purges the database, runs migrations, runs the Python seed using `.venv`).
+- Fake demo data: `make demo-seed` adds about 15 months of fake entries (plus two months ahead) to the dev business, tagged `source = 'demo'`; `make demo-clear` removes only those. Dev only.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
 - Lint: `npm run lint -w frontend` (`next lint`). No backend lint.
-- Tests: `npm test` (Vitest, `vitest run` in `backend/`). Test files sit next to the code as `*.test.ts` and are excluded from the `tsc` build.
+- Tests: `npm test` (Vitest, `vitest run` in `backend/` then `frontend/`), no database needed. `npm run test:db` runs the database tests (`*.db.test.ts`) against the local database; start it first with `make dev-db`. Test files sit next to the code and are excluded from the `tsc` build.
 - API runs on port 8000.
 
 ## Architecture

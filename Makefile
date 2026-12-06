@@ -1,4 +1,4 @@
-.PHONY: help install dev dev+ dev-db dev-api dev-web db-reset down down+ down-api down-web logs
+.PHONY: help install dev dev+ dev-db dev-api dev-web db-reset demo-seed demo-clear down down+ down-api down-web logs
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -23,6 +23,12 @@ dev-web: ## Start only the Web container
 
 db-reset: ## Purge database, run migrations, and execute the python seed pipeline
 	npm run db:reset
+
+demo-seed: ## Add fake demo entries to the dev business (database must be up)
+	.venv/bin/python3 scripts/seed_demo_data.py
+
+demo-clear: ## Remove only the fake demo entries and categories
+	.venv/bin/python3 scripts/seed_demo_data.py --clear
 
 down: ## Stop and remove all containers and networks
 	docker compose --profile dev down
