@@ -1,6 +1,6 @@
 # In development
 
-Updated: 2026-12-06 (4). Work in flight only; loaded every session, keep it short.
+Updated: 2026-12-06 (5). Work in flight only; loaded every session, keep it short.
 Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
@@ -8,7 +8,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - The clinic owner's test comes much later (owner and clinic owner apart for about 10 more days from 2026-12-05); until then, polish before handover.
 
 ## Next up (max 3)
-- POL-06 general items left: credit card payments (a product talk, next; FEE-01 covers fees and settlement dates). Still open in POL-06: plain-language copy (COPY-01) and in-app help, owner picks from the draft list.
+- BACKLOG CARD-01 and CARD-02 (owner decision 2026-12-06): card fees on sales in three modes with an audit of mode changes, and saved cards for spending; next task, after a session refresh; settle the open questions in CARD-01 first, migrations need the owner's OK. Still open in POL-06: plain-language copy (COPY-01) and in-app help, owner picks from the draft list.
 - BACKLOG COL-01: colour review (contrast, one teal grey family, CSS variables), then retry section panels.
 - BACKLOG HELP-01 (questions TBD, the owner picks), then step 17 (MVP dry run) before handover.
 
@@ -16,6 +16,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - None.
 
 ## Done recently
+- 2026-12-06: card payments planned with the owner: BACKLOG CARD-01 (sale fees in three modes, audited) and CARD-02 (saved cards for spending); FEE-01 superseded.
 - 2026-12-06: slow loads investigated (`01bbd66`): list, review and series queries build only the groups they need (ledger 0.68s to 0.09s, "Em aberto" 1.4s to 0.08s, review queue 0.37s to 0.03s); the rest is the dev server (8 MB of JS per page, about 530 KB in a production build).
 - 2026-12-06: POL-06 nitpick list for every screen (`f0582d7`, `73dd9d1`, `93af4e8`, `7cf3c4c`, `f888848`): page headers, quick entry (searchable categories, series grouped in the recent list), review buttons, calendar day strip and month view, ledger paging and phone layout, folded dashboard; sidebar item reported fixed by the owner.
 - 2026-12-06: demo seed covers everything built: recurring series (every rule, an ended one, a hand-edited occurrence), installment plans (one staff plan pending), deleted and edited entries, per-item types, possible duplicates, deleted categories and groups; `demo-clear` removes series too.
@@ -28,7 +29,7 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - `main` at `adf8a87`. Working branch `feat/stage-a` (latest code `01bbd66`; origin at `c538a81`, today's commits not pushed).
 - `npm run build -w frontend` needs `sudo rm -rf frontend/.next` first (root-owned files from the Docker `web` container); not run this session.
 - Local database was reset on 2026-12-06 (all migrations, historical seed) and holds the new demo data; both seeds ran for real.
-- Latest log: `.agents/logs/2026-12-06-4.md`.
+- Latest log: `.agents/logs/2026-12-06-5.md`.
 - `spec_frontend.md` still describes the old calendar side calendar and the unfolded dashboard (code is the truth).
 
 ## Active risks
