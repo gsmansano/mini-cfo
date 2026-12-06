@@ -16,10 +16,12 @@ export type ItemTypes = { ok: true; types: (ExpenseType | null)[] } | { ok: fals
 export async function checkCategories(
   businessId: string,
   entryType: 'inflow' | 'outflow',
-  items: TypedItem[]
+  items: TypedItem[],
+  keptCategoryIds: string[] = []
 ): Promise<ItemTypes> {
   const wanted = [...new Set(items.map((item) => item.category_id.toLowerCase()))];
-  const found = await fetchActiveCategories(businessId, wanted);
+  const kept = [...new Set(keptCategoryIds.map((id) => id.toLowerCase()))];
+  const found = await fetchActiveCategories(businessId, wanted, kept);
   if (found.length !== wanted.length) {
     return {
       ok: false,

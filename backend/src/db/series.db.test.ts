@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Hono } from 'hono';
 import { Pool } from 'pg';
+import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { db, pool, withIdentity } from './client';
 import { authMiddleware } from '../middleware/auth';
 import { recurringTopUp } from '../middleware/recurring';
@@ -102,11 +103,15 @@ beforeAll(async () => {
     [ids.rentA, 'outflow', 'Aluguel'],
     [ids.salesA, 'inflow', 'Consulta'],
   ]) {
-    await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
-       VALUES ($1, $2, $3, $4::text, 'Grupo', $5, 'approved', CASE WHEN $4::text = 'outflow' THEN 'fixed' END)`,
-      [categoryId, ids.businessA, name, direction, ids.ownerA]
-    );
+    await insertTestCategory(admin, {
+      id: categoryId,
+      businessId: ids.businessA,
+      name,
+      direction,
+      group: 'Grupo',
+      createdBy: ids.ownerA,
+      expenseType: direction === 'outflow' ? 'fixed' : null,
+    });
   }
 });
 
@@ -117,7 +122,7 @@ afterAll(async () => {
   await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
-  await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM users WHERE email LIKE '%@series.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);

@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { metricsRoute } from './routes/metrics';
 import { ledgersRoute } from './routes/ledgers';
 import { categoriesRoute } from './routes/categories';
+import { categoryGroupsRoute } from './routes/category_groups';
 import { calendarRoute } from './routes/calendar';
 import { seriesRoute } from './routes/series';
 import { authMiddleware } from './middleware/auth';
@@ -20,6 +21,7 @@ app.get('/', (c) => c.text('Personal CFO API Running'));
 app.route('/metrics', metricsRoute);
 app.route('/ledgers', ledgersRoute);
 app.route('/categories', categoriesRoute);
+app.route('/category-groups', categoryGroupsRoute);
 app.route('/calendar', calendarRoute);
 app.route('/series', seriesRoute);
 

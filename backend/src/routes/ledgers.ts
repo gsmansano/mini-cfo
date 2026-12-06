@@ -272,7 +272,12 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     );
   }
 
-  const categories = await checkCategories(user.businessId, input.entry_type, input.items);
+  const categories = await checkCategories(
+    user.businessId,
+    input.entry_type,
+    input.items,
+    check.locked.rows.map((row) => row.category_id)
+  );
   if (!categories.ok) {
     return c.json(categories.failure.body, categories.failure.status);
   }

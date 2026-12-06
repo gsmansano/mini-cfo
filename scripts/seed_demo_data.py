@@ -39,6 +39,7 @@ DEMO_CATEGORIES = [
 ]
 ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS = (c[0] for c in DEMO_CATEGORIES)
 DEMO_CATEGORY_IDS = [c[0] for c in DEMO_CATEGORIES]
+DEMO_GROUP_NAMES = sorted({c[3] for c in DEMO_CATEGORIES})
 
 SALE_CATEGORIES = [(ATENDIMENTO, 120, 280, 5), (SERVICOS, 80, 200, 3), (VENDAS, 30, 150, 3), (PACOTES, 400, 900, 1)]
 METHODS = [("Pix", 45), ("Cartão de crédito", 20), ("Cartão de débito", 15), ("Dinheiro", 15), ("Transferência", 5)]
@@ -224,6 +225,24 @@ def expense_types(cursor):
     return dict(cursor.fetchall())
 
 
+def find_or_create_group(cursor, name, direction):
+    cursor.execute(
+        """SELECT id::text FROM category_groups
+           WHERE business_id = %s AND direction = %s AND deleted_at IS NULL
+             AND app.normalize_name(name) = app.normalize_name(%s)""",
+        (BUSINESS, direction, name),
+    )
+    row = cursor.fetchone()
+    if row:
+        return row[0]
+    cursor.execute(
+        """INSERT INTO category_groups (business_id, name, direction, created_by_user_id)
+           VALUES (%s, %s, %s, %s) RETURNING id::text""",
+        (BUSINESS, name, direction, OWNER),
+    )
+    return cursor.fetchone()[0]
+
+
 def seed(conn):
     cursor = conn.cursor()
     cursor.execute("SELECT count(*) FROM ledger_entries WHERE business_id = %s AND source = %s", (BUSINESS, SOURCE))
@@ -237,11 +256,12 @@ def seed(conn):
 
     for category_id, name, direction, group, expense_type in DEMO_CATEGORIES:
         cursor.execute(
-            """INSERT INTO financial_categories (id, business_id, name, direction, macro_group, expense_type,
+            """INSERT INTO financial_categories (id, business_id, name, direction, group_id, expense_type,
                  created_by_user_id, approval_status, approved_by_user_id, approved_at)
                VALUES (%s, %s, %s, %s, %s, %s, %s, 'approved', %s, now())
                ON CONFLICT DO NOTHING""",
-            (category_id, BUSINESS, name, direction, group, expense_type, OWNER, OWNER),
+            (category_id, BUSINESS, name, direction, find_or_create_group(cursor, group, direction), expense_type,
+             OWNER, OWNER),
         )
     types = expense_types(cursor)
     groups = Builder(date.today()).build()
@@ -291,6 +311,11 @@ def clear(conn):
         """DELETE FROM financial_categories c WHERE c.id = ANY(%s::uuid[])
              AND NOT EXISTS (SELECT 1 FROM ledger_entries e WHERE e.category_id = c.id)""",
         (DEMO_CATEGORY_IDS,),
+    )
+    cursor.execute(
+        """DELETE FROM category_groups g WHERE g.business_id = %s AND g.name = ANY(%s)
+             AND NOT EXISTS (SELECT 1 FROM financial_categories c WHERE c.group_id = g.id)""",
+        (BUSINESS, DEMO_GROUP_NAMES),
     )
     conn.commit()
     print(f"Demo data cleared: {entries} entry lines removed; demo categories still used by other entries were kept.")

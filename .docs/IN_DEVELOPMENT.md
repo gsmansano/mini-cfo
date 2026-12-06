@@ -8,8 +8,8 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - The clinic owner's test comes much later (owner and clinic owner apart for about 10 more days from 2026-12-05); until then, polish before handover.
 
 ## Next up (max 3)
+- Category management (ROADMAP after-MVP item 3, pulled forward 2026-12-05): a settings screen where the owner creates, edits and deletes categories and groups; planning started.
 - BACKLOG POL-06: full UI/UX polish pass from the owner's nitpick list, before the dry run; the list itself: TBD with the owner.
-- Demo seed examples of recurring entries and installment plans: TBD (needs the owner's OK to change the seed).
 - Step 17 (MVP dry run), the last roadmap step before handover (after-MVP item 1, with BACKLOG HND-01).
 
 ## Blocked

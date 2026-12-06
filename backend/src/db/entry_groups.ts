@@ -305,13 +305,17 @@ export async function countDuplicateGroups(check: DuplicateGroupCheck): Promise<
 
 export type ActiveCategory = { id: string; direction: string; expense_type: ExpenseType | null };
 
-export async function fetchActiveCategories(businessId: string, categoryIds: string[]): Promise<ActiveCategory[]> {
+export async function fetchActiveCategories(
+  businessId: string,
+  categoryIds: string[],
+  keptIds: string[] = []
+): Promise<ActiveCategory[]> {
   const result = await db().query<ActiveCategory>(
     `SELECT id, direction, expense_type FROM financial_categories
      WHERE business_id = $1 AND id = ANY($2::uuid[])
-     AND deleted_at IS NULL
-     AND approval_status = 'approved'`,
-    [businessId, categoryIds]
+     AND approval_status = 'approved'
+     AND (deleted_at IS NULL OR id = ANY($3::uuid[]))`,
+    [businessId, categoryIds, keptIds]
   );
   return result.rows;
 }

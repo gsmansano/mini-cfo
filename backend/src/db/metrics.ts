@@ -8,6 +8,7 @@ export type MetricItemRow = {
   paid: boolean;
   category_id: string;
   category_name: string;
+  category_group_id: string;
   category_group: string;
   expense_type: 'fixed' | 'variable' | 'exceptional' | null;
 };
@@ -36,10 +37,12 @@ export async function fetchMetricItems(filter: MetricFactsFilter): Promise<Metri
             e.payment_date IS NOT NULL AS paid,
             e.category_id,
             c.name AS category_name,
-            c.macro_group AS category_group,
+            c.group_id AS category_group_id,
+            g.name AS category_group,
             e.expense_type
      FROM ledger_entries e
      JOIN financial_categories c ON c.business_id = e.business_id AND c.id = e.category_id
+     JOIN category_groups g ON g.business_id = c.business_id AND g.id = c.group_id
      WHERE e.business_id = $1
        AND e.deleted_at IS NULL
        AND e.approval_status = 'approved'

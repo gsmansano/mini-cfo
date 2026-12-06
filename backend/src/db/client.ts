@@ -57,30 +57,6 @@ export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>):
   }
 }
 
-export type FinancialCategory = {
-  id: string;
-  business_id: string;
-  name: string;
-  direction: string;
-  macro_group: string;
-  created_at: Date;
-  created_by_user_id: string;
-  updated_at: Date;
-  updated_by_user_id: string | null;
-};
-
-export async function fetchCategories(businessId: string): Promise<FinancialCategory[]> {
-  const result = await db().query<FinancialCategory>(
-    `SELECT * FROM financial_categories 
-     WHERE business_id = $1
-     AND deleted_at IS NULL
-     AND approval_status = 'approved'
-     ORDER BY name ASC`,
-    [businessId]
-  );
-  return result.rows;
-}
-
 export type Membership = {
   id: string;
   user_id: string;

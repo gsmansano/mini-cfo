@@ -60,17 +60,29 @@ def main():
             ON CONFLICT DO NOTHING;
         """, (uid, role))
 
-    categories = [
-        ('11111111-1111-1111-1111-111111111111', 'Vendas', 'inflow', 'Faturamento', None),
-        ('22222222-2222-2222-2222-222222222222', 'Insumos', 'outflow', 'Custos Variáveis', 'variable'),
-        ('33333333-3333-3333-3333-333333333333', 'Salários', 'outflow', 'Despesas Fixas', 'fixed'),
-        ('44444444-4444-4444-4444-444444444444', 'Serviços', 'inflow', 'Faturamento', None),
-        ('55555555-5555-5555-5555-555555555555', 'Aluguel', 'outflow', 'Despesas Fixas', 'fixed')
+    groups = [
+        ('aaaaaaaa-0000-4000-8000-000000000001', 'Faturamento', 'inflow'),
+        ('aaaaaaaa-0000-4000-8000-000000000002', 'Custos Variáveis', 'outflow'),
+        ('aaaaaaaa-0000-4000-8000-000000000003', 'Despesas Fixas', 'outflow'),
     ]
-    for cat_id, name, direction, macro_group, expense_type in categories:
+    for group_id, name, direction in groups:
+        cursor.execute("""
+            INSERT INTO category_groups (id, business_id, name, direction, created_by_user_id)
+            VALUES (%s, '00000000-0000-0000-0000-000000000001', %s, %s, '11111111-aaaa-1111-aaaa-111111111111')
+            ON CONFLICT DO NOTHING;
+        """, (group_id, name, direction))
+
+    categories = [
+        ('11111111-1111-1111-1111-111111111111', 'Vendas', 'inflow', 'aaaaaaaa-0000-4000-8000-000000000001', None),
+        ('22222222-2222-2222-2222-222222222222', 'Insumos', 'outflow', 'aaaaaaaa-0000-4000-8000-000000000002', 'variable'),
+        ('33333333-3333-3333-3333-333333333333', 'Salários', 'outflow', 'aaaaaaaa-0000-4000-8000-000000000003', 'fixed'),
+        ('44444444-4444-4444-4444-444444444444', 'Serviços', 'inflow', 'aaaaaaaa-0000-4000-8000-000000000001', None),
+        ('55555555-5555-5555-5555-555555555555', 'Aluguel', 'outflow', 'aaaaaaaa-0000-4000-8000-000000000003', 'fixed')
+    ]
+    for cat_id, name, direction, group_id, expense_type in categories:
         cursor.execute("""
             INSERT INTO financial_categories (
-                id, business_id, name, direction, macro_group, expense_type, created_by_user_id,
+                id, business_id, name, direction, group_id, expense_type, created_by_user_id,
                 approval_status, approved_by_user_id, approved_at
             )
             VALUES (
@@ -78,7 +90,7 @@ def main():
                 'approved', '22222222-bbbb-2222-bbbb-222222222222', NOW()
             )
             ON CONFLICT DO NOTHING;
-        """, (cat_id, name, direction, macro_group, expense_type))
+        """, (cat_id, name, direction, group_id, expense_type))
 
     ledgers = [
         ('Serviço Básico', 150.00, 'inflow', 'Pix', date(2026, 1, 10), date(2026, 1, 10), '44444444-4444-4444-4444-444444444444'),

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
+import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { db, pool, withIdentity } from './client';
 
 const admin = new Pool({
@@ -69,11 +70,7 @@ beforeAll(async () => {
     [ids.categoryA, ids.businessA, ids.ownerA],
     [ids.categoryB, ids.businessB, ids.ownerB],
   ]) {
-    await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status)
-       VALUES ($1, $2, 'RLS category', 'inflow', 'RLS', $3, 'approved')`,
-      [categoryId, businessId, createdBy]
-    );
+    await insertTestCategory(admin, { id: categoryId, businessId, name: 'RLS category', direction: 'inflow', group: 'RLS', createdBy });
   }
   await insertEntry(ids.staffPendingA, ids.businessA, ids.categoryA, ids.staffA, 'pending');
   await insertEntry(ids.staffApprovedA, ids.businessA, ids.categoryA, ids.staffA, 'approved');
@@ -87,7 +84,7 @@ afterAll(async () => {
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
-  await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM users WHERE email LIKE '%@rls.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);
@@ -193,8 +190,8 @@ describe('staff rules', () => {
     await expectDenied(() =>
       staffA(() =>
         db().query(
-          `INSERT INTO financial_categories (business_id, name, direction, macro_group, created_by_user_id)
-           VALUES ($1, 'x', 'inflow', 'x', $2)`,
+          `INSERT INTO financial_categories (business_id, name, direction, group_id, created_by_user_id)
+           SELECT $1, 'x', 'inflow', id, $2 FROM category_groups LIMIT 1`,
           [ids.businessA, ids.staffA]
         )
       )

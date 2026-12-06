@@ -11,6 +11,7 @@ export type ItemFact = {
   paid: boolean;
   categoryId: string;
   categoryName: string;
+  categoryGroupId: string;
   categoryGroup: string;
   expenseType: ExpenseType | null;
 };
@@ -85,7 +86,7 @@ function itemFact(item: ItemFact): Fact {
         case 'category':
           return { key: item.categoryId, label: item.categoryName };
         case 'category_group':
-          return { key: item.categoryGroup, label: item.categoryGroup };
+          return { key: item.categoryGroupId, label: item.categoryGroup };
         case 'expense_type':
           return { key: item.expenseType ?? '', label: item.expenseType ?? '' };
         default: {

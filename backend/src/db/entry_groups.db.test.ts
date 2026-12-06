@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
+import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { pool, withIdentity } from './client';
 import {
   fetchEntryGroup,
@@ -79,11 +80,7 @@ beforeAll(async () => {
     [ids.groomingA, ids.businessA, ids.ownerA, 'Banho'],
     [ids.salesB, ids.businessB, ids.ownerB, 'Vendas'],
   ]) {
-    await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status)
-       VALUES ($1, $2, $3, 'inflow', 'Group', $4, 'approved')`,
-      [categoryId, businessId, name, createdBy]
-    );
+    await insertTestCategory(admin, { id: categoryId, businessId, name, direction: 'inflow', group: 'Group', createdBy });
   }
 });
 
@@ -92,7 +89,7 @@ afterAll(async () => {
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
-  await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM users WHERE email LIKE '%@group.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);

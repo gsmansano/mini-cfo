@@ -14,6 +14,7 @@ function item(overrides: Partial<ItemFact>): ItemFact {
     paid: true,
     categoryId: 'consulta',
     categoryName: 'Consulta',
+    categoryGroupId: 'servicos',
     categoryGroup: 'Serviços',
     expenseType: null,
     ...overrides,
@@ -25,6 +26,7 @@ function expense(overrides: Partial<ItemFact>): ItemFact {
     entryType: 'outflow',
     categoryId: 'aluguel',
     categoryName: 'Aluguel',
+    categoryGroupId: 'imovel',
     categoryGroup: 'Imóvel',
     expenseType: 'fixed',
     ...overrides,
@@ -137,8 +139,8 @@ describe('evaluateMetric groupings', () => {
   it('groups by category, group and expense type, largest first', () => {
     const data = facts([
       expense({ amountCents: 1000 }),
-      expense({ amountCents: 4000, categoryId: 'insumos', categoryName: 'Insumos', categoryGroup: 'Materiais', expenseType: 'variable' }),
-      expense({ amountCents: 500, categoryId: 'conserto', categoryName: 'Conserto', categoryGroup: 'Imóvel', expenseType: 'variable' }),
+      expense({ amountCents: 4000, categoryId: 'insumos', categoryName: 'Insumos', categoryGroupId: 'materiais', categoryGroup: 'Materiais', expenseType: 'variable' }),
+      expense({ amountCents: 500, categoryId: 'conserto', categoryName: 'Conserto', categoryGroupId: 'imovel', categoryGroup: 'Imóvel', expenseType: 'variable' }),
     ]);
     expect(evaluateMetric({ measure: 'total', flow: 'outflow', groupBy: 'category' }, data, june)).toEqual([
       { key: 'insumos', label: 'Insumos', value: 4000 },
@@ -146,8 +148,8 @@ describe('evaluateMetric groupings', () => {
       { key: 'conserto', label: 'Conserto', value: 500 },
     ]);
     expect(evaluateMetric({ measure: 'total', flow: 'outflow', groupBy: 'category_group' }, data, june)).toEqual([
-      { key: 'Materiais', label: 'Materiais', value: 4000 },
-      { key: 'Imóvel', label: 'Imóvel', value: 1500 },
+      { key: 'materiais', label: 'Materiais', value: 4000 },
+      { key: 'imovel', label: 'Imóvel', value: 1500 },
     ]);
     expect(evaluateMetric({ measure: 'total', flow: 'outflow', groupBy: 'expense_type' }, data, june)).toEqual([
       { key: 'variable', label: 'variable', value: 4500 },

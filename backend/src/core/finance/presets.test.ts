@@ -3,18 +3,18 @@ import type { ItemFact, MetricFacts, PaymentFact } from './metric_engine';
 import { resolvePeriod } from './periods';
 import { buildDashboard } from './presets';
 
-const consulta = { categoryId: 'consulta', categoryName: 'Consulta', categoryGroup: 'Serviços', expenseType: null };
-const vacina = { categoryId: 'vacina', categoryName: 'Vacina', categoryGroup: 'Serviços', expenseType: null };
-const aluguel = { categoryId: 'aluguel', categoryName: 'Aluguel', categoryGroup: 'Imóvel', expenseType: 'fixed' as const };
-const luz = { categoryId: 'luz', categoryName: 'Luz', categoryGroup: 'Contas', expenseType: 'fixed' as const };
-const insumos = { categoryId: 'insumos', categoryName: 'Insumos', categoryGroup: 'Materiais', expenseType: 'variable' as const };
+const consulta = { categoryId: 'consulta', categoryName: 'Consulta', categoryGroupId: 'g-Serviços', categoryGroup: 'Serviços', expenseType: null };
+const vacina = { categoryId: 'vacina', categoryName: 'Vacina', categoryGroupId: 'g-Serviços', categoryGroup: 'Serviços', expenseType: null };
+const aluguel = { categoryId: 'aluguel', categoryName: 'Aluguel', categoryGroupId: 'g-Imóvel', categoryGroup: 'Imóvel', expenseType: 'fixed' as const };
+const luz = { categoryId: 'luz', categoryName: 'Luz', categoryGroupId: 'g-Contas', categoryGroup: 'Contas', expenseType: 'fixed' as const };
+const insumos = { categoryId: 'insumos', categoryName: 'Insumos', categoryGroupId: 'g-Materiais', categoryGroup: 'Materiais', expenseType: 'variable' as const };
 
 function line(
   entryGroupId: string,
   entryType: 'inflow' | 'outflow',
   amountCents: number,
   date: string,
-  category: Pick<ItemFact, 'categoryId' | 'categoryName' | 'categoryGroup' | 'expenseType'>,
+  category: Pick<ItemFact, 'categoryId' | 'categoryName' | 'categoryGroupId' | 'categoryGroup' | 'expenseType'>,
   paid = true
 ): ItemFact {
   return { entryGroupId, entryType, amountCents, date, paid, ...category };
@@ -81,8 +81,8 @@ describe('buildDashboard on a hand-calculated month', () => {
         ],
       },
       byGroup: [
-        { key: 'Imóvel', label: 'Imóvel', value: 20000 },
-        { key: 'Materiais', label: 'Materiais', value: 4000 },
+        { key: 'g-Imóvel', label: 'Imóvel', value: 20000 },
+        { key: 'g-Materiais', label: 'Materiais', value: 4000 },
       ],
       byExpenseType: [
         { key: 'fixed', label: 'fixed', value: 20000 },

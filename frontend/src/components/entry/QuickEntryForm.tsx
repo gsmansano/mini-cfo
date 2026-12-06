@@ -56,7 +56,8 @@ import {
 import { useRole } from '@/state/role';
 
 export interface EntryCategory extends CategoryOption {
-  macro_group: string;
+  group_id: string;
+  group_name: string;
 }
 
 interface QuickEntryFormProps {
@@ -75,9 +76,8 @@ function groupCategories(categories: EntryCategory[], entryType: EntryType): Sel
   const groups = new Map<string, SelectGroup>();
   for (const category of categories) {
     if (category.direction !== entryType) continue;
-    const label = category.macro_group || 'Outros';
-    if (!groups.has(label)) groups.set(label, { label, options: [] });
-    groups.get(label)!.options.push({ value: category.id, label: category.name });
+    if (!groups.has(category.group_id)) groups.set(category.group_id, { label: category.group_name, options: [] });
+    groups.get(category.group_id)!.options.push({ value: category.id, label: category.name });
   }
   return Array.from(groups.values())
     .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))

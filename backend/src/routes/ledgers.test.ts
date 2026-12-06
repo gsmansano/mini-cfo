@@ -200,7 +200,7 @@ describe('POST /ledgers totals and categories', () => {
   it('rejects a category from another business or not active', async () => {
     vi.mocked(fetchActiveCategories).mockResolvedValue([{ id: CATEGORY_ID, direction: 'inflow' }]);
     await expectError(await post(splitBody), 400, 'VALIDATION_ERROR');
-    expect(fetchActiveCategories).toHaveBeenCalledWith(BUSINESS_ID, [CATEGORY_ID, OTHER_CATEGORY_ID]);
+    expect(fetchActiveCategories).toHaveBeenCalledWith(BUSINESS_ID, [CATEGORY_ID, OTHER_CATEGORY_ID], []);
     expect(insertEntryGroup).not.toHaveBeenCalled();
   });
 

@@ -8,7 +8,8 @@ export interface Category {
   id: string;
   name: string;
   direction: EntryType;
-  macro_group: string;
+  group_id: string;
+  group_name: string;
   expense_type: ExpenseType | null;
 }
 

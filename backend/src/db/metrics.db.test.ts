@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
+import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { pool, withIdentity } from './client';
 import { fetchMetricItems, fetchMetricPayments } from './metrics';
 
@@ -78,11 +79,15 @@ beforeAll(async () => {
     [ids.billsA, ids.businessA, ids.ownerA, 'outflow', 'Aluguel', 'Imóvel'],
     [ids.salesB, ids.businessB, ids.ownerB, 'inflow', 'Consulta', 'Serviços'],
   ]) {
-    await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
-       VALUES ($1, $2, $5, $3::text, $6, $4, 'approved', CASE WHEN $3::text = 'outflow' THEN 'fixed' END)`,
-      [categoryId, businessId, direction, createdBy, name, group]
-    );
+    await insertTestCategory(admin, {
+      id: categoryId,
+      businessId,
+      name,
+      direction,
+      group,
+      createdBy,
+      expenseType: direction === 'outflow' ? 'fixed' : null,
+    });
   }
   for (const row of rows) {
     const id = randomUUID();
@@ -109,7 +114,7 @@ afterAll(async () => {
   await admin.query(`DELETE FROM ledger_entry_payments WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
-  await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM users WHERE email LIKE '%@metrics.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);
@@ -130,6 +135,7 @@ describe('metric facts', () => {
         paid: false,
         category_id: ids.billsA,
         category_name: 'Aluguel',
+        category_group_id: expect.any(String),
         category_group: 'Imóvel',
         expense_type: 'fixed',
       },
@@ -141,6 +147,7 @@ describe('metric facts', () => {
         paid: true,
         category_id: ids.salesA,
         category_name: 'Consulta',
+        category_group_id: expect.any(String),
         category_group: 'Serviços',
         expense_type: null,
       },

@@ -119,7 +119,12 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
     );
   }
   const entryType = check.series.template.entry_type;
-  const categories = await checkCategories(user.businessId, entryType, input.items);
+  const categories = await checkCategories(
+    user.businessId,
+    entryType,
+    input.items,
+    check.series.template.items.map((item) => item.category_id)
+  );
   if (!categories.ok) {
     return c.json(categories.failure.body, categories.failure.status);
   }

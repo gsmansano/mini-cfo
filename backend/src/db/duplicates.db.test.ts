@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'crypto';
 import { Pool } from 'pg';
+import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { pool, withIdentity } from './client';
 import { countDuplicateGroups, fetchPendingGroups, type DuplicateGroupCheck } from './entry_groups';
 
@@ -95,11 +96,7 @@ beforeAll(async () => {
     [ids.billsA, ids.businessA, ids.ownerA, 'outflow', 'Contas'],
     [ids.salesB, ids.businessB, ids.ownerB, 'inflow', 'Vendas'],
   ]) {
-    await admin.query(
-      `INSERT INTO financial_categories (id, business_id, name, direction, macro_group, created_by_user_id, approval_status, expense_type)
-       VALUES ($1, $2, $3, $4::text, 'Dup', $5, 'approved', CASE WHEN $4::text = 'outflow' THEN 'variable' END)`,
-      [categoryId, businessId, name, direction, createdBy]
-    );
+    await insertTestCategory(admin, { id: categoryId, businessId, name, direction, group: 'Dup', createdBy });
   }
   const inflow = 'inflow' as const;
   const outflow = 'outflow' as const;
@@ -123,7 +120,7 @@ afterAll(async () => {
   const businesses = [ids.businessA, ids.businessB];
   await admin.query(`DELETE FROM ledger_entry_history WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
-  await admin.query(`DELETE FROM financial_categories WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
   await admin.query(`DELETE FROM users WHERE email LIKE '%@dup.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);

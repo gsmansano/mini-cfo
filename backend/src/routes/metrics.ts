@@ -22,6 +22,7 @@ function toFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): MetricFa
       paid: row.paid,
       categoryId: row.category_id,
       categoryName: row.category_name,
+      categoryGroupId: row.category_group_id,
       categoryGroup: row.category_group,
       expenseType: row.expense_type,
     })),
