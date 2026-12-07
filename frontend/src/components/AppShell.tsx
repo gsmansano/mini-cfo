@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { isCollapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   const { count: pendingCount } = usePendingQueue();
-  const title = findNavItem(pathname)?.label ?? 'Personal CFO';
+  const title = findNavItem(pathname)?.label ?? 'Ellie';
 
   useEffect(() => {
     setIsMenuOpen(false);

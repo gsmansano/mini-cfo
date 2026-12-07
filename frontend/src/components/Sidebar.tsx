@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AlertIcon } from '@/design-system/AlertIcon';
+import { EllieMark } from '@/design-system/EllieMark';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
@@ -30,8 +31,9 @@ export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
       className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${isCollapsed ? TOKENS.layout.sidebarCollapsed : ''} ${TOKENS.colors.sidebar}`}
     >
       <div className={`${TOKENS.layout.sidebarHeader} ${isCollapsed ? TOKENS.layout.sidebarHeaderCollapsed : ''}`}>
-        <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.sidebarMuted} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
-          Personal CFO
+        <h2 className={TOKENS.layout.brand}>
+          <EllieMark />
+          <span className={`${TOKENS.typography.subtitle} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>Ellie</span>
         </h2>
         <button
           type="button"

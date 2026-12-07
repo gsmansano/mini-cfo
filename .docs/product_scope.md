@@ -72,6 +72,5 @@ Preventing bad input is a core requirement, not polish.
 - Per-day calendar notes or tags. [open: relation to categories undecided]
 
 ## Open questions
-- Final product name.
 - Approval flow: ask real business owners before locking it.
 - Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.

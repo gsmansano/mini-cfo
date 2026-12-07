@@ -13,7 +13,7 @@ Work from the project root. The project commands `/catchup` and `/wrap` live in 
 
 ## Project
 
-Personal CFO Assistant (name tbc): a minimalist web app for micro-business owners to see daily cash flow yield and upcoming fixed expenses, with a staff-entry approval layer ("Dual-Layer Action Engine"). npm workspaces monorepo, single git repo: `backend/` (Hono, Node, TypeScript), `frontend/` (Next.js 14, Tailwind, TypeScript), `supabase/` (migrations), `scripts/` (Python seed). PostgreSQL via local Docker, Supabase-compatible.
+Ellie (named 2026-12-06; the repo keeps `personal-cfo`): a minimalist web app for micro-business owners to see daily cash flow yield and upcoming fixed expenses, with a staff-entry approval layer ("Dual-Layer Action Engine"). npm workspaces monorepo, single git repo: `backend/` (Hono, Node, TypeScript), `frontend/` (Next.js 14, Tailwind, TypeScript), `supabase/` (migrations), `scripts/` (Python seed). PostgreSQL via local Docker, Supabase-compatible.
 
 ## Hard rules
 
