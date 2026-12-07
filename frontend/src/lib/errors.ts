@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   INTERNAL_ERROR: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
   NETWORK_ERROR: 'Sem conexão com o servidor. Verifique a internet e tente de novo.',
   INVALID_RESPONSE: 'O servidor respondeu de um jeito inesperado. Tente de novo.',
+  TOO_MANY_ATTEMPTS: 'Muitas tentativas erradas. Espere 15 minutos e tente de novo.',
 };
 
 const FALLBACK = 'Algo deu errado. Tente de novo.';

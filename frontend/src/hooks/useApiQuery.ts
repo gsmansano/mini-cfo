@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, isAbortError } from '@/lib/api';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 
 type QueryState<T> = {
   data: T | null;

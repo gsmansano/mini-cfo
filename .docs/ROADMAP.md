@@ -7,46 +7,19 @@ Staff enter every transaction in seconds without breaking anything, the owner ap
 
 **Expected scale:** the clinic first, then possibly around ten small local businesses on free-tier hosting for a long time. Multi-tenant isolation (RLS) is therefore required, but nothing needs to scale beyond that.
 
-**MVP:** five screens (quick entry, review, ledger, calendar, dashboard), approval flow, preset dashboard, validated entry, tenant isolation enforced by the API and by Postgres row-level security, running locally on fake identity. It is the smallest app the clinic can use daily. **Handover** (real auth, hosting, backups) follows right after, then the post-MVP screens.
+**MVP:** five screens (quick entry, review, ledger, calendar, dashboard), approval flow, preset dashboard, validated entry, tenant isolation enforced by the API and by Postgres row-level security, and a lean login (username and password, step 16a). It is the smallest app the clinic can use daily. **Handover** (hosting, backups, the clinic's history) follows right after.
+
+**Status (2026-12-06):** every step up to 16 is merged to `main`; 16a (lean login) is done (PR #5); next: Stage F, handover (steps 18 to 23, then the dry run 17 on the live app, then 24).
 
 **Rules of the road**
 - Work on the next step only. Anything else goes to `BACKLOG.md`, not into the branch.
 - A step is done when its "Done when" works against the real API and database, not when the code exists. Mark finished steps `[done YYYY-MM-DD]`.
 - Steps marked **(ask)** touch an area in CLAUDE.md "Ask before touching"; the owner approves the specific change before it is made.
 
-## Decisions (2026-12-01)
-1. Stage order below is approved.
-2. Roles in the MVP: `owner` and `staff`; `viewer` stays valid in the schema but unused. The `admin` role is retired: no platform admin until after validation. Repairs go through pgAdmin (superuser, bypasses RLS) or an owner account. A dedicated admin console is built only if the project becomes a business.
-3. Review: only `pending` → `approved` or `rejected`, and the decision is final.
-4. Edit and delete: staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of their business; an owner edit keeps the entry `approved`.
-5. Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data.
-6. Tenant isolation is enforced twice: every query filters by `business_id`, and Postgres RLS (enabled and forced) blocks other businesses' rows even when a query forgets to. Until real auth, identity comes from spoofable headers, so RLS guards against our own bugs; with real auth it guards between businesses.
-7. Category management moves after the MVP (the calendar moved back into the MVP on 2026-12-02, step 12b). Each business's categories are seeded by hand (pgAdmin or a seed) from its spreadsheet until the category screen exists.
-8. The hosting and auth stack is chosen before RLS is built (step 5), because it decides where request identity comes from.
-9. **Staff never change an approved entry**, under any setting; only the owner can. There is no auto-approve: every staff entry is reviewed. Approval is version-checked: the owner approves the exact version they saw, and the API refuses with 409 if the entry changed since. Every change to an entry keeps its old values in a history table filled by a database trigger.
-
-## Where we are (audited)
-
-| Area | Reality |
-|---|---|
-| Schema | Six tables and category staging. Sound. Missing: fixed-expense flag, RLS. |
-| Core | `metrics.ts`, `productive_average.ts`, `permissions.ts`: small and pure, but the old formula set, to be replaced. No test runner. |
-| API | `GET /categories`, `GET /ledgers` (pending queue only), `POST /ledgers`, `PATCH /ledgers/:id/review`, `GET /metrics`. Connects to Postgres as the `postgres` superuser. |
-| Frontend | Design system, theme and sidebar are real. **No screen calls the API**: the three `mockpages/` use hardcoded arrays, and the three hooks are unused. No input primitives, no API client, no role state. |
-| Build | Backend and frontend type-check cleanly. No ESLint config, so `next lint` would prompt on first run. |
-
-### Defects to fix before building on top
-1. **`POST /ledgers` builds SQL column names from the request body keys** (`insertLedgerEntry`). This is an injection risk, and a client can set any column. Amount, type, date and category are not validated, including that the category belongs to the same business.
-2. **No tenant isolation:** no RLS anywhere, and no `business_id` filter on `fetchLedgerEntries`, `fetchPendingLedgers`, `fetchCalendarExceptions` or `updateLedgerApproval`. An owner can approve another business's entry by id.
-3. **Review accepts any state change:** an unknown id returns 200 with an empty body, and an entry can flip from rejected to approved.
-4. **`/metrics` has no role check** (staff can read it), and its numbers are wrong for the product. Every outflow counts as fixed burn, and "liquidity" is year-to-date net rather than cash.
-5. **Categories:** `fetchCategories` ignores `deleted_at` and `approval_status`, and the seed inserts every category as `pending`. Once the filter is fixed, the picker will be empty unless the seed is fixed too.
-6. **Local setup drift:** `.env.example` names variables the code doesn't read (`DATABASE_URL`, `OWNER_USER_ID`, `STAFF_USER_ID`, while the code reads `DB_*` and `MOCK_USER_*_ID`), and its user UUIDs are not valid UUIDs and don't match the seed. `db/client.ts` defaults to port 54322 outside Docker, but Docker exposes 5432.
-7. Smaller items: ledger routes return bare `{ error }`; `auth.ts` has an inline comment; amounts are JS floats from Postgres `decimal`; pg `date` columns become JS `Date` and are re-stringified (a timezone trap); mock pages use raw Tailwind and vertical jargon.
-
-### Docs vs code contradictions (flagged, not fixed; fix in step 1)
-- `spec_frontend.md` mentions system fallback categories ("Entrada Geral", "Saída Geral"). They don't exist in the schema or the seed.
-- `ARCHITECTURE.md` mentions Supabase CLI migrations. Locally, migrations run through Postgres `docker-entrypoint-initdb.d`.
+## History
+- The nine decisions of 2026-12-01 (roles, final review, edit and delete rights, soft deletes, RLS twice, staff never change an approved entry) are in `DECISIONS.md` and the rules in `ARCHITECTURE.md`.
+- The 2026-12-01 code audit and its seven defects are all fixed (steps 1 to 6); the full audit is in `.agents/logs/2026-12-01.md` and in git history.
+- Work done as backlog items rather than steps (card fees, saved cards, colours, CI, the cleanup sweep, the POL-06 nitpick list) is listed under DONE in `BACKLOG.md`.
 
 ## The path, step by step
 No time estimates on steps (owner's choice, 2026-12-02).
@@ -92,14 +65,43 @@ No time estimates on steps (owner's choice, 2026-12-02).
 16. **Dashboard screen** [done 2026-12-05; owner checked it in the browser on the demo data; hand-drawn SVG column chart with colorblind-checked colors, breakdown lists with share bars, every API period]. Preset cards and a period selector; reconcile the card list in `product_scope.md` and `spec_frontend.md`.
     *Done when:* every preset matches a hand calculation on the seed data.
 
-### Stage E: MVP check
-17. **MVP dry run**. A full staff and owner day on a seeded dataset with two businesses (isolation check included), on desktop and a phone browser; fix only what blocks.
+### Stage E: Login and MVP check
+16a. **Lean login** (added 2026-12-06; replaces Supabase Auth until the product is validated, see `DECISIONS.md`) **(ask: migration, `auth.ts`, seeds; approved 2026-12-06)** [done 2026-12-06; the owner checked it in the browser; migration `20261210000000_lean_login.sql`; with more than one business a user lands in the first by name and `X-Business-Id` switches, a picker waits for AUTH-04; logout clears the cookie on that device only; added on request: "Configurações > Empresa", the business name and team, read only]. A username and password that the developer hands out, checked by our own API: no third-party auth, no sign-up, no email.
+- **Accounts:** a `user_credentials` table (user, unique username compared in lower case, password hash, `session_version`, failed attempts, locked until, auditing columns). Passwords are hashed with PBKDF2-SHA256 through Web Crypto (runs on Node and on Cloudflare Workers) with a salt per user; the iteration count is set when building, checked against the Workers CPU limit. The API role cannot read the table; login reads it through a `SECURITY DEFINER` function, because no identity exists before login.
+- **Script:** `scripts/manage_users.py` (superuser) creates a login (username, password, full name, business, role) and resets a password; a reset raises `session_version`, which logs that user out everywhere.
+- **API:** `POST /auth/login` (username, password) gives one generic error for a wrong name or password; 5 failures in a row lock the username for 15 minutes. Success sets a signed session cookie (HS256 with `SESSION_SECRET`; `HttpOnly`, `SameSite=Lax`, `Secure` outside localhost; 30 days) holding the user id and `session_version`. `POST /auth/logout` clears it; `GET /auth/me` returns the name, role, business and whether the business is a demo. The API refuses to start in production without a real `SESSION_SECRET`.
+- **Identity:** `authMiddleware` takes the user only from the verified cookie, checks `session_version` and the membership, then calls `withIdentity` as today; no cookie or a bad one returns 401. The business is the user's only membership; a user in several businesses picks one with `X-Business-Id`, checked against the memberships. The fake identity headers, `X-User-Role`, `MOCK_USER_*` and the identity defaults are removed.
+- **Demo business:** a `businesses.is_demo` flag. The owner of a demo business may send `X-Act-As: staff` to work as that business's staff member, a real staff membership, so RLS and "staff see only their own" stay exact; any other business or a staff caller gets 403. This keeps the developer's live demo login (fake data, owner and staff views) and gives nobody else a switch.
+- **Frontend:** an "Entrar" screen (Usuário, Senha); any 401 leads there; "Sair" in the sidebar; the API client sends the cookie (`credentials: 'include'`, CORS with credentials for the web origin only). The Role Switcher and `NEXT_PUBLIC_DEV_TOOLS` are removed; a demo business shows a "Ver como: Dono / Equipe" switch instead.
+- **Seeds:** the dev business becomes a demo business with an owner login and a staff login (fake dev passwords).
+- **Tests:** hash and verify, the generic error, lock and unlock, a tampered, expired or old-version cookie, a foreign `X-Business-Id`, `X-Act-As` refused outside a demo business and for staff, CORS origin.
+- Not in this step: changing one's own password in the app, an owner resetting staff passwords, a forgot-password email, third-party auth (BACKLOG AUTH-02, AUTH-03).
+    *Done when:* without a cookie every API route but login returns 401 and the app shows "Entrar"; the owner and staff logins reach their screens; five wrong passwords lock the username; a script reset logs the old session out; on the demo business the owner switches to staff and back, and the same header on a non-demo business gets 403.
+17. **MVP dry run** (runs on the live app after step 23, owner decision 2026-12-06). A full staff and owner day with two businesses (the developer's demo business and the clinic's, isolation check included), logging in for real, on desktop and a phone browser; fix only what blocks.
 
 **MVP reached after step 17.**
 
+### Stage F: Handover (approved 2026-12-06)
+The app goes live for the clinic owner. Order: 18 to 23, then step 17 on the live app, then 24.
+
+18. **Hosting spike.** Prove the stack from step 5 before building on it: the API on a test Cloudflare Worker (`nodejs_compat`; replace `@hono/node-server`, the `fs` Docker check and the `pg` pool setup as needed; keep `AsyncLocalStorage` for the request transaction) reaching a test Supabase database through its connection pooler or Hyperdrive; the web app as a static export (Cloudflare Pages) or through OpenNext; check that 100,000 PBKDF2 iterations fit the Workers CPU limit on login. Record the outcome in `DECISIONS.md`.
+    *Done when:* a login and one owner request work end to end on the test Worker against the test database, or the stack decision is reopened with the owner.
+19. **Production settings and domain** **(ask: `docker-compose.yml` if DEV-ENV touches it)**. The owner buys a domain; the web app and API live on one site (e.g. `app.` and `api.`) so the `SameSite=Lax` cookie works. Settings load in every environment (BACKLOG DEV-ENV): `SESSION_SECRET` (random, 32 characters or more), `WEB_ORIGINS`, database credentials, kept as Worker secrets, never in the repo.
+    *Done when:* the API refuses to start without the secret, and a browser on the real domain logs in.
+20. **Supabase project** **(ask: migrations, production data writes)**. Free plan in the São Paulo region; migrations applied with the Supabase CLI; `app_user` gets a login password; check HND-01 first (whether `postgres` there bypasses RLS for the seed, `scripts/manage_users.py` and the `SECURITY DEFINER` functions). Run the database tests against a throwaway Supabase project or branch before any real data.
+    *Done when:* the database tests pass against Supabase, and the API role there cannot read `user_credentials` or another business's rows.
+21. **Deploy.** The API Worker and the web app on the domain, CORS limited to the web origin, a health check on `/`; a short deploy note in the README (commands, where secrets live). No CI deploy yet.
+    *Done when:* the live app shows "Entrar", and a dev login on a demo business works on a phone and a PC.
+22. **Safety nets.** A script on the owner's PC, run at startup or daily: an encrypted `pg_dump` stored outside the repo, plus a real query as keep-alive; a Worker cron runs the same query daily. A restore is tested once into a throwaway database.
+    *Done when:* one backup restores cleanly, and both keep-alives have run on two days.
+23. **Accounts and data** **(ask: production data writes)**. With `scripts/manage_users.py`: the clinic's business and logins (the clinic owner, staff if any) and the developer's demo business with its logins; the demo seed takes a business id instead of the fixed dev one, then fills the demo business with fake data. The clinic's categories, groups and card fee rates go in through "Configurações" (by the developer or with the clinic owner). No real data in the repo, logs or chat.
+    *Done when:* each business sees only its own data live, and the clinic's categories are ready for the first entry.
+24. **Handover walkthrough.** After step 17, sit with the clinic owner for a first real day: log in on her phone and PC, enter a few real entries, show "Em aberto" and the dashboard. Her questions decide the HELP-01 and POL-06 help text.
+    *Done when:* she enters a day's movement on her own.
+
 ## After the MVP, in order
-1. **Handover** (makes the clinic pilot real): real auth wired into the RLS identity helpers (ask: `auth.ts`), hosting on the stack from step 5 (Supabase, Cloudflare), keep-alive (a Worker cron and a startup script on the owner's PC, each running a real query daily), an encrypted `pg_dump` backup from the PC script, the clinic's categories and a manual import of its spreadsheet history (the 2027 files read in step 13 are empty templates; the import needs the filled-in files of past years).
+1. **History import** (handover itself is Stage F, steps 18 to 24, since 2026-12-06): a manual import of the clinic's spreadsheet history once the filled-in files of past years arrive (the 2027 files read in step 13 are empty templates). The clinic can start from a clean date before that.
 2. **Recurring entries** (added 2026-12-02; ideally before the clinic relies on the app) **(ask: migration)** [done 2026-12-05, pulled forward as recurring and installment entries: API and screens built, owner checked them in the browser; mixing installments with split payment methods is BACKLOG SCH-01; see DECISIONS]. Revenue and spending alike (rent, salaries, subscriptions, monthly plans): define once (amount, category, day of month, start and optional end) and get the expected future entries as unpaid, built on step 12a. Decide generate-ahead vs generate-on-read, and how editing a template affects entries already generated.
 3. **Category management** (confirmed 2026-12-03; pulled forward 2026-12-05 by the owner, before step 17) [done 2026-12-05: groups as their own table, owner-only API and the "Configurações" screen; see DECISIONS]: a settings screen where the owner creates, edits and deletes their own business's categories and groups, and sets each expense category's type (step 14), so the clinic can add categories later without the developer, code or pgAdmin. Delete is soft (the API has no `DELETE` grant), and past entries keep their category. Until then, categories are seeded by hand per business (the clinic's from step 13). Every business needs this before it can start without the developer.
-4. **Trial businesses** (added 2026-12-03): offer the app to a few other small businesses to try. Needs handover first (real auth: header identity must never face real users) and category management. An admin-run script creates a business, its owner user and membership, and optional generic starter categories; a check proves two live businesses stay isolated; anything the clinic got by hand that is really a per-business setting becomes data, not code.
+4. **Trial businesses** (added 2026-12-03): offer the app to a few other small businesses to try. Needs handover first and category management (done); the lean login is enough for a trial, third-party auth waits for a paying business (BACKLOG AUTH-03). An admin-run script creates a business, its owner login and membership, and optional generic starter categories; a check proves two live businesses stay isolated; anything the clinic got by hand that is really a per-business setting becomes data, not code.
 5. The rest lives in `BACKLOG.md` (polish, viewer role, admin console).

@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL, ApiError, apiRequest } from './api';
 
-const identity = {
-  businessId: '00000000-0000-0000-0000-000000000001',
-  userId: '33333333-cccc-3333-cccc-333333333333',
-};
+const identity = {};
 
 function mockFetch(response: Response | Error) {
   const fn = vi.fn(async () => {
@@ -20,7 +17,7 @@ afterEach(() => {
 });
 
 describe('apiRequest', () => {
-  it('sends identity headers and a JSON body', async () => {
+  it('sends the session cookie and a JSON body, without identity headers', async () => {
     const fetchMock = mockFetch(new Response(JSON.stringify({ id: 'x' }), { status: 201 }));
 
     const result = await apiRequest<{ id: string }>(identity, '/ledgers', {
@@ -34,11 +31,17 @@ describe('apiRequest', () => {
     expect(url).toBe(`${API_BASE_URL}/ledgers?page=2`);
     expect(init.method).toBe('POST');
     expect(init.body).toBe('{"amount":10}');
-    expect(init.headers).toMatchObject({
-      'X-Business-Id': identity.businessId,
-      'X-User-Id': identity.userId,
-      'Content-Type': 'application/json',
-    });
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toEqual({ Accept: 'application/json', 'Content-Type': 'application/json' });
+  });
+
+  it('asks for the staff view only when acting as staff', async () => {
+    const fetchMock = mockFetch(new Response('{}', { status: 200 }));
+
+    await apiRequest({ actAsStaff: true }, '/ledgers/mine');
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toEqual({ Accept: 'application/json', 'X-Act-As': 'staff' });
   });
 
   it('parses the error contract', async () => {

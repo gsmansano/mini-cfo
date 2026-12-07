@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
-import { useApi } from '@/state/role';
+import { useApi } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 import { useNewEntry } from './useNewEntry';
 

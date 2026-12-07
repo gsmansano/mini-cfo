@@ -54,8 +54,8 @@ Preventing bad input is a core requirement, not polish.
 - No row limits per day, month or year.
 
 ## Phases
-- **Phase 1, core MVP (local, fake identity):** five screens (quick entry, review, ledger, calendar, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first; the owner's analysis screens (dashboard, calendar, ledger) for a PC first. Category management (pulled forward 2026-12-05): each business creates, edits, deletes and restores its own categories and groups on the "Configurações" screen. Step-by-step plan: `ROADMAP.md`.
-- **Phase 2, handover-ready (before the clinic uses it):** the hosting and auth stack was chosen in Phase 1 (Supabase and Cloudflare, `DECISIONS.md`); then real authentication feeding the row-level security, backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
+- **Phase 1, core MVP (local; fake identity until the lean login):** five screens (quick entry, review, ledger, calendar, dashboard), approval, preset dashboard, entry validation, tenant isolation (scoped queries plus row-level security). Quick entry is designed for phones first; the owner's analysis screens (dashboard, calendar, ledger) for a PC first. Category management (pulled forward 2026-12-05): each business creates, edits, deletes and restores its own categories and groups on the "Configurações" screen. Step-by-step plan: `ROADMAP.md`.
+- **Phase 2, handover-ready (before the clinic uses it):** the hosting stack was chosen in Phase 1 (Supabase Postgres and Cloudflare, `DECISIONS.md`) and Phase 1 ends with a lean username-and-password login (third-party auth waits for validation); then backups, hosting on a free tier that can scale later, a manual import of the clinic's spreadsheet history.
 - **After handover:** trial businesses: a few other small businesses try the app (category management was pulled into Phase 1 on 2026-12-05).
 
 ## Not now
@@ -72,6 +72,5 @@ Preventing bad input is a core requirement, not polish.
 - Per-day calendar notes or tags. [open: relation to categories undecided]
 
 ## Open questions
-- Final product name.
 - Approval flow: ask real business owners before locking it.
 - Calendar day notes: tag, category or plain note, and what happens to `business_calendar_context`.

@@ -56,6 +56,7 @@ export const TOKENS = {
     collapseButtonExpanded: 'left-[15.125rem]',
     collapseButtonCollapsed: 'left-[3.125rem]',
     hiddenWhenCollapsed: 'md:hidden',
+    brand: 'flex items-center gap-2',
     labelWhenCollapsed: 'md:sr-only',
     navItemCollapsed: 'md:justify-center md:px-0',
     navDot: 'hidden md:block absolute top-2 right-3 h-2 w-2 rounded-full bg-rose-500',
@@ -74,6 +75,7 @@ export const TOKENS = {
   },
   icons: {
     alert: 'h-4 w-4 shrink-0',
+    brand: 'h-8 w-8 shrink-0',
     eye: 'h-5 w-5 shrink-0',
     dots: 'h-5 w-5',
     nav: 'h-5 w-5 shrink-0',
@@ -360,6 +362,19 @@ export const TOKENS = {
     historyRow: 'py-2 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-3',
     historyWhen: 'shrink-0 text-xs tabular-nums text-muted',
     historyText: 'min-w-0 text-sm',
+  },
+  login: {
+    screen: 'min-h-screen flex items-center justify-center p-4 bg-page text-ink',
+    panel: 'w-full max-w-sm space-y-6',
+    brand: 'flex items-center gap-4',
+    mark: 'h-14 w-14 text-primary',
+    form: 'flex flex-col gap-4',
+    error: 'text-sm font-medium text-outflow',
+    hint: 'text-xs text-center text-muted',
+  },
+  session: {
+    panel: 'space-y-3',
+    name: 'truncate',
   },
   feedback: {
     base: 'rounded-lg border px-4 py-3 text-sm',

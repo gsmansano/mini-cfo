@@ -1,5 +1,6 @@
 import os
 import psycopg2
+from passwords import hash_password
 from datetime import date, timedelta
 
 DB_HOST = os.environ.get("DB_HOST", "localhost")
@@ -36,18 +37,18 @@ def main():
     cursor.execute("ALTER ROLE app_user LOGIN PASSWORD %s;", (DB_APP_PASSWORD,))
 
     cursor.execute("""
-        INSERT INTO businesses (id, name) 
-        VALUES ('00000000-0000-0000-0000-000000000001', 'Mock Business')
+        INSERT INTO businesses (id, name, is_demo)
+        VALUES ('00000000-0000-0000-0000-000000000001', 'Mock Business', true)
         ON CONFLICT DO NOTHING;
     """)
     
     users = [
-        ('11111111-aaaa-1111-aaaa-111111111111', 'dev@example.com', 'Developer (Owner)', 'owner'),
-        ('22222222-bbbb-2222-bbbb-222222222222', 'owner@example.com', 'Manager (Owner)', 'owner'),
-        ('33333333-cccc-3333-cccc-333333333333', 'staff@example.com', 'Staff Member', 'staff')
+        ('11111111-aaaa-1111-aaaa-111111111111', 'dev@example.com', 'Developer (Owner)', 'owner', 'dev'),
+        ('22222222-bbbb-2222-bbbb-222222222222', 'owner@example.com', 'Manager (Owner)', 'owner', 'dono'),
+        ('33333333-cccc-3333-cccc-333333333333', 'staff@example.com', 'Staff Member', 'staff', 'equipe')
     ]
 
-    for uid, email, name, role in users:
+    for uid, email, name, role, username in users:
         cursor.execute("""
             INSERT INTO users (id, email, full_name) 
             VALUES (%s, %s, %s)
@@ -59,6 +60,12 @@ def main():
             VALUES (%s, '00000000-0000-0000-0000-000000000001', %s)
             ON CONFLICT DO NOTHING;
         """, (uid, role))
+
+        cursor.execute("""
+            INSERT INTO user_credentials (user_id, username, password_hash)
+            VALUES (%s, %s, %s)
+            ON CONFLICT DO NOTHING;
+        """, (uid, username, hash_password(f"{username}-local")))
 
     groups = [
         ('aaaaaaaa-0000-4000-8000-000000000001', 'Faturamento', 'inflow'),

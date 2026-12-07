@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import type { CategoryTree, DeletedCategory, ManagedCategory, ManagedGroup } from '@/lib/categories';
 import type { ExpenseType } from '@/lib/entries';
 import type { EntryType } from '@/lib/format';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
 export interface CategoryChange {

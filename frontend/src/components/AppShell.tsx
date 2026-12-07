@@ -4,18 +4,21 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
+import { LoginScreen } from '@/components/LoginScreen';
 import { RoleGuard } from '@/components/RoleGuard';
 import { Sidebar } from '@/components/Sidebar';
 import { useSidebarCollapsed } from '@/hooks/useSidebarCollapsed';
 import { findNavItem } from '@/lib/navigation';
 import { usePendingQueue } from '@/state/pending';
+import { useSession } from '@/state/session';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { isCollapsed, toggle: toggleCollapsed } = useSidebarCollapsed();
   const { count: pendingCount } = usePendingQueue();
-  const title = findNavItem(pathname)?.label ?? 'Personal CFO';
+  const { status } = useSession();
+  const title = findNavItem(pathname)?.label ?? 'Ellie';
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -29,6 +32,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isMenuOpen]);
+
+  if (status === 'loading') return <div aria-busy="true" className={TOKENS.login.screen} />;
+  if (status === 'signed_out') return <LoginScreen />;
 
   return (
     <div className={TOKENS.layout.shell}>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { FeeChange, FeeMode, FeeTableView, OwnerFeeSettings, StaffFeeSettings } from '@/lib/cardFees';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
 export interface SimpleRates {

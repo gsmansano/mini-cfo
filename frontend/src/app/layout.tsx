@@ -4,7 +4,7 @@ import { AppShell } from '@/components/AppShell';
 import { TOKENS } from '@/design-system/tokens';
 
 export const metadata = {
-  title: 'Personal CFO',
+  title: 'Ellie',
   description: 'Controle de fluxo de caixa minimalista para micro-empresas',
 }
 

@@ -9,17 +9,26 @@ import { calendarRoute } from './routes/calendar';
 import { seriesRoute } from './routes/series';
 import { cardFeesRoute } from './routes/card_fees';
 import { savedCardsRoute } from './routes/saved_cards';
+import { authRoute } from './routes/auth';
+import { businessRoute } from './routes/business';
 import { authMiddleware } from './middleware/auth';
 import { recurringTopUp } from './middleware/recurring';
 import { createError } from './utils/errors';
+import { allowedOrigin } from './utils/origins';
+import { sessionSecret } from './utils/session';
+
+sessionSecret();
 
 const app = new Hono();
+const PUBLIC_PATHS = new Set(['/', '/auth/login', '/auth/logout']);
 
-app.use('*', cors());
-app.use('*', authMiddleware);
+app.use('*', cors({ origin: allowedOrigin, credentials: true }));
+app.use('*', (c, next) => (PUBLIC_PATHS.has(c.req.path) ? next() : authMiddleware(c, next)));
 app.use('*', recurringTopUp);
 
-app.get('/', (c) => c.text('Personal CFO API Running'));
+app.get('/', (c) => c.text('Ellie API running'));
+app.route('/auth', authRoute);
+app.route('/business', businessRoute);
 app.route('/metrics', metricsRoute);
 app.route('/ledgers', ledgersRoute);
 app.route('/categories', categoriesRoute);

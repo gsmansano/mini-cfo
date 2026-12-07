@@ -13,14 +13,14 @@ Work from the project root. The project commands `/catchup` and `/wrap` live in 
 
 ## Project
 
-Personal CFO Assistant (name tbc): a minimalist web app for micro-business owners to see daily cash flow yield and upcoming fixed expenses, with a staff-entry approval layer ("Dual-Layer Action Engine"). npm workspaces monorepo, single git repo: `backend/` (Hono, Node, TypeScript), `frontend/` (Next.js 14, Tailwind, TypeScript), `supabase/` (migrations), `scripts/` (Python seed). PostgreSQL via local Docker, Supabase-compatible.
+Ellie (named 2026-12-06; the repo keeps `personal-cfo`): a minimalist web app for micro-business owners to see daily cash flow yield and upcoming fixed expenses, with a staff-entry approval layer ("Dual-Layer Action Engine"). npm workspaces monorepo, single git repo: `backend/` (Hono, Node, TypeScript), `frontend/` (Next.js 14, Tailwind, TypeScript), `supabase/` (migrations), `scripts/` (Python seed). PostgreSQL via local Docker, Supabase-compatible.
 
 ## Hard rules
 
 - **Never commit to `main`.** Check the branch first and switch to a feature branch if needed. Do not `git add` or commit until I have reviewed; after an approved commit, run `/wrap` (or note it for the end-of-session `/wrap`). `/wrap` is the only place that writes `.agents/logs/` entries; never edit existing entries.
 - **Work one coherent task at a time** (it can span several files), then stop and wait for review before any commit.
 - **Tests when relevant, not everywhere.** Write tests where they earn their place: user input and output (validation, API responses), security (tenancy, roles, injection) and performance. Skip tests for wiring, styling and trivial code. `npm test` and `npm run build -w backend` must pass before stopping for review.
-- **Ask before touching:** `supabase/migrations/`, `backend/src/middleware/auth.ts` (role resolution and tenancy headers), `scripts/seed_historical_data.py` and `db:reset` (purges the database), `docker-compose.yml`, and anything that changes the approval (`pending`/`approved`/`rejected`) lifecycle.
+- **Ask before touching:** `supabase/migrations/`, `backend/src/middleware/auth.ts` (session cookie, role resolution and the demo switch), `scripts/seed_historical_data.py` and `db:reset` (purges the database), `docker-compose.yml`, and anything that changes the approval (`pending`/`approved`/`rejected`) lifecycle.
 - **Secrets and data:** never read, print or commit `.env` values, secrets or tokens. Never put real financial or personal data in logs, commits, docs, tests or chat; the gitignore already blocks `*.csv`, `*.xlsx` and `*.jsonl` for this reason. Production data writes are manual and need my explicit approval.
 - When docs and code disagree, the code is the truth; flag the contradiction instead of silently fixing it.
 
@@ -37,6 +37,7 @@ Run from the repo root. `make help` lists everything.
 - Dev stack (Docker, hot reload): `make dev` (db + api + web). Parts: `make dev-db`, `make dev-api`, `make dev-web`, `make dev+` (api + web). Stop: `make down`.
 - Reset and seed DB: `make db-reset` (purges the database, runs migrations, runs the Python seed using `.venv`).
 - Fake demo data: `make demo-seed` adds about 15 months of fake entries (plus two months ahead) to the dev business, tagged `source = 'demo'`; `make demo-clear` removes only those. Dev only.
+- Logins: `.venv/bin/python3 scripts/manage_users.py` (`add-business`, `add-user`, `reset-password`, `list`; superuser, local database unless `DB_*` says otherwise). Fake dev logins: `dono` / `dono-local`, `equipe` / `equipe-local`.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
 - Lint: `npm run lint -w frontend` (`next lint`). No backend lint.
