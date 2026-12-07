@@ -35,12 +35,15 @@ make dev
 ```
 API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `http://localhost:5050`. Stop with `make down`.
 
+Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`.
+
 ## 📂 Status
 
 The full plan is `.docs/ROADMAP.md`; built vs. planned per rule is in `.docs/ARCHITECTURE.md` (`[built]` / `[target]`).
 
 - **Built (MVP, merged 2026-12-06):** quick entry (phone first, grouped items and split payments, unpaid and future entries, recurring and installment plans, card fees and saved cards), owner review of staff entries, ledger with an audit view, calendar, preset dashboard, categories and card settings; tenant isolation through scoped queries and Postgres row-level security; tests and CI on pull requests.
-- **Next:** a lean username-and-password login (ROADMAP step 16a; identity is still fake headers), the MVP dry run, then hosting, backups and the clinic's history import.
+- **Login:** username and password handed out by the developer (no sign-up, no email), a signed session cookie, and a demo business whose owner can switch to the staff view.
+- **Next:** the MVP dry run, then hosting, backups and the clinic's history import.
 
 ## 🎨 Styling System
 

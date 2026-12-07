@@ -3,7 +3,7 @@
 import { useCallback } from 'react';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { duplicateCheckBody } from '@/lib/entryForm';
-import { useApi } from '@/state/role';
+import { useApi } from '@/state/session';
 
 export function useNewEntry() {
   const request = useApi();

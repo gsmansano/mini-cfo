@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo } from 'reac
 import { useApiQuery } from '@/hooks/useApiQuery';
 import type { ApiError } from '@/lib/api';
 import type { EntryGroupView, EntryPayload, PendingEntryGroupView } from '@/lib/entries';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 
 export type ReviewDecision = 'approved' | 'rejected';
 

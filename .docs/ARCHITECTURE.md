@@ -10,7 +10,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits. [built]
 - Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (`product_scope.md`). [built]
 - Domain-agnostic: no vertical jargon in schema, core or generic API. [built]
-- Two phases: Phase 1 core MVP, ending with a lean login (ROADMAP 16a); Phase 2 handover-ready (hosting, backups, manual history import). Third-party auth waits for validation (BACKLOG AUTH-03). [target]
+- Two phases: Phase 1 core MVP, with a lean login (ROADMAP 16a); Phase 2 handover-ready (hosting, backups, manual history import). Third-party auth waits for validation (BACKLOG AUTH-03). [target]
 
 ## Topology and hosting
 - One git repo, npm workspaces: `backend/`, `frontend/`; also `supabase/` (migrations) and `scripts/` (Python seeds). [built]
@@ -46,8 +46,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Which role reaches which route lives in `lib/navigation.ts`; the sidebar and `RoleGuard` follow it, and the API's `403` is the real check. [built]
 - Layout is fluid and works in mobile browsers. Quick entry is designed for phones first; the owner's analysis screens (dashboard, calendar, ledger) for a PC first. [built]
 - UI copy is PT-BR in plain, everyday words, no formal or accounting jargon; code is English. [built]
-- Dev-only Role Switcher sends fixed fake identity headers; hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; removed by ROADMAP 16a]
-- An "Entrar" screen (username and password); any 401 leads there. Only a demo business shows a "Ver como: Dono / Equipe" switch. [target]
+- An "Entrar" screen (username and password) replaces the app until the session is valid; any 401 leads back to it. Only a demo business shows a "Ver como" switch. There is no dev Role Switcher. [built]
 
 ## Data
 - PostgreSQL with soft deletes and full auditing columns on ledger, category and calendar tables. [built]
@@ -55,9 +54,8 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake dev data tagged `source = 'demo'`); real spreadsheets are gitignored. [built]
 
 ## Security and privacy
-- Today identity comes from `x-business-id` and `x-user-id` headers, and the middleware resolves the role from `memberships`. Headers can be faked, so RLS guards against query bugs, not hostile clients; nobody else may use the app before the lean login. [built; replaced by ROADMAP 16a]
-- Lean login: our own username and password (PBKDF2 hash in `user_credentials`, read only through a `SECURITY DEFINER` function), a signed `HttpOnly` session cookie carrying the user id and `session_version`, login attempts limited per username; logins are created and reset by a superuser script, with no sign-up and no email. The middleware takes the user only from the cookie and the role from `memberships`. [target]
-- The only role switch is on a business flagged `is_demo`: its owner may act as its staff member (`X-Act-As: staff`); every other business refuses it. [target]
+- Lean login: our own username and password (PBKDF2 hash in `user_credentials`, read only through a `SECURITY DEFINER` function), a signed `HttpOnly` session cookie carrying the user id and `session_version`, 5 wrong attempts lock a username for 15 minutes; logins are created and reset by `scripts/manage_users.py` (superuser), with no sign-up and no email. The middleware takes the user only from the cookie and the role from `memberships`; there are no identity headers. [built]
+- The only role switch is on a business flagged `is_demo`: its owner may act as its staff member (`X-Act-As: staff`); every other business refuses it. [built]
 - Tenant isolation is enforced twice: every query filters by `business_id`, and Postgres row-level security (enabled and forced) on every business-owned table blocks other businesses' rows. [built]
 - The API connects as the non-superuser `app_user` and sets `app.user_id` and `app.business_id` at the start of each request transaction (`db/client.ts`); policies read them through helper functions, so Phase 2 swaps the source without rewriting policies. Migrations, seeds and pgAdmin run as superuser. [built]
 - The API role reads only `id` and `full_name` from `users`; only an owner sees names, only of their own members; emails stay unreadable. [built]

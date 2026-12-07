@@ -108,7 +108,7 @@ describe('tenant isolation', () => {
         categories: await count('SELECT id FROM financial_categories'),
       };
     });
-    expect(counts).toEqual({ businesses: 1, memberships: 1, categories: 1 });
+    expect(counts).toEqual({ businesses: 1, memberships: 3, categories: 1 });
   });
 
   it('returns nothing without an identity', async () => {

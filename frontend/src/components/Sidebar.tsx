@@ -6,11 +6,11 @@ import { AlertIcon } from '@/design-system/AlertIcon';
 import { EllieMark } from '@/design-system/EllieMark';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
-import { RoleSwitcher } from '@/components/RoleSwitcher';
+import { SessionPanel } from '@/components/SessionPanel';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { isActive, navItemsFor, REVIEW_PATH } from '@/lib/navigation';
 import { usePendingQueue } from '@/state/pending';
-import { useRole } from '@/state/role';
+import { useRole } from '@/state/session';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -72,7 +72,7 @@ export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
         })}
       </nav>
       <div className={`${TOKENS.layout.sidebarFooter} ${TOKENS.colors.sidebarDivider} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
-        <RoleSwitcher />
+        <SessionPanel />
         <ThemeToggle />
         <div className={`${TOKENS.typography.caption} ${TOKENS.colors.sidebarMuted}`}>Versão 1.1.0</div>
       </div>

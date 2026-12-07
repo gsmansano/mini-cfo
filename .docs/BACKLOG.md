@@ -12,7 +12,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - APR-01 | if-business | Per-business "auto-approve staff entries" setting. Dropped for now (2026-12-01): auto-approve means nobody reviews staff entries. If ever built, staff can never edit an entry after saving it | Code
 - VIEW-01 | if-business | Viewer (accountant) role, read-only | Code
 - ADM-01 | if-business | Platform admin console and endpoints across businesses | Code
-- DEV-ENV | later | Make `.env` actually load (compose `env_file` or `--env-file`); today the code defaults apply and match `.env.example`. Ask first: `docker-compose.yml` | Code
+- DEV-ENV | later | Make `.env` actually load (compose `env_file` or `--env-file`); today the code defaults apply and match `.env.example`. Production needs it for `SESSION_SECRET` and `WEB_ORIGINS` (handover). Ask first: `docker-compose.yml` | Code
 - TEST-TS | later | Type-check test files (they are excluded from the `tsc` build), e.g. a `tsconfig.test.json` run by `npm test` | Code
 - APR-02 | later | Owner-created entries start `approved` but leave `approved_by_user_id` and `approved_at` empty; decide whether to fill them. Ask first: approval lifecycle | Code
 - HND-01 | next | Before handover: check whether Supabase's `postgres` role bypasses RLS; with RLS forced, the seed, migrations, `scripts/manage_users.py` (ROADMAP 16a) and admin repairs may need `BYPASSRLS` or a dedicated admin role | Docs then code
@@ -43,6 +43,8 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - SCH-01 | later | Installments and split payment methods working together (owner request 2026-12-05): e.g. a sale paid part by Pix today and the rest in card installments, or an entry with several items paid in parts. Today an installment plan needs one item and one payment method, and the payment lines of an entry share one date. Decide how items and payment lines spread across installments (proportional cents) or whether each payment line gets its own installments and dates | Docs then code
 - AUTH-02 | later | Password changes without the developer (after ROADMAP 16a): each user changes their own password in the app, and the owner resets a staff password in "Configurações". Until then `scripts/manage_users.py` does both | Code
 - AUTH-03 | if-business | Third-party auth (Supabase Auth, decided on 2026-12-01 and set aside on 2026-12-06) with email login and a forgot-password email, when the product is validated or a business pays. The identity seam stays the same: a verified user id becomes `app.user_id`, and policies never read the provider | Docs then code
+- AUTH-04 | later | A business picker for a login in more than one business (e.g. the developer in the demo business and the clinic): today the API takes the first business by name unless `X-Business-Id` names another, and the app has no way to send it | Code
+- TEST-TZ | next | `card_fees.db.test.ts` "says when fees were turned on inside the period" fails after 21:00 in Brazil: the fee mode's timestamp is already the next UTC day while the test range ends on the server's local today (seen 2026-12-06, also without the login changes) | Code
 - NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
 
 ## DONE

@@ -56,20 +56,3 @@ export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>):
     client.release(lost);
   }
 }
-
-export type Membership = {
-  id: string;
-  user_id: string;
-  business_id: string;
-  role: string;
-  created_at: Date;
-  updated_at: Date;
-};
-
-export async function fetchUserMembership(userId: string, businessId: string): Promise<Membership | null> {
-  const result = await db().query<Membership>(
-    `SELECT * FROM memberships WHERE user_id = $1 AND business_id = $2`,
-    [userId, businessId]
-  );
-  return result.rows[0] || null;
-}

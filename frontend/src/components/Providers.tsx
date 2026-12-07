@@ -1,12 +1,12 @@
 "use client";
 
 import { PendingQueueProvider } from '@/state/pending';
-import { RoleProvider } from '@/state/role';
+import { SessionProvider } from '@/state/session';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <RoleProvider>
+    <SessionProvider>
       <PendingQueueProvider>{children}</PendingQueueProvider>
-    </RoleProvider>
+    </SessionProvider>
   );
 }

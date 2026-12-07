@@ -9,16 +9,18 @@ import { PageHeader } from '@/components/PageHeader';
 import { useCategoryManagement } from '@/hooks/useCategoryManagement';
 import type { Notice } from '@/hooks/useLedgerActions';
 import { describeError } from '@/lib/errors';
+import { BusinessSettings } from './business/BusinessSettings';
 import { CardsSettings } from './cards/CardsSettings';
 import { CategorySection } from './CategorySection';
 import { DeletedCategories } from './DeletedCategories';
 import type { OpenForm } from './openForm';
 
-type Tab = 'categories' | 'cards';
+type Tab = 'categories' | 'cards' | 'business';
 
 const TABS: { id: Tab; label: string; description: string }[] = [
   { id: 'categories', label: 'Categorias', description: 'Categorias e grupos usados ao lançar.' },
   { id: 'cards', label: 'Cartões', description: 'Taxas da maquininha nas vendas e os cartões da empresa.' },
+  { id: 'business', label: 'Empresa', description: 'Os dados da empresa e quem usa o app.' },
 ];
 
 export function SettingsScreen() {
@@ -42,7 +44,9 @@ export function SettingsScreen() {
           </button>
         ))}
       </div>
-      {tab === 'categories' ? <CategoriesSettings /> : <CardsSettings />}
+      {tab === 'categories' && <CategoriesSettings />}
+      {tab === 'cards' && <CardsSettings />}
+      {tab === 'business' && <BusinessSettings />}
     </div>
   );
 }

@@ -363,6 +363,19 @@ export const TOKENS = {
     historyWhen: 'shrink-0 text-xs tabular-nums text-muted',
     historyText: 'min-w-0 text-sm',
   },
+  login: {
+    screen: 'min-h-screen flex items-center justify-center p-4 bg-page text-ink',
+    panel: 'w-full max-w-sm space-y-6',
+    brand: 'flex items-center gap-4',
+    mark: 'h-14 w-14 text-primary',
+    form: 'flex flex-col gap-4',
+    error: 'text-sm font-medium text-outflow',
+    hint: 'text-xs text-center text-muted',
+  },
+  session: {
+    panel: 'space-y-3',
+    name: 'truncate',
+  },
   feedback: {
     base: 'rounded-lg border px-4 py-3 text-sm',
     retry: 'mt-2',

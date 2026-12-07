@@ -1,5 +1,3 @@
-import type { Identity } from './identity';
-
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
 export type ApiErrorCode =
@@ -11,7 +9,8 @@ export type ApiErrorCode =
   | 'INTERNAL_ERROR'
   | 'BAD_REQUEST'
   | 'NETWORK_ERROR'
-  | 'INVALID_RESPONSE';
+  | 'INVALID_RESPONSE'
+  | 'TOO_MANY_ATTEMPTS';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -75,12 +74,13 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-export async function apiRequest<T>(identity: Identity, path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'X-Business-Id': identity.businessId,
-    'X-User-Id': identity.userId,
-  };
+export type RequestContext = {
+  actAsStaff?: boolean;
+};
+
+export async function apiRequest<T>(context: RequestContext, path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (context.actAsStaff) headers['X-Act-As'] = 'staff';
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
 
   let response: Response;
@@ -88,6 +88,7 @@ export async function apiRequest<T>(identity: Identity, path: string, options: R
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? 'GET',
       headers,
+      credentials: 'include',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
     });

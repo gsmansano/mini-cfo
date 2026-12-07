@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { Pool } from 'pg';
 import { deleteTestCategories, insertTestCategory } from './categories.fixture';
 import { db, pool, withIdentity } from './client';
+import { deleteTestCredentials, sessionHeaders } from './session.fixture';
 import { authMiddleware } from '../middleware/auth';
 import { recurringTopUp } from '../middleware/recurring';
 import { ledgersRoute } from '../routes/ledgers';
@@ -40,7 +41,7 @@ app.route('/series', seriesRoute);
 async function call(userId: string, method: string, path: string, body?: unknown, businessId = ids.businessA) {
   const res = await app.request(path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-Business-Id': businessId, 'X-User-Id': userId },
+    headers: { 'Content-Type': 'application/json', ...(await sessionHeaders(admin, userId, businessId)) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: res.status, json: await res.json() };
@@ -124,6 +125,7 @@ afterAll(async () => {
   await admin.query(`DELETE FROM ledger_entries WHERE business_id = ANY($1)`, [businesses]);
   await deleteTestCategories(admin, businesses);
   await admin.query(`DELETE FROM memberships WHERE business_id = ANY($1)`, [businesses]);
+  await deleteTestCredentials(admin, '%@series.test');
   await admin.query(`DELETE FROM users WHERE email LIKE '%@series.test'`);
   await admin.query(`DELETE FROM businesses WHERE id = ANY($1)`, [businesses]);
   await admin.end();

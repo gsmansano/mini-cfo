@@ -51,7 +51,7 @@ import {
   type ScheduleState,
 } from '@/lib/schedule';
 import { keptCategoryOptions } from '@/lib/categories';
-import { useRole } from '@/state/role';
+import { useRole } from '@/state/session';
 
 interface QuickEntryFormProps {
   categories: EntryCategory[];

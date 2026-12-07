@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { LEDGER_PAGE_SIZE, ledgerQuery, type LedgerFilters, type LedgerPage } from '@/lib/ledger';
 import { usePendingQueue } from '@/state/pending';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
 export function useLedger(

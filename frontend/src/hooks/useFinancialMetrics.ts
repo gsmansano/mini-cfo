@@ -2,7 +2,7 @@
 
 import { metricsQuery, type FinancialMetrics, type MetricsPeriod } from '@/lib/dashboard';
 import { todayISO } from '@/lib/format';
-import { useRole } from '@/state/role';
+import { useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
 export function useFinancialMetrics(period: MetricsPeriod | null, today: string = todayISO()) {

@@ -9,7 +9,7 @@ Staff enter every transaction in seconds without breaking anything, the owner ap
 
 **MVP:** five screens (quick entry, review, ledger, calendar, dashboard), approval flow, preset dashboard, validated entry, tenant isolation enforced by the API and by Postgres row-level security, and a lean login (username and password, step 16a). It is the smallest app the clinic can use daily. **Handover** (hosting, backups, the clinic's history) follows right after.
 
-**Status (2026-12-06):** every step up to 16 is done and merged to `main`; left before the MVP: 16a (lean login) and 17 (dry run).
+**Status (2026-12-06):** every step up to 16 is merged to `main`; 16a (lean login) is done on `feat/lean-login`; left before the MVP: 17 (dry run).
 
 **Rules of the road**
 - Work on the next step only. Anything else goes to `BACKLOG.md`, not into the branch.
@@ -66,7 +66,7 @@ No time estimates on steps (owner's choice, 2026-12-02).
     *Done when:* every preset matches a hand calculation on the seed data.
 
 ### Stage E: Login and MVP check
-16a. **Lean login** (added 2026-12-06; replaces Supabase Auth until the product is validated, see `DECISIONS.md`) **(ask: migration, `auth.ts`, seeds)**. A username and password that the developer hands out, checked by our own API: no third-party auth, no sign-up, no email.
+16a. **Lean login** (added 2026-12-06; replaces Supabase Auth until the product is validated, see `DECISIONS.md`) **(ask: migration, `auth.ts`, seeds; approved 2026-12-06)** [done 2026-12-06; the owner checked it in the browser; migration `20261210000000_lean_login.sql`; with more than one business a user lands in the first by name and `X-Business-Id` switches, a picker waits for AUTH-04; logout clears the cookie on that device only; added on request: "Configurações > Empresa", the business name and team, read only]. A username and password that the developer hands out, checked by our own API: no third-party auth, no sign-up, no email.
 - **Accounts:** a `user_credentials` table (user, unique username compared in lower case, password hash, `session_version`, failed attempts, locked until, auditing columns). Passwords are hashed with PBKDF2-SHA256 through Web Crypto (runs on Node and on Cloudflare Workers) with a salt per user; the iteration count is set when building, checked against the Workers CPU limit. The API role cannot read the table; login reads it through a `SECURITY DEFINER` function, because no identity exists before login.
 - **Script:** `scripts/manage_users.py` (superuser) creates a login (username, password, full name, business, role) and resets a password; a reset raises `session_version`, which logs that user out everywhere.
 - **API:** `POST /auth/login` (username, password) gives one generic error for a wrong name or password; 5 failures in a row lock the username for 15 minutes. Success sets a signed session cookie (HS256 with `SESSION_SECRET`; `HttpOnly`, `SameSite=Lax`, `Secure` outside localhost; 30 days) holding the user id and `session_version`. `POST /auth/logout` clears it; `GET /auth/me` returns the name, role, business and whether the business is a demo. The API refuses to start in production without a real `SESSION_SECRET`.

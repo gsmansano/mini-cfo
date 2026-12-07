@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 import type { SeriesView } from '@/lib/schedule';
-import { useApi, useRole } from '@/state/role';
+import { useApi, useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
 export interface SeriesChange {

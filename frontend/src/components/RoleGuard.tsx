@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { canAccess, HOME_PATH } from '@/lib/navigation';
-import { useRole } from '@/state/role';
+import { useRole } from '@/state/session';
 
 export function RoleGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

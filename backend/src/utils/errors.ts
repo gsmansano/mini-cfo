@@ -5,7 +5,8 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'INTERNAL_ERROR'
-  | 'BAD_REQUEST';
+  | 'BAD_REQUEST'
+  | 'TOO_MANY_ATTEMPTS';
 
 export function createError(code: ErrorCode, message: string, details: any = {}) {
   return {

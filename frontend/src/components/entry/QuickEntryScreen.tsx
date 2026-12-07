@@ -13,7 +13,7 @@ import { payloadTotalCents } from '@/lib/entryForm';
 import { savedVerb } from '@/lib/schedule';
 import { describeError } from '@/lib/errors';
 import { centsToAmount, formatSignedMoney } from '@/lib/format';
-import { useRole } from '@/state/role';
+import { useRole } from '@/state/session';
 
 type Notice = { kind: 'success' | 'error'; text: string };
 
