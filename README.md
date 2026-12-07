@@ -13,7 +13,7 @@ The project uses **npm workspaces** to manage dependencies in a unified monorepo
 
 ## 🚀 Getting Started
 
-Needs Docker, Node 20+, Python 3 and `make`. Run everything from the repo root; `make help` lists every target.
+Needs Docker, Node 24 (CI runs on 24; Vitest 5 needs 22.12 or newer), Python 3 and `make`. Run everything from the repo root; `make help` lists every target.
 
 ### 1. Install dependencies
 ```bash
@@ -39,8 +39,8 @@ API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `
 
 The full plan is `.docs/ROADMAP.md`; built vs. planned per rule is in `.docs/ARCHITECTURE.md` (`[built]` / `[target]`).
 
-- **Built:** pure finance functions in `backend/src/core/` (an older formula set, to be replaced by configurable dashboard numbers); a Hono API for categories, ledger entries, entry review and metrics; staff entries start `pending` and the owner approves them; header-based fake identity with roles resolved from memberships; design system, theme and sidebar in the frontend.
-- **Not built yet:** screens wired to the API (the current pages are mocks), request validation, tenant isolation (scoped queries and row-level security), tests, real auth and hosting.
+- **Built (MVP, merged 2026-12-06):** quick entry (phone first, grouped items and split payments, unpaid and future entries, recurring and installment plans, card fees and saved cards), owner review of staff entries, ledger with an audit view, calendar, preset dashboard, categories and card settings; tenant isolation through scoped queries and Postgres row-level security; tests and CI on pull requests.
+- **Next:** a lean username-and-password login (ROADMAP step 16a; identity is still fake headers), the MVP dry run, then hosting, backups and the clinic's history import.
 
 ## 🎨 Styling System
 

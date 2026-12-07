@@ -10,14 +10,14 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Entry quality is a core requirement: category picker, validated amounts and dates, quick-add defaults, no row limits. [built]
 - Single unified cash pool. No multi-wallet, bank sync, file attachments, automated import, inventory, viewer role or native mobile (`product_scope.md`). [built]
 - Domain-agnostic: no vertical jargon in schema, core or generic API. [built]
-- Two phases: Phase 1 core MVP on fake identity; Phase 2 handover-ready (real auth, backups, hosting, manual history import). [target]
+- Two phases: Phase 1 core MVP, ending with a lean login (ROADMAP 16a); Phase 2 handover-ready (hosting, backups, manual history import). Third-party auth waits for validation (BACKLOG AUTH-03). [target]
 
 ## Topology and hosting
 - One git repo, npm workspaces: `backend/`, `frontend/`; also `supabase/` (migrations) and `scripts/` (Python seeds). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. [built]
 - CI: GitHub Actions on pull requests to `main` runs `npm test`, both builds, frontend lint, and the database tests against a throwaway Postgres with the migrations applied (`.github/workflows/ci.yml`). No deploy before handover. [built]
 - Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run through `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
-- Handover stack: Supabase free plan for Postgres and Auth; Cloudflare Workers free plan for the API and the web app (OpenNext, or a static export). Supabase Pro when a business pays. [target]
+- Handover stack: Supabase free plan for Postgres; Cloudflare Workers free plan for the API and the web app (OpenNext, or a static export), served on one site so the session cookie works. Supabase Pro when a business pays. [target]
 - Free Supabase projects pause after a week idle, so a Worker cron and a startup script on the owner's PC run a real query daily; the PC script also takes an encrypted `pg_dump`, stored outside the repo. [target]
 
 ## Backend
@@ -46,7 +46,8 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Which role reaches which route lives in `lib/navigation.ts`; the sidebar and `RoleGuard` follow it, and the API's `403` is the real check. [built]
 - Layout is fluid and works in mobile browsers. Quick entry is designed for phones first; the owner's analysis screens (dashboard, calendar, ledger) for a PC first. [built]
 - UI copy is PT-BR in plain, everyday words, no formal or accounting jargon; code is English. [built]
-- Dev-only Role Switcher sends fixed fake identity headers; hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built]
+- Dev-only Role Switcher sends fixed fake identity headers; hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; removed by ROADMAP 16a]
+- An "Entrar" screen (username and password); any 401 leads there. Only a demo business shows a "Ver como: Dono / Equipe" switch. [target]
 
 ## Data
 - PostgreSQL with soft deletes and full auditing columns on ledger, category and calendar tables. [built]
@@ -54,10 +55,12 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake dev data tagged `source = 'demo'`); real spreadsheets are gitignored. [built]
 
 ## Security and privacy
-- No real auth in Phase 1: identity comes from `x-business-id` and `x-user-id` headers, and the middleware resolves the role from `memberships`. Headers can be faked, so RLS guards against query bugs, not hostile clients; no other business may use the app before real auth. [built]
+- Today identity comes from `x-business-id` and `x-user-id` headers, and the middleware resolves the role from `memberships`. Headers can be faked, so RLS guards against query bugs, not hostile clients; nobody else may use the app before the lean login. [built; replaced by ROADMAP 16a]
+- Lean login: our own username and password (PBKDF2 hash in `user_credentials`, read only through a `SECURITY DEFINER` function), a signed `HttpOnly` session cookie carrying the user id and `session_version`, login attempts limited per username; logins are created and reset by a superuser script, with no sign-up and no email. The middleware takes the user only from the cookie and the role from `memberships`. [target]
+- The only role switch is on a business flagged `is_demo`: its owner may act as its staff member (`X-Act-As: staff`); every other business refuses it. [target]
 - Tenant isolation is enforced twice: every query filters by `business_id`, and Postgres row-level security (enabled and forced) on every business-owned table blocks other businesses' rows. [built]
 - The API connects as the non-superuser `app_user` and sets `app.user_id` and `app.business_id` at the start of each request transaction (`db/client.ts`); policies read them through helper functions, so Phase 2 swaps the source without rewriting policies. Migrations, seeds and pgAdmin run as superuser. [built]
 - The API role reads only `id` and `full_name` from `users`; only an owner sees names, only of their own members; emails stay unreadable. [built]
-- Phase 2 identity: Supabase Auth in the browser, `Authorization: Bearer <token>` plus `X-Business-Id`; the API verifies the token, takes the user from `sub`, checks the membership and sets the same transaction-local settings. Policies never use `auth.uid()`. Required before the clinic uses the app. [target]
+- Policies never read the login provider (no `auth.uid()`): whatever verifies the user sets the same transaction-local settings, so third-party auth can replace the lean login later (BACKLOG AUTH-03). [built]
 - No platform admin before validation (BACKLOG ADM-01). [not planned]
 - `.env`, `*.csv`, `*.xlsx` and `*.jsonl` are gitignored. [built]

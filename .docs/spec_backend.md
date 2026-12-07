@@ -21,6 +21,11 @@ The `admin` role is retired: no platform admin before validation; neither the se
 - `ledger_entry_history` is written only by the `UPDATE` trigger on `ledger_entries`; the owner can read it, nobody can change it through the API.
 - Migrations, the seed and pgAdmin run as superuser and bypass RLS.
 
+## 1d. Login [target, ROADMAP 16a]
+- Our own username and password; mechanics, routes and tests are listed in ROADMAP step 16a until built, then move here.
+- Login runs before any identity exists, so credentials are read only through a `SECURITY DEFINER` function; the API role has no grant on `user_credentials`.
+- A demo business (`businesses.is_demo`) lets its owner act as its staff member with `X-Act-As: staff`; 403 on any other business and for staff.
+
 ## 2. Dashboard Computation
 All calculations are pure functions in `core/finance/` with no database or HTTP dependencies.
 

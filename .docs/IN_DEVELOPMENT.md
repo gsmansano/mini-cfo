@@ -1,16 +1,16 @@
 # In development
 
-Updated: 2026-12-06 (10). Work in flight only; loaded every session, keep it short.
-Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). Backlog: `BACKLOG.md` (read only when asked).
+Updated: 2026-12-06 (11). Work in flight only; loaded every session, keep it short.
+Plan: `ROADMAP.md` (steps to MVP, with 16a lean login and 17 dry run left, then handover). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- The MVP is merged to `main` (PR #3, 2026-12-06). PR from `feat/colours-ci` (COL-01, CI-01, DOC-02 and a cleanup sweep) opened 2026-12-06; the owner merges after CI.
-- The clinic owner's test comes much later (owner and clinic owner apart for about 10 more days from 2026-12-05); until then, polish before handover.
+- Docs update on `feat/lean-login` (2026-12-06): roadmap and backlog reviewed, ROADMAP step 16a (lean login) added, Supabase Auth set aside for now (DECISIONS 2026-12-06). Waiting for the owner's review.
+- The clinic owner's test comes later (owner and clinic owner apart until about 2026-12-15); polish and the login before handover.
 
 ## Next up (max 3)
-- Watch the first CI run on the PR and merge it (owner). Requiring the checks before merge is a GitHub setting (owner, TBD).
-- HELP-01 (questions TBD, the owner picks) and the POL-06 leftovers (COPY-01, in-app help).
-- Step 17 (MVP dry run) before handover.
+- ROADMAP 16a, lean login: needs the owner's go-ahead on the migration, `auth.ts` and the seed changes before code.
+- HELP-01 (the owner picks the questions) and the rest of POL-06 (in-app help, COPY-01).
+- Step 17 (MVP dry run), logging in for real.
 
 ## Blocked
 - None.
@@ -25,18 +25,15 @@ Plan: `ROADMAP.md` (17 steps to MVP plus 10a, 10b, 12a and 12b, then handover). 
 - 2026-12-06: slow loads investigated (`01bbd66`): list, review and series queries build only the groups they need (ledger 0.68s to 0.09s, "Em aberto" 1.4s to 0.08s, review queue 0.37s to 0.03s); the rest is the dev server (8 MB of JS per page, about 530 KB in a production build).
 - 2026-12-06: POL-06 nitpick list for every screen (`f0582d7`, `73dd9d1`, `93af4e8`, `7cf3c4c`, `f888848`): page headers, quick entry (searchable categories, series grouped in the recent list), review buttons, calendar day strip and month view, ledger paging and phone layout, folded dashboard; sidebar item reported fixed by the owner.
 - 2026-12-06: demo seed covers everything built: recurring series (every rule, an ended one, a hand-edited occurrence), installment plans (one staff plan pending), deleted and edited entries, per-item types, possible duplicates, deleted categories and groups; `demo-clear` removes series too.
-- 2026-12-05: category management (`277771a`, `ffddcc8`), pulled forward before step 17: `category_groups` migration (one kind per group, unique names, `macro_group` dropped), owner-only category and group API with delete-in-use refusal and restore, both seeds updated, the "Configurações" screen with collapsible group boxes and an "Excluídas" list.
-- 2026-12-05: recurring and installment entries (`23cd542`, `c18435e`): `entry_series` migration, `/series` routes, 12-month top-up, staff plans reviewed as one; "Recorrente ou parcelado?" on quick entry, the ledger's "Recorrentes e parcelados" view, a review plan card; every date field now reads dd/mm/aaaa (`DateInput`); "Dividir forma de pagamento".
 
 ## Repo state
-- `main` at `49e5109` (merge of PR #3, the MVP). Working branch `feat/colours-ci` pushed, PR to `main` open (COL-01, CI-01, DOC-02, cleanup); local `feat/stage-a` is fully merged and can be deleted.
-- `npm run build -w frontend` passed this session after `sudo rm -rf frontend/.next` (root-owned files from the Docker `web` container come back whenever that container runs).
-- Local database: the owner's test fee setup was deleted and the demo data reseeded with card fees (on since 2026-08-08) and two saved cards. Dev servers running (owner started them).
+- `main` at `051b1bd` (merge of PR #4, `feat/colours-ci`); `ac1a828` moved CI to Node 24 after the last wrap. Local feature branches deleted; working branch `feat/lean-login` (docs only so far, uncommitted).
+- Root-owned files from the Docker `web` container in `frontend/.next` break `npm run build -w frontend` and `tsc` until `sudo rm -rf frontend/.next`.
 - Latest log: `.agents/logs/2026-12-06-10.md`.
-- `frontend/.next/types/app/colours/` (stale types of a deleted preview page, root-owned) fails `tsc` until the dev server recompiles or `sudo rm -rf frontend/.next`.
 
 ## Active risks
-- Identity is header-based and spoofable until Phase 2; RLS guards against query bugs, not hostile clients. No other business may use the app before real auth.
+- Identity is header-based and spoofable until ROADMAP 16a; RLS guards against query bugs, not hostile clients. Nobody else uses the app before the lean login.
+- With the lean login we own password safety: hashing, the lock after failed attempts and the session secret. Workers' CPU limit may cap the PBKDF2 iteration count (check at 16a).
 - On Supabase, forced RLS (now also on `users`) may affect the seed and admin repairs if `postgres` does not bypass it (BACKLOG HND-01).
 - Nothing loads `.env`; the code defaults apply (BACKLOG DEV-ENV).
 - An item the owner adds to a staff member's pending group is invisible to that staff member (BACKLOG GRP-01).

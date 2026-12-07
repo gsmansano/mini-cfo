@@ -39,7 +39,7 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 ## 2. Role Masking
 - Staff reach only the quick entry screen. Which role reaches which route lives in one place (`lib/navigation.ts`): the sidebar lists only the role's routes and `RoleGuard` sends staff elsewhere to `/entry`. This is a convenience; the API's `403` is the real check. [built]
 - Owner sees every screen (five in the MVP plus "Configurações" for categories and groups, pulled into the MVP on 2026-12-05).
-- Dev-only Role Switcher ("Perfil (dev)", sidebar footer) sets the mock role (`owner`, `staff`) in global state, saved in `localStorage`. API calls carry that role's fake `X-Business-Id` and `X-User-Id`; the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`.
+- Dev-only Role Switcher ("Perfil (dev)", sidebar footer) sets the mock role (`owner`, `staff`) in global state, saved in `localStorage`. API calls carry that role's fake `X-Business-Id` and `X-User-Id`; the API resolves the role from `memberships`. Hidden in production builds unless `NEXT_PUBLIC_DEV_TOOLS=true`. [built; ROADMAP 16a replaces it with the "Entrar" screen (Usuário, Senha), "Sair" in the sidebar, and a "Ver como: Dono / Equipe" switch shown only on a demo business]
 
 ## 3. Transaction Display Rules
 - Inflow and outflow lists are spacious chronological lines, not table grids.
@@ -47,7 +47,7 @@ All layout wrappers exclusively consume the isolated design system to prevent st
 - All styling goes through `TOKENS`, `<Card>` and `<Button>`.
 
 ## 4. App structure [built]
-- All API calls go through one client (`lib/api.ts`): base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), identity headers from role state, and the error contract parsed into an `ApiError`; `lib/errors.ts` maps error codes to PT-BR messages.
+- All API calls go through one client (`lib/api.ts`): base URL from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), identity headers from role state (ROADMAP 16a: the session cookie, `credentials: 'include'`, and a 401 leads to "Entrar"), and the error contract parsed into an `ApiError`; `lib/errors.ts` maps error codes to PT-BR messages.
 - Data comes through hooks in `src/hooks/` built on `useApiQuery` (`useCategories`, `useMyEntries`, `useNewEntry`, `useLedger`, `useCalendarTotals`, `useFinancialMetrics`, `useSeries`, `useCardFeeSettings`, `useCardFeeOptions`, `useSavedCards`); staff hooks skip owner-only endpoints. The pending queue is shared app state (`state/pending.tsx`, owner only), so the review screen and the alert icon stay in step; it refetches when the window regains focus.
 - Money is handled in integer cents and formatted in pt-BR (`lib/format.ts`: `+R$ 120,00`, `dd/mm/aaaa`); typed amounts are parsed from pt-BR input; "today" is the device's local date.
 - Primitives in `design-system/`: `<Card>`, `<Button>`, `<Field>`, `<Input>`, `<Select>`, `<SearchSelect>` (searchable grouped picker, used for categories), `<DateInput>`, `<StatusIcon>` (status icons on phones), `<AlertIcon>`, `<EyeIcon>`, `<NavIcon>` (placeholder sidebar icons) and `<ActionMenu>` (three-dots row menu). Ledger lines, pager, notices and their edit, delete and mark-paid handling are shared by the ledger and the calendar (`LedgerItems`, `LedgerPager`, `NoticeLine`, `hooks/useLedgerActions.ts`).
