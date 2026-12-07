@@ -169,7 +169,7 @@ export function FeesPanel({ notify }: { notify: (text: string) => void }) {
       {fees.error ? (
         <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           <p>{describeError(fees.error)}</p>
-          <Button type="button" variant="outline" size="sm" onClick={fees.refetch} className="mt-2">
+          <Button type="button" variant="outline" size="sm" onClick={fees.refetch} className={TOKENS.feedback.retry}>
             Tentar de novo
           </Button>
         </div>

@@ -6,7 +6,8 @@ import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { DateInput } from '@/design-system/DateInput';
 import { TOKENS } from '@/design-system/tokens';
-import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
+import { QuickEntryForm } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import { PaymentTag } from '@/components/entry/PaymentTag';
 import { SeriesTag } from '@/components/entry/SeriesTag';
 import { EntryIcons } from '@/components/entry/EntryIcons';
@@ -145,8 +146,6 @@ export function LedgerItem({
           <Field label={paymentDateLabel(entry.entry_type)} required>
             <DateInput
               value={payDate}
-              min="2000-01-01"
-              max="2099-12-31"
               onChange={(value) => setPayDate(value)}
               disabled={marking}
               autoFocus

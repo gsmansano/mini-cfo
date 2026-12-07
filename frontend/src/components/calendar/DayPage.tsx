@@ -5,7 +5,8 @@ import { Button } from '@/design-system/Button';
 import { Card } from '@/design-system/Card';
 import { NavIcon } from '@/design-system/NavIcon';
 import { TOKENS } from '@/design-system/tokens';
-import { QuickEntryForm, type EntryCategory } from '@/components/entry/QuickEntryForm';
+import { QuickEntryForm } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import { NoticeLine } from '@/components/NoticeLine';
 import { LedgerItems } from '@/components/ledger/LedgerItems';
 import { LedgerPager } from '@/components/ledger/LedgerPager';
@@ -71,7 +72,7 @@ export function DayPage({ day, categories, categoriesLoading, onDayChange, onCha
       return (
         <div className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           <p>{describeError(error)}</p>
-          <Button type="button" variant="outline" size="sm" onClick={refetch} className="mt-2">
+          <Button type="button" variant="outline" size="sm" onClick={refetch} className={TOKENS.feedback.retry}>
             Tentar de novo
           </Button>
         </div>

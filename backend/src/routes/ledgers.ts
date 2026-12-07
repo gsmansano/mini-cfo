@@ -1,5 +1,4 @@
-import { Context, Hono, Next } from 'hono';
-import { z } from 'zod';
+import { Context, Hono } from 'hono';
 import {
   insertEntryGroup,
   fetchEntryGroup,
@@ -15,16 +14,19 @@ import {
   GroupTarget,
   LockedGroup,
 } from '../db/entry_groups';
-import { determineInitialApprovalStatus, canReviewEntries, entryChangeAccess } from '../core/finance/permissions';
+import { determineInitialApprovalStatus, entryChangeAccess, isOwner } from '../core/finance/permissions';
+import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { centsToDecimal, itemPaymentMethod, samePayments } from '../core/finance/entry_group';
 import { storedFeeCents } from '../core/finance/card_fees';
-import { checkCategories, checkTotals, type Failure } from './entry_checks';
+import { checkCategories, checkTotals } from './entry_checks';
 import { checkPaymentCards, forRole, priceEntryPayments } from './card_checks';
 import { createScheduledEntry, scheduleFailure } from './scheduled_entries';
 import { lockPendingPlan, markOccurrenceEdited } from '../db/series';
 import { serverToday } from '../utils/today';
 import { validateBody, validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import {
   createEntryGroupSchema,
   CreateEntryGroupInput,
@@ -48,25 +50,15 @@ export const ledgersRoute = new Hono();
 
 type User = { userId: string; role: string; businessId: string };
 
-const forbidden = () => createError('FORBIDDEN', 'Only the owner can do this');
 const entryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Entry not found') });
-
-const isGroupId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
-
-const ownerOnly = async (c: Context, next: Next) => {
-  if (!canReviewEntries(c.get('user').role)) {
-    return c.json(forbidden(), 403);
-  }
-  await next();
-};
 
 async function checkGroupChange(
   id: string | undefined,
   user: User,
   version: string,
   mustBePending = false
-): Promise<{ ok: true; locked: LockedGroup; target: GroupTarget } | { ok: false; failure: Failure }> {
-  if (!isGroupId(id)) {
+): Promise<Checked<{ locked: LockedGroup; target: GroupTarget }>> {
+  if (!isId(id)) {
     return { ok: false, failure: entryNotFound() };
   }
   const locked = await lockEntryGroup(user.businessId, id, version);
@@ -159,7 +151,7 @@ ledgersRoute.post('/duplicates', validateBody(duplicateCheckSchema), async (c) =
   const input = c.get('validatedBody') as DuplicateCheckInput;
   const count = await countDuplicateGroups({
     businessId: user.businessId,
-    onlyCreatedBy: user.role === 'owner' ? null : user.userId,
+    onlyCreatedBy: isOwner(user.role) ? null : user.userId,
     entryType: input.entry_type,
     competenceDate: input.competence_date,
     description: input.description,
@@ -174,25 +166,25 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
 
   const totals = checkTotals(input);
   if (totals) {
-    return c.json(totals.body, totals.status);
+    return fail(c, totals);
   }
   if (input.schedule) {
     const failure = scheduleFailure(user, input, input.schedule);
     if (failure) {
-      return c.json(failure.body, failure.status);
+      return fail(c, failure);
     }
   }
   const categories = await checkCategories(user.businessId, input.entry_type, input.items);
   if (!categories.ok) {
-    return c.json(categories.failure.body, categories.failure.status);
+    return fail(c, categories.failure);
   }
   const cards = await checkPaymentCards(user.businessId, input.entry_type, input.payments);
   if (cards) {
-    return c.json(cards.body, cards.status);
+    return fail(c, cards);
   }
   const priced = await priceEntryPayments(user.businessId, input.entry_type, input.payments);
   if (!priced.ok) {
-    return c.json(priced.failure.body, priced.failure.status);
+    return fail(c, priced.failure);
   }
 
   if (input.schedule) {
@@ -220,8 +212,8 @@ ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema
   const input = c.get('validatedBody') as ReviewEntryGroupInput;
 
   const id = c.req.param('id');
-  const plan = isGroupId(id) ? await lockPendingPlan(user.businessId, id, input.updated_at) : null;
-  if (plan && isGroupId(id)) {
+  const plan = isId(id) ? await lockPendingPlan(user.businessId, id, input.updated_at) : null;
+  if (plan && isId(id)) {
     if (!plan.versionMatches) {
       return c.json(
         createError('CONFLICT', 'Entry changed since it was loaded', {
@@ -239,7 +231,7 @@ ledgersRoute.patch('/:id/review', ownerOnly, validateBody(reviewEntryGroupSchema
 
   const check = await checkGroupChange(id, user, input.updated_at, true);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
 
   await reviewEntryGroup(check.target, input.status);
@@ -252,7 +244,7 @@ ledgersRoute.patch('/:id/payment', validateBody(entryPaymentDateSchema), async (
 
   const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
 
   await setEntryGroupPaymentDate(check.target, input.payment_date);
@@ -265,12 +257,12 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
 
   const totals = checkTotals(input);
   if (totals) {
-    return c.json(totals.body, totals.status);
+    return fail(c, totals);
   }
 
   const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
 
   const groupRowIds = new Set(check.locked.rows.map((row) => row.id.toLowerCase()));
@@ -288,7 +280,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     check.locked.rows.map((row) => row.category_id)
   );
   if (!categories.ok) {
-    return c.json(categories.failure.body, categories.failure.status);
+    return fail(c, categories.failure);
   }
 
   const cards = await checkPaymentCards(
@@ -298,7 +290,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     check.locked.payments.map((payment) => payment.saved_card_id)
   );
   if (cards) {
-    return c.json(cards.body, cards.status);
+    return fail(c, cards);
   }
 
   const lockedPayments = check.locked.payments.map((payment) => ({ ...payment, amount: Number(payment.amount) }));
@@ -309,10 +301,10 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
       lines: check.locked.payments,
     });
     if (!priced.ok) {
-      return c.json(priced.failure.body, priced.failure.status);
+      return fail(c, priced.failure);
     }
     const oldFee = storedFeeCents(check.locked.payments);
-    if (user.role === 'owner' && priced.feeCents !== oldFee && !input.confirm_fee_change) {
+    if (isOwner(user.role) && priced.feeCents !== oldFee && !input.confirm_fee_change) {
       return c.json(
         createError('CONFLICT', 'The card fee would change', {
           reason: 'fee_change',
@@ -334,7 +326,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
     })),
     payments,
   });
-  if (user.role === 'owner') {
+  if (isOwner(user.role)) {
     await markOccurrenceEdited(user.businessId, check.target.groupId);
   }
   return respondWithGroup(c, check.target);
@@ -346,7 +338,7 @@ ledgersRoute.delete('/:id', validateBody(deleteEntryGroupSchema), async (c) => {
 
   const check = await checkGroupChange(c.req.param('id'), user, input.updated_at);
   if (!check.ok) {
-    return c.json(check.failure.body, check.failure.status);
+    return fail(c, check.failure);
   }
 
   await softDeleteEntryGroup(check.target);

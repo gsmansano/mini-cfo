@@ -27,17 +27,17 @@ export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
     <aside
       id="app-sidebar"
       aria-label="Navegação principal"
-      className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${isCollapsed ? TOKENS.layout.sidebarCollapsed : ''} ${TOKENS.colors.border} ${TOKENS.colors.bg} ${TOKENS.colors.text}`}
+      className={`${TOKENS.layout.sidebar} ${isOpen ? TOKENS.layout.sidebarOpen : TOKENS.layout.sidebarClosed} ${isCollapsed ? TOKENS.layout.sidebarCollapsed : ''} ${TOKENS.colors.sidebar}`}
     >
       <div className={`${TOKENS.layout.sidebarHeader} ${isCollapsed ? TOKENS.layout.sidebarHeaderCollapsed : ''}`}>
-        <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.textLight} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
+        <h2 className={`${TOKENS.typography.label} ${TOKENS.colors.sidebarMuted} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
           Personal CFO
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Fechar menu"
-          className={`md:hidden ${TOKENS.layout.iconButton} ${TOKENS.colors.interactiveHover}`}
+          className={`md:hidden ${TOKENS.layout.iconButton} ${TOKENS.colors.sidebarHover}`}
         >
           ✕
         </button>
@@ -52,7 +52,7 @@ export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
               onClick={onClose}
               aria-current={active ? 'page' : undefined}
               title={isCollapsed ? item.label : undefined}
-              className={`${TOKENS.layout.navItem} ${isCollapsed ? TOKENS.layout.navItemCollapsed : ''} ${TOKENS.typography.body} ${TOKENS.colors.text} ${TOKENS.colors.interactiveHover} ${active ? TOKENS.layout.navItemActive : ''}`}
+              className={`${TOKENS.layout.navItem} ${isCollapsed ? TOKENS.layout.navItemCollapsed : ''} ${TOKENS.typography.body} ${TOKENS.colors.sidebarHover} ${active ? TOKENS.layout.navItemActive : ''}`}
             >
               <NavIcon name={item.icon} />
               <span className={isCollapsed ? TOKENS.layout.labelWhenCollapsed : ''}>{item.label}</span>
@@ -69,10 +69,10 @@ export function Sidebar({ isOpen, isCollapsed, onClose }: SidebarProps) {
           );
         })}
       </nav>
-      <div className={`${TOKENS.layout.sidebarFooter} ${TOKENS.colors.borderMuted} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
+      <div className={`${TOKENS.layout.sidebarFooter} ${TOKENS.colors.sidebarDivider} ${isCollapsed ? TOKENS.layout.hiddenWhenCollapsed : ''}`}>
         <RoleSwitcher />
         <ThemeToggle />
-        <div className={`${TOKENS.typography.caption} ${TOKENS.colors.textLight}`}>Versão 1.1.0</div>
+        <div className={`${TOKENS.typography.caption} ${TOKENS.colors.sidebarMuted}`}>Versão 1.1.0</div>
       </div>
     </aside>
   );

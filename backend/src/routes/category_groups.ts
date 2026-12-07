@@ -1,5 +1,4 @@
 import { Context, Hono } from 'hono';
-import { z } from 'zod';
 import {
   countLiveCategories,
   fetchGroup,
@@ -11,9 +10,10 @@ import {
 } from '../db/categories';
 import { collapseSpaces } from '../core/finance/categories';
 import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { fail, type Failure } from '../utils/failure';
 import {
   createGroupSchema,
   renameGroupSchema,
@@ -27,7 +27,6 @@ export const categoryGroupsRoute = new Hono();
 
 categoryGroupsRoute.use('*', ownerOnly);
 
-const isId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
 
 const groupNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Group not found') });
 const nameTaken = (): Failure => ({
@@ -35,7 +34,6 @@ const nameTaken = (): Failure => ({
   body: createError('CONFLICT', 'A group with this name already exists', { field: 'name', reason: 'name_taken' }),
 });
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 async function respondWithGroup(c: Context, businessId: string, id: string, status: 200 | 201 = 200) {
   const group = await fetchGroup(businessId, id);

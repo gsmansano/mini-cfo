@@ -40,7 +40,6 @@ interface ScheduleFieldsProps {
   onClose: () => void;
 }
 
-const DATE_BOUNDS = { min: '2000-01-01', max: '2099-12-31' };
 
 export function ScheduleFields({
   state,
@@ -153,7 +152,6 @@ export function ScheduleFields({
                   <DateInput
                     aria-label={`Data ${index + 1}`}
                     value={line.date}
-                    {...DATE_BOUNDS}
                     onChange={(value) => setLine(line.key, { date: value })}
                     disabled={disabled}
                   />
@@ -238,7 +236,6 @@ export function ScheduleFields({
               <Field label="Última vez em" error={errors.endDate} required>
                 <DateInput
                   value={state.endDate}
-                  {...DATE_BOUNDS}
                   onChange={(value) => set({ endDate: value })}
                   disabled={disabled}
                 />

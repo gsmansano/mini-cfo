@@ -1,10 +1,11 @@
 import { randomUUID } from 'crypto';
 import { db } from './client';
 
-export type EntryType = 'inflow' | 'outflow';
-export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
+import type { EntryType } from '../core/finance/metric_engine';
+import type { ExpenseType } from '../core/finance/entry_group';
 
-export type ExpenseType = 'fixed' | 'variable' | 'exceptional';
+export type { EntryType, ExpenseType };
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export type EntryGroupItemView = {
   id: string;

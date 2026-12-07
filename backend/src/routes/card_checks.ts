@@ -1,6 +1,7 @@
 import { fetchUsableCardKinds } from '../db/saved_cards';
+import { isOwner } from '../core/finance/permissions';
 import { feeModeAt, fetchFeeConfig, pricedPayments, type PlannedPayment } from '../db/card_fees';
-import type { GroupPaymentInput } from '../db/entry_groups';
+import type { EntryType, GroupPaymentInput } from '../db/entry_groups';
 import {
   feeModeOn,
   paymentCardProblem,
@@ -10,7 +11,7 @@ import {
   type StoredCardFee,
 } from '../core/finance/card_fees';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import type { Checked, Failure } from '../utils/failure';
 
 export type PaymentLine = {
   payment_method: string;
@@ -20,7 +21,6 @@ export type PaymentLine = {
   saved_card_id?: string | null;
 };
 
-type EntryType = 'inflow' | 'outflow';
 
 export async function checkPaymentCards(
   businessId: string,
@@ -53,7 +53,7 @@ export function plannedPayments(payments: PaymentLine[]): PlannedPayment[] {
   }));
 }
 
-export type PricedEntry = { ok: true; payments: GroupPaymentInput[]; feeCents: number } | { ok: false; failure: Failure };
+export type PricedEntry = Checked<{ payments: GroupPaymentInput[]; feeCents: number }>;
 
 export async function priceEntryPayments(
   businessId: string,
@@ -86,5 +86,5 @@ export async function priceEntryPayments(
 }
 
 export function forRole<G extends { payments: object[] }>(role: string, group: G): G {
-  return role === 'owner' ? group : withoutFeeAmounts(group);
+  return isOwner(role) ? group : withoutFeeAmounts(group);
 }

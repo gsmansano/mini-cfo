@@ -1,4 +1,4 @@
-import type { EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import { LedgerItem } from '@/components/ledger/LedgerItem';
 import { TOKENS } from '@/design-system/tokens';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';

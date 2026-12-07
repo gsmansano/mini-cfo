@@ -1,16 +1,17 @@
+export function isOwner(role: string | undefined): boolean {
+  return role === 'owner';
+}
+
 export function determineInitialApprovalStatus(role: string | undefined): 'pending' | 'approved' {
-  if (role === 'owner') {
-    return 'approved';
-  }
-  return 'pending';
+  return isOwner(role) ? 'approved' : 'pending';
 }
 
 export function canReviewEntries(role: string | undefined): boolean {
-  return role === 'owner';
+  return isOwner(role);
 }
 
 export function canReadReports(role: string | undefined): boolean {
-  return role === 'owner';
+  return isOwner(role);
 }
 
 export type EntryChangeAccess = 'allowed' | 'not_found' | 'forbidden' | 'locked';
@@ -21,7 +22,7 @@ export type EntryOwnership = {
 };
 
 export function entryChangeAccess(role: string | undefined, userId: string, entry: EntryOwnership): EntryChangeAccess {
-  if (role === 'owner') {
+  if (isOwner(role)) {
     return 'allowed';
   }
   if (role !== 'staff') {

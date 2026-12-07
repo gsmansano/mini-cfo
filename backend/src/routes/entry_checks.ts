@@ -8,10 +8,9 @@ import {
   type TypedItem,
 } from '../core/finance/entry_group';
 import { createError } from '../utils/errors';
+import type { Checked, Failure } from '../utils/failure';
 
-export type Failure = { status: 400 | 403 | 404 | 409; body: ReturnType<typeof createError> };
-
-export type ItemTypes = { ok: true; types: (ExpenseType | null)[] } | { ok: false; failure: Failure };
+export type ItemTypes = Checked<{ types: (ExpenseType | null)[] }>;
 
 export async function checkCategories(
   businessId: string,

@@ -8,7 +8,7 @@ import { DateInput } from '@/design-system/DateInput';
 import { Input } from '@/design-system/Input';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import type { EntryCategory } from '@/components/entry/QuickEntryForm';
+import type { EntryCategory } from '@/lib/entryForm';
 import type { SeriesChange } from '@/hooks/useSeries';
 import { feeChangeOf, seriesFeeChangeMessage, type FeeChange } from '@/lib/entryErrors';
 import { paymentMethodsFor } from '@/lib/entryForm';
@@ -151,7 +151,7 @@ function EndForm({ series, onEnd, onCancel }: { series: SeriesView; onEnd: (date
     <form onSubmit={end} noValidate className={TOKENS.schedule.box}>
       <div className={TOKENS.ledger.payRow}>
         <Field label="Encerrar depois de">
-          <DateInput value={date} min="2000-01-01" max="2099-12-31" onChange={(value) => setDate(value)} disabled={saving} />
+          <DateInput value={date} onChange={(value) => setDate(value)} disabled={saving} />
         </Field>
         <Button type="submit" variant="danger" size="sm" disabled={saving || !isValidISODate(date)}>
           {saving ? 'Encerrando...' : 'Encerrar'}

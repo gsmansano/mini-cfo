@@ -1,5 +1,4 @@
 import { Context, Hono } from 'hono';
-import { z } from 'zod';
 import {
   fetchCategories,
   fetchCategory,
@@ -16,9 +15,10 @@ import {
 } from '../db/categories';
 import { collapseSpaces, isCategoryInUse, resolveCategoryExpenseType, type Direction } from '../core/finance/categories';
 import { ownerOnly } from '../middleware/owner';
+import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
 import { createError } from '../utils/errors';
-import type { Failure } from './entry_checks';
+import { type Checked, fail, type Failure } from '../utils/failure';
 import {
   createCategorySchema,
   restoreCategorySchema,
@@ -32,7 +32,6 @@ import {
 
 export const categoriesRoute = new Hono();
 
-const isId = (id: string | undefined): id is string => z.guid().safeParse(id).success;
 
 const categoryNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Category not found') });
 const groupNotFound = (): Failure => ({
@@ -55,13 +54,12 @@ const changed = (updatedAt: Date): Failure => ({
   body: createError('CONFLICT', 'Category changed since it was loaded', { reason: 'changed', updated_at: updatedAt }),
 });
 
-const fail = (c: Context, failure: Failure) => c.json(failure.body, failure.status);
 
 async function checkGroup(
   businessId: string,
   groupId: string,
   direction?: Direction
-): Promise<{ ok: true; direction: Direction } | { ok: false; failure: Failure }> {
+): Promise<Checked<{ direction: Direction }>> {
   const group = await shareLiveGroup(businessId, groupId);
   if (!group) {
     return { ok: false, failure: groupNotFound() };

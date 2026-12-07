@@ -15,7 +15,7 @@ interface DashSectionProps {
 export function DashSection({ title, summary, summaryTone = 'muted', open, onToggle, children }: DashSectionProps) {
   const contentId = useId();
   return (
-    <section>
+    <section className={TOKENS.dashboard.sectionPanel}>
       <button type="button" aria-expanded={open} aria-controls={open ? contentId : undefined} onClick={onToggle} className={TOKENS.dashboard.sectionBar}>
         <span className={TOKENS.dashboard.sectionBarTitle}>{title}</span>
         {summary && (
