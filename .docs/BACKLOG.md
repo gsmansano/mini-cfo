@@ -45,6 +45,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - AUTH-03 | if-business | Third-party auth (Supabase Auth, decided on 2026-12-01 and set aside on 2026-12-06) with email login and a forgot-password email, when the product is validated or a business pays. The identity seam stays the same: a verified user id becomes `app.user_id`, and policies never read the provider | Docs then code
 - AUTH-04 | later | A business picker for a login in more than one business (e.g. the developer in the demo business and the clinic): today the API takes the first business by name unless `X-Business-Id` names another, and the app has no way to send it | Code
 - TEST-TZ | next | `card_fees.db.test.ts` "says when fees were turned on inside the period" fails after 21:00 in Brazil: the fee mode's timestamp is already the next UTC day while the test range ends on the server's local today (seen 2026-12-06, also without the login changes) | Code
+- PWA-01 | later | A web app manifest with the elephant icon so phones can "Add to home screen" and open Ellie like an app (suggested 2026-12-06, not yet approved as a step) | Code
 - NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
 
 ## DONE

@@ -1,16 +1,16 @@
 # In development
 
 Updated: 2026-12-06 (11). Work in flight only; loaded every session, keep it short.
-Plan: `ROADMAP.md` (16a done; step 17 dry run left, then handover). Backlog: `BACKLOG.md` (read only when asked).
+Plan: `ROADMAP.md` (16a done; next Stage F handover, steps 18 to 24, with the dry run 17 on the live app). Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- `feat/lean-login` committed, not pushed: docs refresh, the Ellie name and icon, ROADMAP 16a lean login. The owner pushes and opens the PR when ready.
+- PR #5 open from `feat/lean-login` (docs refresh, the Ellie name and icon, ROADMAP 16a); the owner merges after CI. Handover plan added to the roadmap as Stage F (steps 18 to 24), uncommitted.
 - The clinic owner's test comes later (owner and clinic owner apart until about 2026-12-15).
 
 ## Next up (max 3)
-- HELP-01 (the owner picks the questions) and the rest of POL-06 (in-app help, COPY-01).
-- Step 17 (MVP dry run), logging in for real.
-- TEST-TZ: fix the card fees test that fails after 21:00 in Brazil.
+- Merge PR #5 (owner) after CI.
+- ROADMAP Stage F, handover: step 18 hosting spike first (API on a test Worker against a test Supabase database).
+- Steps 19 to 23 (settings and domain, Supabase, deploy, backups, accounts), then step 17 on the live app, then the walkthrough (24).
 
 ## Blocked
 - None.
@@ -29,7 +29,7 @@ Plan: `ROADMAP.md` (16a done; step 17 dry run left, then handover). Backlog: `BA
 - 2026-12-06: demo seed covers everything built: recurring series (every rule, an ended one, a hand-edited occurrence), installment plans (one staff plan pending), deleted and edited entries, per-item types, possible duplicates, deleted categories and groups; `demo-clear` removes series too.
 
 ## Repo state
-- `main` at `051b1bd` (PR #4 merged). Working branch `feat/lean-login`, not pushed: `e995c68`, `08d134f` and the 16a commit.
+- `main` at `051b1bd` (PR #4 merged). Working branch `feat/lean-login` pushed, PR #5: `e995c68`, `08d134f`, `7cbfa22`; the Stage F roadmap edit is uncommitted.
 - Local database: the login migration was applied by hand and the dev logins added (`dono` / `dono-local`, `equipe` / `equipe-local`, fake); a fresh `make db-reset` gives the same.
 - Root-owned files from the Docker `web` container in `frontend/.next` break `npm run build -w frontend` until `sudo rm -rf frontend/.next`.
 - Latest log: `.agents/logs/2026-12-06-11.md`.
