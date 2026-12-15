@@ -1,22 +1,22 @@
-import { Pool, PoolClient } from 'pg';
+import { Pool, PoolClient, PoolConfig } from 'pg';
 import { AsyncLocalStorage } from 'async_hooks';
-import fs from 'fs';
 
-const isDocker = fs.existsSync('/.dockerenv');
-const defaultHost = isDocker ? 'db' : '127.0.0.1';
-const defaultPort = 5432;
+export function poolConfig(env: NodeJS.ProcessEnv = process.env): PoolConfig {
+  if (env.DATABASE_URL) return { connectionString: env.DATABASE_URL };
+  return {
+    user: env.DB_APP_USER || 'app_user',
+    password: env.DB_APP_PASSWORD || 'app_local',
+    database: env.DB_NAME || 'postgres',
+    host: env.DB_HOST || '127.0.0.1',
+    port: env.DB_PORT ? parseInt(env.DB_PORT, 10) : 5432,
+  };
+}
 
-export const pool = new Pool({
-  user: process.env.DB_APP_USER || 'app_user',
-  password: process.env.DB_APP_PASSWORD || 'app_local',
-  database: process.env.DB_NAME || 'postgres',
-  host: process.env.DB_HOST || defaultHost,
-  port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : defaultPort,
-});
-
-function logConnectionError(error: Error) {
+export function logConnectionError(error: Error) {
   console.error(`Database connection lost: ${error.message}`);
 }
+
+export const pool = new Pool(poolConfig());
 
 pool.on('error', logConnectionError);
 
@@ -25,14 +25,23 @@ export type Identity = {
   businessId: string;
 };
 
+const requestPool = new AsyncLocalStorage<Pool>();
 const requestClient = new AsyncLocalStorage<PoolClient>();
 
+function currentPool(): Pool {
+  return requestPool.getStore() ?? pool;
+}
+
+export function withPool<T>(scoped: Pool, fn: () => Promise<T>): Promise<T> {
+  return requestPool.run(scoped, fn);
+}
+
 export function db(): Pick<Pool, 'query'> {
-  return requestClient.getStore() ?? pool;
+  return requestClient.getStore() ?? currentPool();
 }
 
 export async function withIdentity<T>(identity: Identity, fn: () => Promise<T>): Promise<T> {
-  const client = await pool.connect();
+  const client = await currentPool().connect();
   let lost: Error | undefined;
   const onLost = (error: Error) => {
     lost = error;

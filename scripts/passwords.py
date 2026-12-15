@@ -3,7 +3,7 @@ import hashlib
 import secrets
 
 SCHEME = "pbkdf2_sha256"
-ITERATIONS = 100_000
+ITERATIONS = 15_000
 SALT_BYTES = 16
 
 

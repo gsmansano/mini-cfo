@@ -1,5 +1,5 @@
 const SCHEME = 'pbkdf2_sha256';
-const ITERATIONS = 100_000;
+const ITERATIONS = 15_000;
 const SALT_BYTES = 16;
 const KEY_BITS = 256;
 
