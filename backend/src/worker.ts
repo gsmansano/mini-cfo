@@ -1,6 +1,8 @@
 import { Pool } from 'pg';
 import { app } from './app';
 import { logConnectionError, withPool } from './db/client';
+import { createError } from './utils/errors';
+import { sessionSecret } from './utils/session';
 
 type WorkerEnv = {
   HYPERDRIVE?: { connectionString: string };
@@ -17,8 +19,18 @@ export function connectionString(env: WorkerEnv): string {
   return value;
 }
 
+function notConfigured(error: unknown): Response {
+  console.error(error);
+  return Response.json(createError('INTERNAL_ERROR', 'Unexpected server error'), { status: 500 });
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: WorkerContext): Promise<Response> {
+    try {
+      sessionSecret();
+    } catch (error) {
+      return notConfigured(error);
+    }
     const pool = new Pool({ connectionString: connectionString(env), max: 2 });
     pool.on('error', logConnectionError);
     try {
