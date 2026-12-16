@@ -1,4 +1,4 @@
-import { toCents } from './entry_group';
+import { centsToDecimal, toCents } from './entry_group';
 
 export type Frequency = 'day' | 'week' | 'month' | 'year';
 
@@ -99,4 +99,21 @@ export function checkInstallments(installments: Installment[], totalCents: numbe
   }
   const sum = installments.reduce((total, installment) => total + toCents(installment.amount), 0);
   return sum === totalCents ? null : 'total_mismatch';
+}
+
+export type GuessTemplate = { items: { amount: string }[]; payments: { amount: string }[] };
+
+export function followPaidAmount<T extends GuessTemplate>(template: T, paidCents: number): T | null {
+  if (template.items.length !== 1 || template.payments.length !== 1 || paidCents <= 0) {
+    return null;
+  }
+  if (toCents(Number(template.items[0].amount)) === paidCents) {
+    return null;
+  }
+  const amount = centsToDecimal(paidCents);
+  return {
+    ...template,
+    items: [{ ...template.items[0], amount }],
+    payments: [{ ...template.payments[0], amount }],
+  };
 }

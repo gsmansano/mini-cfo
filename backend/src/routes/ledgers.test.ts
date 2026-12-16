@@ -33,6 +33,9 @@ vi.mock('../db/series', () => ({
   generateOccurrences: vi.fn(),
   setGeneratedThrough: vi.fn(),
   templateOccurrence: vi.fn(),
+  lockSeriesGuess: vi.fn(async () => null),
+  updateSeriesTemplate: vi.fn(),
+  rewriteOpenOccurrences: vi.fn(),
 }));
 
 import {

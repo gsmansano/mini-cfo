@@ -3,6 +3,9 @@ import { fetchEntryGroup, type EntryGroupView, type ExpenseType } from '../db/en
 import {
   generateOccurrences,
   insertSeries,
+  lockSeriesGuess,
+  rewriteOpenOccurrences,
+  updateSeriesTemplate,
   setGeneratedThrough,
   templateOccurrence,
   type OccurrencePlan,
@@ -15,6 +18,7 @@ import {
   checkInstallments,
   checkRecurrence,
   finiteOccurrences,
+  followPaidAmount,
   occurrencesBetween,
   recurringHorizon,
   type RecurrenceRule,
@@ -22,6 +26,7 @@ import {
 } from '../core/finance/schedule';
 import { canReviewEntries, determineInitialApprovalStatus } from '../core/finance/permissions';
 import { createError } from '../utils/errors';
+import { serverToday } from '../utils/today';
 import type { Failure } from '../utils/failure';
 import type { CreateEntryGroupInput, ScheduleInput } from './ledgers.schema';
 
@@ -168,4 +173,17 @@ export async function createScheduledEntry(
     throw new Error('Scheduled entry not readable after insert');
   }
   return first;
+}
+
+export async function followSeriesGuess(user: User, groupId: string, paidCents: number): Promise<void> {
+  const series = await lockSeriesGuess(user.businessId, groupId);
+  if (!series) {
+    return;
+  }
+  const template = followPaidAmount(series.template, paidCents);
+  if (!template) {
+    return;
+  }
+  await updateSeriesTemplate(user.businessId, series.id, user.userId, template, true);
+  await rewriteOpenOccurrences(user.businessId, series.id, user.userId, template, serverToday());
 }

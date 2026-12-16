@@ -139,7 +139,7 @@ export function scheduleKindHint(kind: SeriesKind): string {
     : 'Um valor total dividido em partes, cada uma na sua data.';
 }
 
-export const AMOUNT_VARIES_HINT = 'Cada vez fica com ≈ este valor até ser paga. Na hora de pagar, você coloca o valor certo.';
+export const AMOUNT_VARIES_HINT = 'Cada vez fica com ≈ este valor até ser paga. Na hora de pagar, você coloca o valor certo, e as próximas passam a usar esse valor.';
 
 export function isEstimate(entry: Pick<EntryGroupView, 'payment_date' | 'series'>): boolean {
   return entry.payment_date === null && entry.series?.amount_varies === true;

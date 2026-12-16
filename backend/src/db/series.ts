@@ -387,6 +387,28 @@ export async function removeOpenOccurrencesAfter(
   return targets.length;
 }
 
+export type GuessedSeries = { id: string; template: SeriesTemplate };
+
+export async function lockSeriesGuess(businessId: string, groupId: string): Promise<GuessedSeries | null> {
+  const result = await db().query<GuessedSeries>(
+    `SELECT s.id, s.template
+     FROM entry_series s
+     JOIN entry_series_occurrences o ON o.business_id = s.business_id AND o.series_id = s.id
+     WHERE o.business_id = $1 AND o.entry_group_id = $2
+       AND s.kind = 'recurring' AND s.amount_varies AND s.ended_on IS NULL AND s.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1
+         FROM entry_series_occurrences later
+         JOIN ledger_entries le ON le.business_id = later.business_id AND le.entry_group_id = later.entry_group_id
+         WHERE later.business_id = $1 AND later.series_id = s.id AND later.occurrence_index > o.occurrence_index
+           AND le.deleted_at IS NULL AND le.payment_date IS NOT NULL AND le.approval_status <> 'rejected'
+       )
+     FOR UPDATE OF s`,
+    [businessId, groupId]
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function markOccurrenceEdited(businessId: string, groupId: string): Promise<void> {
   await db().query(
     `UPDATE entry_series_occurrences SET edited = true

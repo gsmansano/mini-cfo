@@ -172,6 +172,55 @@ describe('bills whose amount changes', () => {
   });
 });
 
+describe('the guess follows the last amount paid', () => {
+  const payMonth = async (line: Line, amount: number) => {
+    const full = (await call(ids.ownerA, 'GET', '/ledgers?limit=100&order=oldest')).json.items.find(
+      (item: Line) => item.entry_group_id === line.entry_group_id
+    );
+    return call(ids.ownerA, 'PATCH', `/ledgers/${line.entry_group_id}`, {
+      description: 'Conta de luz',
+      entry_type: 'outflow',
+      competence_date: line.competence_date,
+      payment_date: today,
+      items: [{ id: full.items[0].id, category_id: ids.rentA, amount }],
+      payments: [{ payment_method: 'Pix', amount }],
+      updated_at: line.updated_at,
+    });
+  };
+
+  it('moves the next open months to the paid amount, unless a later month is already paid', async () => {
+    const created = await call(
+      ids.ownerA,
+      'POST',
+      '/ledgers',
+      rentBody({
+        description: 'Conta de luz',
+        items: [{ category_id: ids.rentA, amount: 300 }],
+        payments: [{ payment_method: 'Boleto', amount: 300 }],
+        schedule: { kind: 'recurring', frequency: 'month', interval: 1, count: 4, amount_varies: true },
+      })
+    );
+    expect(created.status).toBe(201);
+    const seriesId = created.json.series.id;
+
+    const [first] = await seriesLines(seriesId);
+    expect((await payMonth(first, 342.15)).status).toBe(200);
+    let lines = await seriesLines(seriesId);
+    expect(lines.map((line) => line.total)).toEqual(['342.15', '342.15', '342.15', '342.15']);
+    const summary = (await call(ids.ownerA, 'GET', '/series')).json.find((series: { id: string }) => series.id === seriesId);
+    expect(summary.total).toBe('342.15');
+    expect(summary.payments[0].payment_method).toBe('Boleto');
+
+    expect((await payMonth(lines[3], 410)).status).toBe(200);
+    lines = await seriesLines(seriesId);
+    expect(lines.map((line) => line.total)).toEqual(['342.15', '410.00', '410.00', '410.00']);
+
+    expect((await payMonth(lines[1], 280)).status).toBe(200);
+    lines = await seriesLines(seriesId);
+    expect(lines.map((line) => line.total)).toEqual(['342.15', '280.00', '410.00', '410.00']);
+  });
+});
+
 describe('recurring entries', () => {
   let seriesId = '';
 

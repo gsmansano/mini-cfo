@@ -17,11 +17,11 @@ import {
 import { determineInitialApprovalStatus, entryChangeAccess, isOwner } from '../core/finance/permissions';
 import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
-import { centsToDecimal, itemPaymentMethod, samePayments } from '../core/finance/entry_group';
+import { centsToDecimal, itemPaymentMethod, samePayments, sumCents } from '../core/finance/entry_group';
 import { storedFeeCents } from '../core/finance/card_fees';
 import { checkCategories, checkPaidMethod, checkTotals } from './entry_checks';
 import { checkPaymentCards, forRole, priceEntryPayments } from './card_checks';
-import { createScheduledEntry, scheduleFailure } from './scheduled_entries';
+import { createScheduledEntry, followSeriesGuess, scheduleFailure } from './scheduled_entries';
 import { lockPendingPlan, markOccurrenceEdited } from '../db/series';
 import { serverToday } from '../utils/today';
 import { validateBody, validateQuery } from '../middleware/validate';
@@ -333,6 +333,9 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
   });
   if (isOwner(user.role)) {
     await markOccurrenceEdited(user.businessId, check.target.groupId);
+    if (input.payment_date) {
+      await followSeriesGuess(user, check.target.groupId, sumCents(input.items));
+    }
   }
   return respondWithGroup(c, check.target);
 });
