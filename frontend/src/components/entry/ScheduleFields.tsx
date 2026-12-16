@@ -18,6 +18,7 @@ import {
   INSTALLMENT_UNIT_OPTIONS,
   installmentStepChoice,
   RECURRING_STEP_OPTIONS,
+  scheduleKindHint,
   recurringStepChoice,
   installmentsDifference,
   installmentsMessage,
@@ -86,10 +87,11 @@ export function ScheduleFields({
 
       {allowRecurring && (
         <div className={TOKENS.schedule.kinds}>
-          {kindButton('installments', 'Em várias datas')}
           {kindButton('recurring', 'Repete')}
+          {kindButton('installments', 'Em várias datas')}
         </div>
       )}
+      {allowRecurring && <p className={TOKENS.schedule.hint}>{scheduleKindHint(state.kind)}</p>}
 
       {errors.shape && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>

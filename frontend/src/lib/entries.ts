@@ -14,6 +14,9 @@ export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
   exceptional: 'Excepcional',
 };
 
+export const EXPENSE_TYPE_HINT =
+  'Fixa: para manter o negócio aberto, mesmo sem clientes (aluguel, luz, internet). Variável: cresce com o movimento. Excepcional: fora do comum.';
+
 export interface EntryItemView {
   id: string;
   category_id: string;

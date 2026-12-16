@@ -6,7 +6,7 @@ import { Input } from '@/design-system/Input';
 import { SearchSelect } from '@/design-system/SearchSelect';
 import { Select, type SelectGroup } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES, type ExpenseType } from '@/lib/entries';
+import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABELS, EXPENSE_TYPES, type ExpenseType } from '@/lib/entries';
 import { MAX_ITEM_LINES, type EntryFormErrors, type ItemLine } from '@/lib/entryForm';
 import { formatCents, parseMoneyInput, type EntryType } from '@/lib/format';
 
@@ -18,6 +18,7 @@ interface ItemLinesProps {
   categoryPlaceholder: string;
   disabled: boolean;
   categoriesDisabled: boolean;
+  amountLabel?: string;
   onChange: (key: string, changes: Partial<ItemLine>) => void;
   onAdd: () => void;
   onRemove: (key: string) => void;
@@ -51,6 +52,7 @@ export function ItemLines({
   onChange,
   onAdd,
   onRemove,
+  amountLabel = 'Valor (R$)',
 }: ItemLinesProps) {
   const several = items.length > 1;
   const total = several ? itemsTotal(items) : null;
@@ -87,7 +89,7 @@ export function ItemLines({
               />
             </Field>
           )}
-          <Field label="Valor (R$)" error={errors?.[item.key]?.amount} required>
+          <Field label={amountLabel} error={errors?.[item.key]?.amount} required>
             <Input
               type="text"
               inputMode="decimal"
@@ -125,6 +127,7 @@ export function ItemLines({
         </Button>
         {several && <span className={TOKENS.entry.lineTotal}>Total: {total ?? '—'}</span>}
       </div>
+      {typed && <p className={TOKENS.forms.hint}>{EXPENSE_TYPE_HINT}</p>}
     </fieldset>
   );
 }

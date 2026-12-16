@@ -125,6 +125,18 @@ export function emptySchedule(kind: SeriesKind = 'installments'): ScheduleState 
   };
 }
 
+export function itemAmountLabel(schedule: ScheduleState | null): string {
+  if (schedule?.kind === 'recurring') return 'Valor de cada vez (R$)';
+  if (schedule?.kind === 'installments') return 'Valor total (R$)';
+  return 'Valor (R$)';
+}
+
+export function scheduleKindHint(kind: SeriesKind): string {
+  return kind === 'recurring'
+    ? 'Uma conta que volta sempre, como internet ou aluguel. Digite acima o valor de uma vez, não o total do ano.'
+    : 'Um valor total dividido em partes, cada uma na sua data.';
+}
+
 export function scheduleToggleLabel(entryType: EntryType, allowRecurring = true): string {
   const paid = entryType === 'inflow' ? 'recebido' : 'pago';
   return allowRecurring ? `Repete ou é ${paid} em várias datas?` : `${entryType === 'inflow' ? 'Recebido' : 'Pago'} em várias datas?`;
