@@ -9,7 +9,7 @@ Staff enter every transaction in seconds without breaking anything, the owner ap
 
 **MVP:** five screens (quick entry, review, ledger, calendar, dashboard), approval flow, preset dashboard, validated entry, tenant isolation enforced by the API and by Postgres row-level security, and a lean login (username and password, step 16a). It is the smallest app the clinic can use daily. **Handover** (hosting, backups, the clinic's history) follows right after.
 
-**Status (2026-12-06):** every step up to 16 is merged to `main`; 16a (lean login) is done (PR #5); next: Stage F, handover (steps 18 to 23, then the dry run 17 on the live app, then 24).
+**Status (2026-12-16):** every step up to 16a is merged to `main` (PR #5). Stage F has started: step 18 is in progress on `feat/handover-deploy` (Worker entry, static web export, PBKDF2 at 15,000 rounds for new passwords; not yet run against a real Worker or Supabase). Repeating-bill polish from the clinic owner's demo (BACKLOG BILL-01) was done first, on the same branch. Next: finish 18, then 19 to 23, the dry run 17 on the live app, then 24.
 
 **Rules of the road**
 - Work on the next step only. Anything else goes to `BACKLOG.md`, not into the branch.
