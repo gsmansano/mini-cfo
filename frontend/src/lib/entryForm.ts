@@ -11,6 +11,8 @@ import {
   type EntryType,
 } from './format';
 import {
+  BILL_ONLY_METHOD,
+  BILL_PAID_MESSAGE,
   cardKindOf,
   CREDIT_METHOD,
   DEBIT_METHOD,
@@ -267,6 +269,7 @@ export function validateEntryForm(
   const payments = state.payments.map((line) => {
     const lineErrors: { amount?: string; method?: string } = {};
     if (!paymentMethods.includes(line.method)) lineErrors.method = 'Escolha a forma de pagamento.';
+    else if (line.method === BILL_ONLY_METHOD && paymentDateOf(state) !== null) lineErrors.method = BILL_PAID_MESSAGE;
     let cents: number | null = itemsCents;
     if (split) {
       cents = parseMoneyInput(line.amount);

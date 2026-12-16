@@ -112,6 +112,10 @@ export const PAYMENT_METHODS = [
 
 export const DEFAULT_PAYMENT_METHOD = PAYMENT_METHODS[0];
 
+export const BILL_ONLY_METHOD = 'Boleto';
+
+export const BILL_PAID_MESSAGE = 'Boleto é como a conta chega. Já pagou? Escolha como (Pix, dinheiro...). Ainda não? Deixe em aberto.';
+
 export const DEBIT_METHOD = 'Cartão de débito';
 export const CREDIT_METHOD = 'Cartão de crédito';
 

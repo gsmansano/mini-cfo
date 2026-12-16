@@ -19,7 +19,7 @@ import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { centsToDecimal, itemPaymentMethod, samePayments } from '../core/finance/entry_group';
 import { storedFeeCents } from '../core/finance/card_fees';
-import { checkCategories, checkTotals } from './entry_checks';
+import { checkCategories, checkPaidMethod, checkTotals } from './entry_checks';
 import { checkPaymentCards, forRole, priceEntryPayments } from './card_checks';
 import { createScheduledEntry, scheduleFailure } from './scheduled_entries';
 import { lockPendingPlan, markOccurrenceEdited } from '../db/series';
@@ -164,7 +164,7 @@ ledgersRoute.post('/', validateBody(createEntryGroupSchema), async (c) => {
   const user = c.get('user');
   const input = c.get('validatedBody') as CreateEntryGroupInput;
 
-  const totals = checkTotals(input);
+  const totals = checkTotals(input) ?? checkPaidMethod(input.payment_date, input.payments);
   if (totals) {
     return fail(c, totals);
   }
@@ -247,6 +247,11 @@ ledgersRoute.patch('/:id/payment', validateBody(entryPaymentDateSchema), async (
     return fail(c, check.failure);
   }
 
+  const paidMethod = checkPaidMethod(input.payment_date, check.locked.payments);
+  if (paidMethod) {
+    return fail(c, paidMethod);
+  }
+
   await setEntryGroupPaymentDate(check.target, input.payment_date);
   return respondWithGroup(c, check.target);
 });
@@ -255,7 +260,7 @@ ledgersRoute.patch('/:id', validateBody(updateEntryGroupSchema), async (c) => {
   const user = c.get('user');
   const input = c.get('validatedBody') as UpdateEntryGroupInput;
 
-  const totals = checkTotals(input);
+  const totals = checkTotals(input) ?? checkPaidMethod(input.payment_date, input.payments);
   if (totals) {
     return fail(c, totals);
   }

@@ -1,6 +1,7 @@
 import { fetchActiveCategories } from '../db/entry_groups';
 import {
   centsToDecimal,
+  paidAsBill,
   paymentsMatchItems,
   resolveExpenseTypes,
   sumCents,
@@ -65,6 +66,19 @@ export function checkTotals(input: { items: { amount: number }[]; payments: { pa
       field: 'payments',
       items_total: centsToDecimal(sumCents(input.items)),
       payments_total: centsToDecimal(sumCents(input.payments)),
+    }),
+  };
+}
+
+export function checkPaidMethod(paymentDate: string | null | undefined, payments: { payment_method: string }[]): Failure | null {
+  if (!paidAsBill(paymentDate, payments)) {
+    return null;
+  }
+  return {
+    status: 400,
+    body: createError('VALIDATION_ERROR', 'A paid entry needs the method it was paid with, not Boleto', {
+      field: 'payments',
+      reason: 'boleto_paid',
     }),
   };
 }
