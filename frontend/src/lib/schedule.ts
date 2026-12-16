@@ -28,6 +28,7 @@ export interface ScheduleState {
   ends: RecurringEnd;
   endDate: string;
   endCount: string;
+  amountVaries: boolean;
 }
 
 export interface ScheduleErrors {
@@ -122,11 +123,12 @@ export function emptySchedule(kind: SeriesKind = 'installments'): ScheduleState 
     ends: 'never',
     endDate: '',
     endCount: '',
+    amountVaries: false,
   };
 }
 
 export function itemAmountLabel(schedule: ScheduleState | null): string {
-  if (schedule?.kind === 'recurring') return 'Valor de cada vez (R$)';
+  if (schedule?.kind === 'recurring') return schedule.amountVaries ? 'Valor aproximado de cada vez (R$)' : 'Valor de cada vez (R$)';
   if (schedule?.kind === 'installments') return 'Valor total (R$)';
   return 'Valor (R$)';
 }
@@ -135,6 +137,16 @@ export function scheduleKindHint(kind: SeriesKind): string {
   return kind === 'recurring'
     ? 'Uma conta que volta sempre, como internet ou aluguel. Digite acima o valor de uma vez, não o total do ano.'
     : 'Um valor total dividido em partes, cada uma na sua data.';
+}
+
+export const AMOUNT_VARIES_HINT = 'Cada vez fica com ≈ este valor até ser paga. Na hora de pagar, você coloca o valor certo.';
+
+export function isEstimate(entry: Pick<EntryGroupView, 'payment_date' | 'series'>): boolean {
+  return entry.payment_date === null && entry.series?.amount_varies === true;
+}
+
+export function withEstimate(text: string, estimate: boolean): string {
+  return estimate ? `≈ ${text}` : text;
 }
 
 export function scheduleToggleLabel(entryType: EntryType, allowRecurring = true): string {
@@ -248,7 +260,8 @@ function validateRecurring(state: ScheduleState, context: ScheduleContext): Sche
     else end = { count };
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
-  return { ok: true, schedule: { kind: 'recurring', frequency: state.frequency, interval: interval as number, ...end } };
+  const varies = state.amountVaries ? { amount_varies: true } : {};
+  return { ok: true, schedule: { kind: 'recurring', frequency: state.frequency, interval: interval as number, ...end, ...varies } };
 }
 
 export function validateSchedule(state: ScheduleState, context: ScheduleContext): ScheduleResult {
@@ -284,6 +297,7 @@ export interface SeriesView {
   end_date: string | null;
   count: number | null;
   ended_on: string | null;
+  amount_varies?: boolean;
   paid_count: number;
   open_count: number;
   next_open_date: string | null;

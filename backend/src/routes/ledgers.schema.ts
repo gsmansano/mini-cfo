@@ -54,6 +54,7 @@ const recurringScheduleSchema = z.strictObject({
   interval: z.number().int().min(1).max(MAX_SCHEDULE_INTERVAL),
   end_date: z.iso.date().optional(),
   count: z.number().int().min(1).max(MAX_SCHEDULE_OCCURRENCES).optional(),
+  amount_varies: z.boolean().optional(),
 });
 
 const installmentsScheduleSchema = z.strictObject({

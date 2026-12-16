@@ -46,6 +46,7 @@ export interface EntrySeriesTag {
   kind: SeriesKind;
   index: number;
   count: number | null;
+  amount_varies?: boolean;
 }
 
 export interface EntryGroupView {
@@ -87,7 +88,7 @@ export interface EntryPaymentPayload {
 export type Frequency = 'day' | 'week' | 'month' | 'year';
 
 export type SchedulePayload =
-  | { kind: 'recurring'; frequency: Frequency; interval: number; end_date?: string; count?: number }
+  | { kind: 'recurring'; frequency: Frequency; interval: number; end_date?: string; count?: number; amount_varies?: boolean }
   | { kind: 'installments'; installments: { date: string; amount: number }[] };
 
 export interface EntryPayload {

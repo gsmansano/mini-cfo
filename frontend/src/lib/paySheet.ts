@@ -1,6 +1,7 @@
 import { BILL_ONLY_METHOD, BILL_PAID_MESSAGE, type EntryGroupView, type EntryPaymentPayload, type EntryPayload, type EntryPaymentView } from './entries';
 import { paymentMethodsFor } from './entryForm';
 import { centsToAmount, formatCentsInput, isValidISODate, parseMoneyInput, toCents } from './format';
+import { isEstimate } from './schedule';
 
 export interface PaySheetState {
   date: string;
@@ -20,7 +21,7 @@ export type PayResult = { ok: true; plan: PayPlan } | { ok: false; errors: PaySh
 
 type PayableEntry = Pick<
   EntryGroupView,
-  'description' | 'entry_type' | 'competence_date' | 'total' | 'items' | 'payments'
+  'description' | 'entry_type' | 'competence_date' | 'total' | 'items' | 'payments' | 'payment_date' | 'series'
 >;
 
 export function canChangeOnPay(entry: Pick<EntryGroupView, 'items' | 'payments'>): boolean {
@@ -35,7 +36,7 @@ export function paySheetStart(entry: PayableEntry, today: string): PaySheetState
   const method = entry.payments.length === 1 ? entry.payments[0].payment_method : '';
   return {
     date: today,
-    amount: formatCentsInput(toCents(entry.total) ?? 0),
+    amount: isEstimate(entry) ? '' : formatCentsInput(toCents(entry.total) ?? 0),
     method: method === BILL_ONLY_METHOD ? '' : method,
   };
 }
@@ -48,6 +49,10 @@ function keptPayment(line: EntryPaymentView, cents: number): EntryPaymentPayload
     ...(line.card_fee_table_id ? { card_fee_table_id: line.card_fee_table_id } : {}),
     ...(line.saved_card_id ? { saved_card_id: line.saved_card_id } : {}),
   };
+}
+
+export function estimatePlaceholder(entry: PayableEntry): string | undefined {
+  return isEstimate(entry) ? `≈ ${formatCentsInput(toCents(entry.total) ?? 0)}` : undefined;
 }
 
 export function planPayment(entry: PayableEntry, state: PaySheetState): PayResult {

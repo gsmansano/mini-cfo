@@ -145,6 +145,7 @@ export async function createScheduledEntry(
     startDate: input.competence_date,
     rule,
     occurrenceCount: schedule.kind === 'installments' ? plans.length : null,
+    amountVaries: schedule.kind === 'recurring' && schedule.amount_varies === true,
   });
   const created = await generateOccurrences(
     {

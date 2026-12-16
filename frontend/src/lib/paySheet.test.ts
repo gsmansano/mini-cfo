@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canChangeOnPay, paidAmountOf, payMethods, paySheetStart, planPayment } from './paySheet';
+import { canChangeOnPay, estimatePlaceholder, paidAmountOf, payMethods, paySheetStart, planPayment } from './paySheet';
 import type { EntryGroupView } from './entries';
 
 const bill = {
@@ -18,6 +18,19 @@ describe('pay sheet', () => {
   it('starts on today with the amount, and asks how a boleto was paid', () => {
     expect(paySheetStart(bill, '2026-12-16')).toEqual({ date: '2026-12-16', amount: '150,00', method: '' });
     expect(paySheetStart(withPayment({ payment_method: 'Pix' }), '2026-12-16').method).toBe('Pix');
+  });
+
+  it('asks for the real amount of a bill whose amount changes, showing the guess', () => {
+    const water = {
+      ...withPayment({ payment_method: 'Pix' }),
+      payment_date: null,
+      series: { id: 's1', kind: 'recurring', index: 2, count: null, amount_varies: true },
+    } as EntryGroupView;
+    expect(paySheetStart(water, '2026-12-16').amount).toBe('');
+    expect(estimatePlaceholder(water)).toBe('≈ 150,00');
+    expect(estimatePlaceholder(withPayment({ payment_method: 'Pix' }))).toBeUndefined();
+    expect(planPayment(water, { date: '2026-12-16', amount: '', method: 'Pix' })).toMatchObject({ ok: false, errors: { amount: expect.any(String) } });
+    expect(planPayment(water, { date: '2026-12-16', amount: '150,00', method: 'Pix' })).toMatchObject({ ok: true, plan: { kind: 'date' } });
   });
 
   it('never offers Boleto as the way it was paid', () => {

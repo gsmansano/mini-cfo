@@ -13,6 +13,7 @@ import { formatDate, formatSignedMoney } from '@/lib/format';
 import type { FeeChange } from '@/lib/entryErrors';
 import type { PayPlan } from '@/lib/paySheet';
 import { PaySheet } from '@/components/ledger/PaySheet';
+import { isEstimate, withEstimate } from '@/lib/schedule';
 import { auditTrail, type AuditedEntryView } from '@/lib/ledger';
 
 interface LedgerItemProps {
@@ -95,7 +96,7 @@ export function LedgerItem({
           )}
         </span>
         <span className={`${entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow} ${struck}`}>
-          {formatSignedMoney(entry.total, entry.entry_type)}
+          {withEstimate(formatSignedMoney(entry.total, entry.entry_type), isEstimate(entry))}
         </span>
         {isDeleted ? (
           <span aria-hidden="true" className={TOKENS.menu.placeholder} />

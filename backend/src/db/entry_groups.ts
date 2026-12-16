@@ -34,6 +34,7 @@ export type EntryGroupSeries = {
   kind: 'recurring' | 'installments';
   index: number;
   count: number | null;
+  amount_varies: boolean;
 };
 
 export type EntryGroupView = {
@@ -136,7 +137,7 @@ group_payments AS (
 group_view AS (
   SELECT g.*, coalesce(gp.payments, '[]'::jsonb) AS payments,
     CASE WHEN es.id IS NULL THEN NULL ELSE jsonb_build_object(
-      'id', es.id, 'kind', es.kind, 'index', eo.occurrence_index,
+      'id', es.id, 'kind', es.kind, 'index', eo.occurrence_index, 'amount_varies', es.amount_varies,
       'count', CASE WHEN es.kind = 'installments' THEN es.occurrence_count END
     ) END AS series
   FROM groups g

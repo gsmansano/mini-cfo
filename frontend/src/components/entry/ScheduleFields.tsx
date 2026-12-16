@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountVariesToggle } from '@/components/entry/AmountVariesToggle';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { DateInput } from '@/design-system/DateInput';
@@ -255,6 +256,7 @@ export function ScheduleFields({
               </Field>
             )}
           </div>
+          <AmountVariesToggle value={state.amountVaries} disabled={disabled} onChange={(amountVaries) => set({ amountVaries })} />
           <p className={TOKENS.schedule.hint}>
             Cada vez vira um lançamento em aberto na sua data, a partir da data acima; a primeira segue a opção de {paidWord}.
             {state.ends === 'never' ? ' Mostramos os próximos 12 meses e completamos com o tempo.' : ''}

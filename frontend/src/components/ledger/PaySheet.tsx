@@ -13,6 +13,7 @@ import { paymentDateLabel } from '@/lib/entryForm';
 import { todayISO } from '@/lib/format';
 import {
   canChangeOnPay,
+  estimatePlaceholder,
   payMethods,
   paySheetStart,
   planPayment,
@@ -35,6 +36,7 @@ export function PaySheet({ entry, className, onPay, onClose }: PaySheetProps) {
   const [saving, setSaving] = useState(false);
   const full = canChangeOnPay(entry);
   const received = entry.entry_type === 'inflow';
+  const estimate = estimatePlaceholder(entry);
   const methodOptions = payMethods(entry).map((method) => ({ value: method, label: method }));
   const set = (patch: Partial<PaySheetState>) => {
     setState((current) => ({ ...current, ...patch }));
@@ -71,12 +73,13 @@ export function PaySheet({ entry, className, onPay, onClose }: PaySheetProps) {
         </Field>
         {full && (
           <>
-            <Field label={received ? 'Valor recebido (R$)' : 'Valor pago (R$)'} error={errors.amount} required>
+            <Field label={estimate ? 'Valor certo (R$)' : received ? 'Valor recebido (R$)' : 'Valor pago (R$)'} error={errors.amount} required>
               <Input
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
                 value={state.amount}
+                placeholder={estimate}
                 onChange={(event) => set({ amount: event.target.value })}
                 disabled={saving}
               />
