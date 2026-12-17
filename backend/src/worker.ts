@@ -1,8 +1,10 @@
 import { Pool } from 'pg';
 import { app } from './app';
 import { logConnectionError, withPool } from './db/client';
+import { keepAliveConfig, runKeepAlive } from './jobs/keep_alive';
 import { createError } from './utils/errors';
 import { sessionSecret } from './utils/session';
+import { serverToday } from './utils/today';
 
 type WorkerEnv = {
   HYPERDRIVE?: { connectionString: string };
@@ -33,6 +35,23 @@ function notConfigured(error: unknown): Response {
   return Response.json(createError('INTERNAL_ERROR', 'Unexpected server error'), { status: 500 });
 }
 
+function openPool(env: WorkerEnv): Pool {
+  const pool = new Pool({ connectionString: connectionString(env), max: 2 });
+  pool.on('error', logConnectionError);
+  return pool;
+}
+
+export async function keepAlive(env: WorkerEnv): Promise<void> {
+  const config = keepAliveConfig();
+  const pool = openPool(env);
+  try {
+    const entry = await withPool(pool, () => runKeepAlive(config, serverToday()));
+    console.log(`Keep-alive entry written for ${entry.competence_date}`);
+  } finally {
+    await pool.end();
+  }
+}
+
 function notFound(): Response {
   return Response.json(createError('NOT_FOUND', 'Route not found'), { status: 404 });
 }
@@ -49,12 +68,15 @@ export default {
       return notConfigured(error);
     }
     url.pathname = path;
-    const pool = new Pool({ connectionString: connectionString(env), max: 2 });
-    pool.on('error', logConnectionError);
+    const pool = openPool(env);
     try {
       return await withPool(pool, async () => app.fetch(new Request(url, request), env));
     } finally {
       ctx.waitUntil(pool.end());
     }
+  },
+
+  async scheduled(_controller: unknown, env: WorkerEnv): Promise<void> {
+    await keepAlive(env);
   },
 };

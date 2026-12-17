@@ -101,10 +101,21 @@ def reset_password(cursor, args):
     print(f"Password reset for {username}; their open sessions are logged out")
 
 
+def set_demo(cursor, args):
+    cursor.execute(
+        "UPDATE businesses SET is_demo = %s WHERE id = %s RETURNING name",
+        (not args.off, args.business),
+    )
+    row = cursor.fetchone()
+    if row is None:
+        fail("no business with that id")
+    print(f"{row[0]} is {'no longer ' if args.off else ''}a demo business")
+
+
 def list_logins(cursor, args):
     cursor.execute(
         """
-        SELECT b.name, b.is_demo, m.role, u.full_name, c.username
+        SELECT b.name, b.is_demo, m.role, u.full_name, c.username, b.id::text, u.id::text
         FROM memberships m
         JOIN businesses b ON b.id = m.business_id
         JOIN users u ON u.id = m.user_id
@@ -114,9 +125,10 @@ def list_logins(cursor, args):
         """,
         (args.business, args.business),
     )
-    for name, is_demo, role, full_name, username in cursor.fetchall():
+    for name, is_demo, role, full_name, username, business_id, user_id in cursor.fetchall():
         demo = " (demo)" if is_demo else ""
-        print(f"{name}{demo} | {role} | {full_name} | {username or '(no login)'}")
+        ids = f" | business {business_id} | user {user_id}" if args.ids else ""
+        print(f"{name}{demo} | {role} | {full_name} | {username or '(no login)'}{ids}")
 
 
 def parser():
@@ -144,7 +156,13 @@ def parser():
 
     logins = commands.add_parser("list", help="list members and their usernames")
     logins.add_argument("--business", help="business id; all businesses when left out")
+    logins.add_argument("--ids", action="store_true", help="also print the business and user ids")
     logins.set_defaults(run=list_logins)
+
+    demo = commands.add_parser("set-demo", help="mark a business as a demo business (or undo it with --off)")
+    demo.add_argument("--business", required=True, help="business id")
+    demo.add_argument("--off", action="store_true")
+    demo.set_defaults(run=set_demo)
     return root
 
 

@@ -37,6 +37,23 @@ API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `
 
 Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`.
 
+## 🛟 Backups and keep-alive (live database)
+
+Free Supabase projects pause after a week without database activity and have no backups, so two safety nets run outside the app:
+
+- **Daily keep-alive (Cloudflare cron, 12:00 UTC):** the Worker adds one R$ 1,00 paid sale, "Venda automática diária" in the category "Teste automático" (`source = 'keepalive'`), to the developer's demo business. It refuses any business that is not a demo business, and any user who is not its owner. It reads the Worker secrets `KEEPALIVE_BUSINESS_ID` and `KEEPALIVE_USER_ID`; get the ids with `manage_users.py list --ids` (with `DB_*` pointing at Supabase) and set them from `backend/` with `npx wrangler secret put KEEPALIVE_BUSINESS_ID` (and `KEEPALIVE_USER_ID`). Past runs show under the Worker's "Cron events" in the Cloudflare dashboard.
+- **Encrypted backup on the developer's PC (WSL):** `scripts/backup_db.sh` runs `pg_dump` 17 on the `public`, `app` and `supabase_migrations` schemas, encrypts the dump to a GPG public key and keeps the newest 30 in `~/ellie-backups` (log in `backup.log`). Copy that folder off the PC now and then (BACKLOG BKP-01).
+
+One-time setup on the PC, nothing of it in the repo:
+
+1. `pg_dump` 17: `sudo apt install -y postgresql-common && sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh`, then `sudo apt install -y postgresql-client-17`.
+2. A key pair: `gpg --quick-gen-key "Ellie backups" default default never`. Keep a copy of the private key off the PC (`gpg --export-secret-keys --armor "Ellie backups"`), or no backup can be opened.
+3. The connection, as the `postgres` admin through Supabase's session pooler: `~/.pg_service.conf` with a `[ellie-prod]` section (`host`, `port=5432`, `dbname=postgres`, `user=postgres.<project-ref>`, `sslmode=require`) and the password in `~/.pgpass` (`chmod 600`).
+4. Try it: `BACKUP_GPG_RECIPIENT="Ellie backups" scripts/backup_db.sh`.
+5. Windows Task Scheduler, triggered at log on and daily, action `wsl.exe -d <distro> -e bash -lc 'BACKUP_GPG_RECIPIENT="Ellie backups" ~/projects/personal-cfo/scripts/backup_db.sh'`.
+
+Check a backup with `scripts/restore_test.sh ~/ellie-backups/<file>.dump.gpg`: it decrypts the file (asks for the key's passphrase), restores it into a throwaway Postgres 17 container and prints the rows per table; the container is removed afterwards.
+
 ## 📂 Status
 
 The full plan is `.docs/ROADMAP.md`; built vs. planned per rule is in `.docs/ARCHITECTURE.md` (`[built]` / `[target]`).

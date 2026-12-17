@@ -54,6 +54,8 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - DEV-08 | later | Local Docker runs Postgres 15 while Supabase and CI run 17 (2026-12-17); move the `db` image to 17. Ask first: `docker-compose.yml` | Code
 - TZ-01 | later | `routes/business.ts` shows a business's creation day as the UTC date; use the business time zone like `serverToday` | Code
 - DEP-01 | later | The Cloudflare deploy token carries more Workers permissions than the deploy needs; trim it to Workers Scripts Edit, Account Settings Read, User Details Read and Memberships Read | Owner
+- BKP-01 | next | Reminder: backups live only in `~/ellie-backups` on the developer's PC (owner's choice, 2026-12-17). Copy the folder off the PC now and then (USB drive or a cloud folder; the files are encrypted), and keep a copy of the GPG private key apart from the backups. Revisit with a synced folder or Supabase Pro when a business pays | Owner
+- KEEP-01 | later | The daily keep-alive adds about 365 fake R$ 1,00 sales a year to the demo business ("Teste automático", `source = 'keepalive'`); add a cleanup (e.g. a `manage_users.py` or demo-clear option that soft-deletes old ones) if they clutter the demo's numbers | Code
 
 ## DONE
 - 2026-12-17 HND-01 Supabase's `postgres` role has `BYPASSRLS` (not superuser), so `manage_users.py` and repairs work with RLS forced; checked on the live project, and a test login was created with the script.
