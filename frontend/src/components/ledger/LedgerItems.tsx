@@ -3,6 +3,8 @@ import { LedgerItem } from '@/components/ledger/LedgerItem';
 import { TOKENS } from '@/design-system/tokens';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import type { AuditedEntryView } from '@/lib/ledger';
+import type { FeeChange } from '@/lib/entryErrors';
+import type { PayPlan } from '@/lib/paySheet';
 
 interface LedgerItemsProps {
   items: AuditedEntryView[];
@@ -15,7 +17,7 @@ interface LedgerItemsProps {
   onCancelEdit: () => void;
   onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
   onDelete: (entry: AuditedEntryView) => Promise<void>;
-  onMarkPaid: (entry: AuditedEntryView, paymentDate: string) => Promise<void>;
+  onMarkPaid: (entry: AuditedEntryView, plan: PayPlan) => Promise<FeeChange | null>;
 }
 
 export function LedgerItems({ items, editingId, onEdit, ...shared }: LedgerItemsProps) {

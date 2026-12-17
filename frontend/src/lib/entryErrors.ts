@@ -1,4 +1,5 @@
 import { ApiError } from './api';
+import { BILL_PAID_MESSAGE } from './entries';
 import { describeError } from './errors';
 import { formatMoney } from './format';
 
@@ -59,7 +60,9 @@ export function entryFormErrorOf(error: unknown): EntryFormError {
     if (details.field === 'payments') {
       return {
         kind: 'payments',
-        message: details.reason
+        message: details.reason === 'boleto_paid'
+          ? BILL_PAID_MESSAGE
+          : details.reason
           ? 'Um cartão ou uma tabela da maquininha não está mais disponível. Escolha de novo.'
           : 'Os pagamentos precisam somar o total dos itens.',
       };

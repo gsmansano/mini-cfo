@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useState } from 'react';
-import { isStaleEntry } from '@/lib/entryErrors';
+import { entryFormErrorOf, feeChangeOf, isStaleEntry, type FeeChange } from '@/lib/entryErrors';
 import type { EntryGroupView, EntryPayload } from '@/lib/entries';
 import { describeError } from '@/lib/errors';
 import { formatDate, formatSignedMoney } from '@/lib/format';
 import type { AuditedEntryView } from '@/lib/ledger';
+import { paidAmountOf, paidDateOf, type PayPlan } from '@/lib/paySheet';
 
 export type Notice = { kind: 'success' | 'error'; text: string };
 
@@ -60,19 +61,27 @@ export function useLedgerActions({ updateEntry, deleteEntry, markPaid }: LedgerM
   );
 
   const handleMarkPaid = useCallback(
-    async (entry: AuditedEntryView, paymentDate: string) => {
+    async (entry: AuditedEntryView, plan: PayPlan): Promise<FeeChange | null> => {
       setNotice(null);
       try {
-        await markPaid(entry, paymentDate);
+        if (plan.kind === 'date') await markPaid(entry, plan.paymentDate);
+        else await updateEntry(entry, plan.payload);
         const verb = entry.entry_type === 'inflow' ? 'Recebido' : 'Pago';
-        setNotice({ kind: 'success', text: `${verb} em ${formatDate(paymentDate)}: ${formatSignedMoney(entry.total, entry.entry_type)} · ${entry.description}.` });
+        const amount = formatSignedMoney(paidAmountOf(entry, plan), entry.entry_type);
+        setNotice({ kind: 'success', text: `${verb} em ${formatDate(paidDateOf(plan))}: ${amount} · ${entry.description}.` });
+        return null;
       } catch (cause) {
-        setNotice({ kind: 'error', text: isStaleEntry(cause) ? STALE_ENTRY : describeError(cause) });
+        const change = feeChangeOf(cause);
+        if (change) return change;
+        const failure = entryFormErrorOf(cause);
+        const text = failure.kind === 'fee_change' ? describeError(cause) : failure.message;
+        setNotice({ kind: 'error', text: isStaleEntry(cause) ? STALE_ENTRY : text });
+        return null;
       } finally {
         await afterChange();
       }
     },
-    [markPaid, afterChange],
+    [markPaid, updateEntry, afterChange],
   );
 
   return { notice, setNotice, editingId, setEditingId, handleUpdate, handleDelete, handleMarkPaid };

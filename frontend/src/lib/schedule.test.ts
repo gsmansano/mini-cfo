@@ -11,6 +11,9 @@ import {
   planVersion,
   installmentsDifference,
   installmentsMessage,
+  isEstimate,
+  itemAmountLabel,
+  withEstimate,
   ruleLabel,
   seriesTagLabel,
   splitInstallments,
@@ -204,5 +207,27 @@ describe('repeat choices', () => {
     expect(recurringStepChoice(yearly)).toBe('year');
     const custom = { ...yearly, ...chooseRecurringStep('custom', yearly) };
     expect(custom).toMatchObject({ intervalCustom: true, interval: '2', frequency: 'year' });
+  });
+});
+
+describe('bills whose amount changes', () => {
+  it('sends the flag only when the amount changes, and labels the amount as a guess', () => {
+    const recurring = emptySchedule('recurring');
+    expect(validateSchedule(recurring, context)).toEqual({ ok: true, schedule: { kind: 'recurring', frequency: 'month', interval: 1 } });
+    const varies = { ...recurring, amountVaries: true };
+    expect(validateSchedule(varies, context)).toEqual({
+      ok: true,
+      schedule: { kind: 'recurring', frequency: 'month', interval: 1, amount_varies: true },
+    });
+    expect(itemAmountLabel(varies)).toBe('Valor aproximado de cada vez (R$)');
+    expect(itemAmountLabel(recurring)).toBe('Valor de cada vez (R$)');
+  });
+
+  it('marks only open entries of such a bill as a guess', () => {
+    const tag = { id: 's', kind: 'recurring' as const, index: 1, count: null, amount_varies: true };
+    expect(isEstimate({ payment_date: null, series: tag })).toBe(true);
+    expect(isEstimate({ payment_date: '2026-12-10', series: tag })).toBe(false);
+    expect(isEstimate({ payment_date: null, series: { ...tag, amount_varies: false } })).toBe(false);
+    expect(withEstimate('-R$ 150,00', true)).toBe('≈ -R$ 150,00');
   });
 });

@@ -50,6 +50,7 @@ export type SeriesRow = {
   occurrence_count: number | null;
   generated_through: string | null;
   ended_on: string | null;
+  amount_varies: boolean;
   created_by_user_id: string;
   updated_at: Date;
 };
@@ -72,7 +73,7 @@ export type OccurrencePlan = {
 const SERIES_COLUMNS = `
   s.id, s.kind, s.template, s.frequency, s.interval_count, s.start_date::text AS start_date,
   s.end_date::text AS end_date, s.occurrence_count, s.generated_through::text AS generated_through,
-  s.ended_on::text AS ended_on, s.created_by_user_id, s.updated_at`;
+  s.ended_on::text AS ended_on, s.amount_varies, s.created_by_user_id, s.updated_at`;
 
 export function ruleOf(series: Pick<SeriesRow, 'frequency' | 'interval_count' | 'start_date' | 'end_date' | 'occurrence_count'>): RecurrenceRule {
   return {
@@ -106,15 +107,16 @@ export type NewSeries = {
   startDate: string;
   rule: RecurrenceRule | null;
   occurrenceCount: number | null;
+  amountVaries: boolean;
 };
 
 export async function insertSeries(series: NewSeries): Promise<void> {
   await db().query(
     `INSERT INTO entry_series (
        id, business_id, kind, template, frequency, interval_count, start_date, end_date, occurrence_count,
-       created_by_user_id
+       created_by_user_id, amount_varies
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       series.id,
       series.businessId,
@@ -126,6 +128,7 @@ export async function insertSeries(series: NewSeries): Promise<void> {
       series.rule?.endDate ?? null,
       series.rule ? series.rule.count : series.occurrenceCount,
       series.userId,
+      series.amountVaries,
     ]
   );
 }
@@ -259,13 +262,14 @@ export async function updateSeriesTemplate(
   businessId: string,
   seriesId: string,
   userId: string,
-  template: SeriesTemplate
+  template: SeriesTemplate,
+  amountVaries: boolean
 ): Promise<void> {
   await db().query(
     `UPDATE entry_series
-     SET template = $3, updated_by_user_id = $4, updated_at = NOW()
+     SET template = $3, amount_varies = $5, updated_by_user_id = $4, updated_at = NOW()
      WHERE business_id = $1 AND id = $2`,
-    [businessId, seriesId, JSON.stringify(template), userId]
+    [businessId, seriesId, JSON.stringify(template), userId, amountVaries]
   );
 }
 
@@ -381,6 +385,28 @@ export async function removeOpenOccurrencesAfter(
     await softDeleteEntryGroup({ businessId, groupId: target.entry_group_id, userId });
   }
   return targets.length;
+}
+
+export type GuessedSeries = { id: string; template: SeriesTemplate };
+
+export async function lockSeriesGuess(businessId: string, groupId: string): Promise<GuessedSeries | null> {
+  const result = await db().query<GuessedSeries>(
+    `SELECT s.id, s.template
+     FROM entry_series s
+     JOIN entry_series_occurrences o ON o.business_id = s.business_id AND o.series_id = s.id
+     WHERE o.business_id = $1 AND o.entry_group_id = $2
+       AND s.kind = 'recurring' AND s.amount_varies AND s.ended_on IS NULL AND s.deleted_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1
+         FROM entry_series_occurrences later
+         JOIN ledger_entries le ON le.business_id = later.business_id AND le.entry_group_id = later.entry_group_id
+         WHERE later.business_id = $1 AND later.series_id = s.id AND later.occurrence_index > o.occurrence_index
+           AND le.deleted_at IS NULL AND le.payment_date IS NOT NULL AND le.approval_status <> 'rejected'
+       )
+     FOR UPDATE OF s`,
+    [businessId, groupId]
+  );
+  return result.rows[0] ?? null;
 }
 
 export async function markOccurrenceEdited(businessId: string, groupId: string): Promise<void> {

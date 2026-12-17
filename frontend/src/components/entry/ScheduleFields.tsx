@@ -1,5 +1,6 @@
 "use client";
 
+import { AmountVariesToggle } from '@/components/entry/AmountVariesToggle';
 import { Button } from '@/design-system/Button';
 import { Field } from '@/design-system/Field';
 import { DateInput } from '@/design-system/DateInput';
@@ -18,6 +19,7 @@ import {
   INSTALLMENT_UNIT_OPTIONS,
   installmentStepChoice,
   RECURRING_STEP_OPTIONS,
+  scheduleKindHint,
   recurringStepChoice,
   installmentsDifference,
   installmentsMessage,
@@ -86,10 +88,11 @@ export function ScheduleFields({
 
       {allowRecurring && (
         <div className={TOKENS.schedule.kinds}>
-          {kindButton('installments', 'Em várias datas')}
           {kindButton('recurring', 'Repete')}
+          {kindButton('installments', 'Em várias datas')}
         </div>
       )}
+      {allowRecurring && <p className={TOKENS.schedule.hint}>{scheduleKindHint(state.kind)}</p>}
 
       {errors.shape && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
@@ -253,6 +256,7 @@ export function ScheduleFields({
               </Field>
             )}
           </div>
+          <AmountVariesToggle value={state.amountVaries} disabled={disabled} onChange={(amountVaries) => set({ amountVaries })} />
           <p className={TOKENS.schedule.hint}>
             Cada vez vira um lançamento em aberto na sua data, a partir da data acima; a primeira segue a opção de {paidWord}.
             {state.ends === 'never' ? ' Mostramos os próximos 12 meses e completamos com o tempo.' : ''}

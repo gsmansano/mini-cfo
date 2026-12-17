@@ -16,6 +16,7 @@ export interface SeriesChange {
     saved_card_id?: string;
   }[];
   confirm_fee_change?: boolean;
+  amount_varies?: boolean;
 }
 
 export function useSeries(enabled: boolean) {

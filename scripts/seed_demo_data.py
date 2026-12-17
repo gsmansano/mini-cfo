@@ -149,12 +149,15 @@ class Builder:
         self.groups = []
         self.series = []
         self.client = 0
+        self.bills_paid = 0
 
     def add(self, entry_type, items, competence, payment_date=None, payments=None, created_by=OWNER,
             status="approved", description=None, created_on=None, edit=None, deleted_by=None):
         items = [item if len(item) == 3 else (item[0], item[1], None) for item in items]
         if payments is None:
             payments = [(self.method(), sum(amount for _, amount, _ in items))]
+        if payment_date is not None:
+            payments = [(self.bill_paid_with() if method == "Boleto" else method, amount) for method, amount in payments]
         group = {
             "id": str(uuid.uuid4()),
             "entry_type": entry_type,
@@ -172,6 +175,10 @@ class Builder:
         }
         self.groups.append(group)
         return group
+
+    def bill_paid_with(self):
+        self.bills_paid += 1
+        return "Dinheiro" if self.bills_paid % 3 == 0 else "Pix"
 
     def method(self):
         return self.rng.choices([m for m, _ in METHODS], weights=[w for _, w in METHODS])[0]

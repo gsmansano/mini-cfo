@@ -107,6 +107,14 @@ describe('validateEntryForm, one item and one payment', () => {
     });
   });
 
+  it('keeps Boleto for an open bill but asks how a paid one was paid', () => {
+    const base = filled({ entryType: 'outflow' }, '150,00', 'cat-out');
+    const boleto = { ...base, payments: [{ ...base.payments[0], method: 'Boleto' }] };
+    const paid = validateEntryForm(boleto, categories);
+    expect(!paid.ok && paid.errors.paymentLines?.[boleto.payments[0].key]?.method).toMatch(/Boleto é como a conta chega/);
+    expect(validateEntryForm({ ...boleto, timing: 'unpaid' }, categories).ok).toBe(true);
+  });
+
   it('uses the category name when the description is blank', () => {
     const result = validateEntryForm(filled({ description: '   ' }), categories);
     expect(result.ok && result.payload.description).toBe('Consulta');

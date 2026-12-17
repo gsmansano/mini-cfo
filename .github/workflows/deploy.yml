@@ -1,0 +1,87 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      migrations_pushed:
+        description: New migrations are already pushed to Supabase
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  migrations:
+    name: Stop if new migrations are not pushed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Compare migrations with the last deployed commit
+        env:
+          BEFORE: ${{ github.event.before }}
+          CONFIRMED: ${{ inputs.migrations_pushed }}
+        run: |
+          if [ "$CONFIRMED" = "true" ]; then
+            echo "Migrations confirmed as pushed by hand."
+            exit 0
+          fi
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "::error::No previous commit to compare with. Push any new migrations with 'npx supabase db push --remote', then run this workflow by hand and tick 'New migrations are already pushed to Supabase'."
+            exit 1
+          fi
+          changed=$(git diff --name-only --diff-filter=AMR "$BEFORE" "$GITHUB_SHA" -- supabase/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::This push changes migrations. Push them with 'npx supabase db push --remote', then run this workflow by hand and tick 'New migrations are already pushed to Supabase'."
+            echo "$changed"
+            exit 1
+          fi
+          echo "No migration changes."
+
+  deploy:
+    name: Deploy to Cloudflare
+    needs: [checks, migrations]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - name: Build the web pages and deploy the Worker
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Check the live site
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -eu
+          base="${APP_URL%/}"
+          for attempt in 1 2 3 4 5 6; do
+            if [ "$(curl -s "$base/api/")" = "Ellie API running" ]; then break; fi
+            if [ "$attempt" = 6 ]; then echo "::error::$base/api/ does not answer"; exit 1; fi
+            sleep 10
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/")" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/auth/me")" = 401
+          echo "Live site answers: pages 200, API running, login required."

@@ -15,15 +15,17 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 ## Topology and hosting
 - One git repo, npm workspaces: `backend/`, `frontend/`; also `supabase/` (migrations) and `scripts/` (Python seeds). [built]
 - Local only: Docker Compose `dev` profile runs `db`, `api` (port 8000), `web` and `pgadmin`. [built]
-- CI: GitHub Actions on pull requests to `main` runs `npm test`, both builds, frontend lint, and the database tests against a throwaway Postgres with the migrations applied (`.github/workflows/ci.yml`). No deploy before handover. [built]
+- CI: GitHub Actions on pull requests to `main` runs `npm test`, both builds (the web app as deployed), frontend lint, a Worker dry run, and the database tests against a throwaway Postgres 17 with the migrations applied (`.github/workflows/ci.yml`). [built]
+- CD: a push to `main` runs CI, then deploys the Worker and checks the live site (`.github/workflows/deploy.yml`); migrations are pushed by hand (`npx supabase db push --remote`), and the deploy stops when a push changes them. [built]
 - Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run through `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
-- Handover stack: Supabase free plan for Postgres; Cloudflare Workers free plan for the API and the web app (OpenNext, or a static export), served on one site so the session cookie works. Supabase Pro when a business pays. [target]
+- Hosting: Supabase free plan for Postgres (São Paulo); one Cloudflare Worker on the free plan serves the static web export and the API under `/api`, so pages and API share one site and the session cookie works; the Worker reaches Postgres through Hyperdrive as `app_user`. Supabase Pro when a business pays. [built]
 - Free Supabase projects pause after a week idle, so a Worker cron and a startup script on the owner's PC run a real query daily; the PC script also takes an encrypted `pg_dump`, stored outside the repo. [target]
 
 ## Backend
 - Hono API in layers `core/` (pure) → `routes/` (HTTP shell) → `db/` (data access); dependencies flow inward only. [built]
 - `core/` imports nothing from `routes/`, `db/` or `hono`, does no I/O, and takes and returns plain data, so it can move to a future mobile app. Finance logic lives in `core/finance/`. [built]
 - Money is integer cents in `core/`; the API returns amounts as decimal text and dates as `YYYY-MM-DD`. [built]
+- "Today" is the date in `APP_TIME_ZONE` (default `America/Sao_Paulo`), never the server clock's local date. [built]
 - Metrics count only rows with `approval_status = 'approved'` and `deleted_at IS NULL`. Cash numbers count only paid rows, dated by `payment_date`; unpaid rows are money to receive or to pay, on their due date. Weeks start on Monday. [built]
 - An entry is a group: item rows sharing an `entry_group_id` plus payment lines whose total equals the items'; it is edited, deleted and reviewed as one. [built]
 - Staff entries start `pending`, owner entries `approved`. Only the owner reviews; a review moves `pending` to `approved` or `rejected` once and is final (409 on a second review). [built]
@@ -61,4 +63,5 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - The API role reads only `id` and `full_name` from `users`; only an owner sees names, only of their own members; emails stay unreadable. [built]
 - Policies never read the login provider (no `auth.uid()`): whatever verifies the user sets the same transaction-local settings, so third-party auth can replace the lean login later (BACKLOG AUTH-03). [built]
 - No platform admin before validation (BACKLOG ADM-01). [not planned]
+- On Supabase the Data API is off and `anon` and `authenticated` have no rights on `public` tables; secrets live in Cloudflare (`SESSION_SECRET`, the Hyperdrive connection) and GitHub (the deploy token), never in the repo. [built]
 - `.env`, `*.csv`, `*.xlsx` and `*.jsonl` are gitignored. [built]

@@ -33,6 +33,9 @@ vi.mock('../db/series', () => ({
   generateOccurrences: vi.fn(),
   setGeneratedThrough: vi.fn(),
   templateOccurrence: vi.fn(),
+  lockSeriesGuess: vi.fn(async () => null),
+  updateSeriesTemplate: vi.fn(),
+  rewriteOpenOccurrences: vi.fn(),
 }));
 
 import {
@@ -205,6 +208,15 @@ describe('POST /ledgers totals and categories', () => {
     );
     expect(json.error.details).toEqual({ field: 'payments', items_total: '170.00', payments_total: '169.99' });
     expect(insertEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses a paid entry still marked as Boleto, but keeps it for an open bill', async () => {
+    const boleto = [{ payment_method: ' boleto ', amount: 150.5 }];
+    const json = await expectError(await post({ ...validBody, payments: boleto }), 400, 'VALIDATION_ERROR');
+    expect(json.error.details).toEqual({ field: 'payments', reason: 'boleto_paid' });
+    expect(insertEntryGroup).not.toHaveBeenCalled();
+
+    expect((await post({ ...validBody, payment_date: null, payments: boleto })).status).toBe(201);
   });
 
   it('rejects a category from another business or not active', async () => {
@@ -553,6 +565,13 @@ describe('PATCH /ledgers/:id', () => {
     );
   });
 
+  it('refuses an edit that leaves a paid entry as Boleto', async () => {
+    const res = await edit({ ...editBody, payments: [{ payment_method: 'Boleto', amount: 150.5 }] });
+    const json = await expectError(res, 400, 'VALIDATION_ERROR');
+    expect(json.error.details.reason).toBe('boleto_paid');
+    expect(replaceEntryGroup).not.toHaveBeenCalled();
+  });
+
   it('adds an item and replaces changed payments', async () => {
     const res = await edit({
       ...editBody,
@@ -736,6 +755,17 @@ describe('PATCH /ledgers/:id/payment', () => {
       lockedGroup({ approvalStatus: 'approved', createdByUserId: OTHER_USER_ID })
     );
     expect((await pay({ payment_date: '2026-06-10', updated_at: VERSION }, 'owner')).status).toBe(200);
+  });
+
+  it('refuses to mark a Boleto bill paid until its method is changed, but can reopen it', async () => {
+    const boleto = lockedGroup({ payments: [{ payment_method: 'Boleto', amount: '150.50' }] as LockedGroup['payments'] });
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(boleto);
+    const json = await expectError(await pay({ payment_date: '2026-06-10', updated_at: VERSION }), 400, 'VALIDATION_ERROR');
+    expect(json.error.details).toEqual({ field: 'payments', reason: 'boleto_paid' });
+    expect(setEntryGroupPaymentDate).not.toHaveBeenCalled();
+
+    vi.mocked(lockEntryGroup).mockResolvedValueOnce(boleto);
+    expect((await pay({ payment_date: null, updated_at: VERSION })).status).toBe(200);
   });
 
   it('returns 409 when the version changed', async () => {

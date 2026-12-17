@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,16 +19,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build -w backend
-      - run: npm run build -w frontend
+      - name: Build the web pages as deployed
+        run: npm run build -w frontend
+        env:
+          NEXT_PUBLIC_API_URL: /api
       - run: npm run lint -w frontend
+      - name: Bundle the Worker without deploying
+        working-directory: backend
+        run: npx wrangler deploy --dry-run --outdir dist/worker
 
   db-tests:
     name: Database tests
@@ -35,7 +42,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:15-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -56,8 +63,8 @@ jobs:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

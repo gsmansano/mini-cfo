@@ -15,7 +15,6 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - DEV-ENV | later | Make `.env` actually load (compose `env_file` or `--env-file`); today the code defaults apply and match `.env.example`. Production needs it for `SESSION_SECRET` and `WEB_ORIGINS` (handover). Ask first: `docker-compose.yml` | Code
 - TEST-TS | later | Type-check test files (they are excluded from the `tsc` build), e.g. a `tsconfig.test.json` run by `npm test` | Code
 - APR-02 | later | Owner-created entries start `approved` but leave `approved_by_user_id` and `approved_at` empty; decide whether to fill them. Ask first: approval lifecycle | Code
-- HND-01 | next | Before handover: check whether Supabase's `postgres` role bypasses RLS; with RLS forced, the seed, migrations, `scripts/manage_users.py` (ROADMAP 16a) and admin repairs may need `BYPASSRLS` or a dedicated admin role | Docs then code
 - DEV-02 | later | The API container's hot reload missed the step 6 changes (`docker compose restart api` needed); check `tsx watch` on the WSL bind mount, e.g. polling | Code
 - IMP-01 | if-business | Automated spreadsheet or CSV import script, written from real samples | Code
 - AUD-01 | later | Per-entry change history on the ledger ("Ver histórico": what changed, old and new values, who and when) from `ledger_entry_history`; low priority, an accountant's audit rather than an owner's need | Code
@@ -47,8 +46,19 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - TEST-TZ | next | `card_fees.db.test.ts` "says when fees were turned on inside the period" fails after 21:00 in Brazil: the fee mode's timestamp is already the next UTC day while the test range ends on the server's local today (seen 2026-12-06, also without the login changes) | Code
 - PWA-01 | later | A web app manifest with the elephant icon so phones can "Add to home screen" and open Ellie like an app (suggested 2026-12-06, not yet approved as a step) | Code
 - NOTE-01 | later | Notes on entries written by users: staff leave a note for the owner, the owner leaves one for later, and so on. Decide who sees which note and whether notes keep history | Docs then code
+- DEV-06 | next | The local `db` container keeps its data in an anonymous Docker volume, so recreating the container starts an empty database (found 2026-12-16: the dev logins and demo data were gone). Name the volume in `docker-compose.yml`. Ask first: `docker-compose.yml` | Code
+- DEV-07 | later | The Docker `web` container writes root-owned files into `frontend/.next`, which then break `npm run build -w frontend` until removed with root (2026-12-16 cleared through a throwaway container); run the container as the host user. Ask first: `docker-compose.yml` | Code
+- BILL-02 | later | A repeating card sale marked "Valor muda a cada vez" reprices the card fees of its future open sales when the guess follows the last amount paid, without the fee-change warning (bills are usually expenses, so left as is on 2026-12-16) | Code
+
+- SEC-02 | later | Supabase's advisor flags `app.current_user_id`, `app.current_business_id`, `app.can_change_entry_group` and `app.owns_installment_series` for not pinning `search_path`; none is `SECURITY DEFINER`, so the risk is low. Pin it in a migration. Ask first: migrations | Code
+- DEV-08 | later | Local Docker runs Postgres 15 while Supabase and CI run 17 (2026-12-17); move the `db` image to 17. Ask first: `docker-compose.yml` | Code
+- TZ-01 | later | `routes/business.ts` shows a business's creation day as the UTC date; use the business time zone like `serverToday` | Code
+- DEP-01 | later | The Cloudflare deploy token carries more Workers permissions than the deploy needs; trim it to Workers Scripts Edit, Account Settings Read, User Details Read and Memberships Read | Owner
 
 ## DONE
+- 2026-12-17 HND-01 Supabase's `postgres` role has `BYPASSRLS` (not superuser), so `manage_users.py` and repairs work with RLS forced; checked on the live project, and a test login was created with the script.
+- 2026-12-16 BILL-01 repeating bills, from the clinic owner's demo: "Repete" is the owner's default with plain hints and amount labels, a "Tipo" explanation line, the "Pagar" sheet (date, real amount, how it was paid), Boleto kept only for open bills, `entry_series.amount_varies` with "≈" guesses that follow the last amount paid. The "Tipo" hint line covers part of POL-06's quick entry help.
+- 2026-12-16 TEST-DATE: `card_fees.db.test.ts` dated its recurring card sale from a fixed 2026-11-10, so "asks before a template edit..." failed after 10 December; it now starts 20 days before today and stays unpaid.
 - 2026-12-06 POL-06 part one, the owner's nitpick list for every screen: page headers, quick entry (searchable categories, series grouped in the recent list), review buttons, calendar day strip and month view, ledger paging and phone layout, folded dashboard, the sidebar item. Help and copy stay open under POL-06.
 - 2026-12-06 PR #4 merged (`feat/colours-ci`: COL-01, CI-01, DOC-02, cleanup); CI moved to Node 24, which Vitest 5 needs (`ac1a828`); the Docker containers follow in DEV-05.
 - 2026-12-06 Cleanup sweep (owner request): dead code removed (calendar helpers, 8 tokens, the `accent` role), shared route helpers (`ownerOnly`, `isId`, `isOwner`, `utils/failure.ts`), one source for entry types and date limits, `QuickEntryForm.tsx` split into a hook, a dates component and tested helpers; `lockEntryGroup` queries deferred as PERF-02.

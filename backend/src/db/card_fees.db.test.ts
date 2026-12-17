@@ -12,6 +12,7 @@ import { ledgersRoute } from '../routes/ledgers';
 import { metricsRoute } from '../routes/metrics';
 import { seriesRoute } from '../routes/series';
 import { serverToday } from '../utils/today';
+import { addDays } from '../core/finance/schedule';
 
 const admin = new Pool({
   user: process.env.DB_USER || 'postgres',
@@ -308,8 +309,11 @@ describe('fees on sales', () => {
   });
 
   it('prices each generated sale of a recurring card sale', async () => {
+    const start = addDays(serverToday(), -20);
     const created = await owner('POST', '/ledgers', {
       ...sale([{ payment_method: CREDIT, amount: 100, card_installments: 1 }]),
+      competence_date: start,
+      payment_date: null,
       schedule: { kind: 'recurring', frequency: 'month', interval: 1, count: 3 },
     });
     expect(created.status).toBe(201);
@@ -446,8 +450,8 @@ describe('dashboard', () => {
   it('counts sales after card fees and reports the fees paid', async () => {
     const res = await owner('GET', '/metrics?period=month&year=2026&month=11&today=2026-12-06');
     expect(res.status).toBe(200);
-    expect(res.json.totals.inflow).toBe('363.00');
-    expect(res.json.card_fees).toEqual({ total: '37.00', estimated: false, turned_on: null });
+    expect(res.json.totals.inflow).toBe('268.00');
+    expect(res.json.card_fees).toEqual({ total: '32.00', estimated: false, turned_on: null });
   });
 
   it('says when fees were turned on inside the period', async () => {

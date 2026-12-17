@@ -44,6 +44,7 @@ import {
 import { todayISO, type EntryType } from '@/lib/format';
 import {
   emptySchedule,
+  itemAmountLabel,
   scheduleToggleLabel,
   validateSchedule,
   withInstallmentLines,
@@ -310,6 +311,7 @@ export function QuickEntryForm({
         categoryPlaceholder={categoryPlaceholder}
         disabled={isSaving}
         categoriesDisabled={categoriesLoading}
+        amountLabel={editing ? undefined : itemAmountLabel(schedule)}
         onChange={updateItem}
         onAdd={addItem}
         onRemove={removeItem}
@@ -350,7 +352,7 @@ export function QuickEntryForm({
             type="button"
             className={TOKENS.schedule.closed}
             aria-expanded={false}
-            onClick={() => changeSchedule(emptySchedule())}
+            onClick={() => changeSchedule(emptySchedule(allowRecurring ? 'recurring' : 'installments'))}
             disabled={isSaving}
           >
             <span>{scheduleToggleLabel(state.entryType, allowRecurring)}</span>

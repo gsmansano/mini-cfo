@@ -224,6 +224,7 @@ Table entry_series {
   occurrence_count integer [note: 'recurring: optional number of times; installments: number of installments']
   generated_through date [note: 'open-ended recurring: occurrences exist up to this date (topped up to 12 months ahead)']
   ended_on date [note: 'set when the owner ends it; open occurrences after it are soft-deleted']
+  amount_varies boolean [not null, default: false, note: 'recurring only (check): the amount is a guess until paid and follows the last amount paid (migration 20261216000000)']
   created_at timestamptz [not null, default: `now()`]
   created_by_user_id uuid [not null, ref: > users.id]
   updated_at timestamptz [not null, default: `now()`]

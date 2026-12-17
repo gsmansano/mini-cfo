@@ -2,9 +2,6 @@
 
 import { useState } from 'react';
 import { ActionMenu } from '@/design-system/ActionMenu';
-import { Button } from '@/design-system/Button';
-import { Field } from '@/design-system/Field';
-import { DateInput } from '@/design-system/DateInput';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm } from '@/components/entry/QuickEntryForm';
 import type { EntryCategory } from '@/lib/entryForm';
@@ -12,8 +9,11 @@ import { PaymentTag } from '@/components/entry/PaymentTag';
 import { SeriesTag } from '@/components/entry/SeriesTag';
 import { EntryIcons } from '@/components/entry/EntryIcons';
 import { itemsLabel, markPaidLabel, paymentsLabel, STATUS_LABELS, type EntryGroupView, type EntryPayload } from '@/lib/entries';
-import { paymentDateLabel } from '@/lib/entryForm';
-import { formatDate, formatSignedMoney, isValidISODate, todayISO } from '@/lib/format';
+import { formatDate, formatSignedMoney } from '@/lib/format';
+import type { FeeChange } from '@/lib/entryErrors';
+import type { PayPlan } from '@/lib/paySheet';
+import { PaySheet } from '@/components/ledger/PaySheet';
+import { isEstimate, withEstimate } from '@/lib/schedule';
 import { auditTrail, type AuditedEntryView } from '@/lib/ledger';
 
 interface LedgerItemProps {
@@ -27,7 +27,7 @@ interface LedgerItemProps {
   onCancelEdit: () => void;
   onUpdate: (entry: EntryGroupView, payload: EntryPayload) => Promise<void>;
   onDelete: (entry: AuditedEntryView) => Promise<void>;
-  onMarkPaid: (entry: AuditedEntryView, paymentDate: string) => Promise<void>;
+  onMarkPaid: (entry: AuditedEntryView, plan: PayPlan) => Promise<FeeChange | null>;
 }
 
 export function LedgerItem({
@@ -45,8 +45,7 @@ export function LedgerItem({
 }: LedgerItemProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [marking, setMarking] = useState(false);
-  const [payDate, setPayDate] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const isOpen = entry.payment_date === null && entry.approval_status !== 'rejected';
   const isDeleted = entry.deleted_at !== null;
   const struck = isDeleted ? TOKENS.ledger.textDeleted : '';
@@ -64,18 +63,6 @@ export function LedgerItem({
     } finally {
       setDeleting(false);
       setConfirmingDelete(false);
-    }
-  };
-
-  const markPaid = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!payDate || !isValidISODate(payDate)) return;
-    setMarking(true);
-    try {
-      await onMarkPaid(entry, payDate);
-      setPayDate(null);
-    } finally {
-      setMarking(false);
     }
   };
 
@@ -109,17 +96,17 @@ export function LedgerItem({
           )}
         </span>
         <span className={`${entry.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow} ${struck}`}>
-          {formatSignedMoney(entry.total, entry.entry_type)}
+          {withEstimate(formatSignedMoney(entry.total, entry.entry_type), isEstimate(entry))}
         </span>
         {isDeleted ? (
           <span aria-hidden="true" className={TOKENS.menu.placeholder} />
         ) : (
           <ActionMenu
             label={`Ações para ${entry.description}`}
-            disabled={deleting || marking || isEditing || payDate !== null}
+            disabled={deleting || isEditing || paying}
             onClose={() => setConfirmingDelete(false)}
             items={[
-              ...(isOpen ? [{ label: markPaidLabel(entry.entry_type), onSelect: () => setPayDate(todayISO()) }] : []),
+              ...(isOpen ? [{ label: markPaidLabel(entry.entry_type), onSelect: () => setPaying(true) }] : []),
               { label: 'Editar', onSelect: onEdit },
               {
                 label: deleting ? 'Excluindo...' : confirmingDelete ? 'Clique de novo para excluir' : 'Excluir',
@@ -141,23 +128,8 @@ export function LedgerItem({
         </ul>
       )}
 
-      {payDate !== null && (
-        <form onSubmit={markPaid} className={`${TOKENS.ledger.payRow} ${indent}`} noValidate>
-          <Field label={paymentDateLabel(entry.entry_type)} required>
-            <DateInput
-              value={payDate}
-              onChange={(value) => setPayDate(value)}
-              disabled={marking}
-              autoFocus
-            />
-          </Field>
-          <Button type="submit" size="md" disabled={marking || !isValidISODate(payDate)}>
-            {marking ? 'Salvando...' : 'Confirmar'}
-          </Button>
-          <Button type="button" variant="outline" size="md" onClick={() => setPayDate(null)} disabled={marking}>
-            Cancelar
-          </Button>
-        </form>
+      {paying && (
+        <PaySheet entry={entry} className={indent} onPay={(plan) => onMarkPaid(entry, plan)} onClose={() => setPaying(false)} />
       )}
 
       {isEditing && (

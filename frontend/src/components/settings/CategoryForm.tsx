@@ -9,7 +9,7 @@ import { TOKENS } from '@/design-system/tokens';
 import type { CategoryChange } from '@/hooks/useCategoryManagement';
 import { ApiError } from '@/lib/api';
 import { categoryErrorMessage, MAX_NAME_LENGTH, validateName, type ManagedCategory, type ManagedGroup } from '@/lib/categories';
-import { EXPENSE_TYPE_LABELS, EXPENSE_TYPES, type ExpenseType } from '@/lib/entries';
+import { EXPENSE_TYPE_HINT, EXPENSE_TYPE_LABELS, EXPENSE_TYPES, type ExpenseType } from '@/lib/entries';
 import type { EntryType } from '@/lib/format';
 
 interface CategoryFormProps {
@@ -79,7 +79,7 @@ export function CategoryForm({ direction, groups, groupId: initialGroupId, categ
           <Select value={groupId} options={groupOptions} onChange={(event) => setGroupId(event.target.value)} disabled={saving} />
         </Field>
         {isExpense && (
-          <Field label="Tipo" error={errors.type} hint="Sugerido ao lançar; dá para mudar em cada lançamento." required>
+          <Field label="Tipo" error={errors.type} hint={`${EXPENSE_TYPE_HINT} Sugerido ao lançar; dá para mudar em cada lançamento.`} required>
             <Select
               value={expenseType}
               placeholder="Escolha"

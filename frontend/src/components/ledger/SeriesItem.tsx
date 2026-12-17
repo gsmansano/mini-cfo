@@ -13,7 +13,8 @@ import type { SeriesChange } from '@/hooks/useSeries';
 import { feeChangeOf, seriesFeeChangeMessage, type FeeChange } from '@/lib/entryErrors';
 import { paymentMethodsFor } from '@/lib/entryForm';
 import { centsToAmount, formatCentsInput, formatDate, formatSignedMoney, isValidISODate, parseMoneyInput, todayISO, toCents } from '@/lib/format';
-import { ruleLabel, type SeriesPayment, type SeriesView } from '@/lib/schedule';
+import { ruleLabel, withEstimate, type SeriesPayment, type SeriesView } from '@/lib/schedule';
+import { AmountVariesToggle } from '@/components/entry/AmountVariesToggle';
 
 interface SeriesItemProps {
   series: SeriesView;
@@ -52,6 +53,7 @@ function EditForm({ series, categories, onSave, onCancel }: {
   const [categoryId, setCategoryId] = useState(item.category_id);
   const [amount, setAmount] = useState(formatCentsInput(toCents(item.amount) ?? 0));
   const [method, setMethod] = useState(payment.payment_method);
+  const [varies, setVaries] = useState(series.amount_varies === true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feeChange, setFeeChange] = useState<FeeChange | null>(null);
@@ -86,6 +88,7 @@ function EditForm({ series, categories, onSave, onCancel }: {
         payments: [
           { payment_method: method, amount: value, ...(method === payment.payment_method ? cardFieldsOf(payment) : {}) },
         ],
+        amount_varies: varies,
         ...(feeChange ? { confirm_fee_change: true } : {}),
       });
     } catch (cause) {
@@ -104,13 +107,14 @@ function EditForm({ series, categories, onSave, onCancel }: {
         <Field label="Categoria" required>
           <Select value={categoryId} options={options} onChange={(event) => changed(setCategoryId)(event.target.value)} disabled={saving} />
         </Field>
-        <Field label="Valor (R$)" error={error ?? undefined} required>
+        <Field label={varies ? 'Valor aproximado (R$)' : 'Valor (R$)'} error={error ?? undefined} required>
           <Input type="text" inputMode="decimal" value={amount} onChange={(event) => changed(setAmount)(event.target.value)} disabled={saving} />
         </Field>
         <Field label="Forma de pagamento" required>
           <Select value={method} options={methods} onChange={(event) => changed(setMethod)(event.target.value)} disabled={saving} />
         </Field>
       </div>
+      <AmountVariesToggle value={varies} disabled={saving} onChange={changed(setVaries)} />
       <p className={TOKENS.schedule.hint}>
         Muda as próximas vezes em aberto, de hoje em diante. As já pagas e as que você editou uma a uma ficam como estão.
       </p>
@@ -183,7 +187,7 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
         <span className={TOKENS.ledger.spacer} />
         <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>{series.kind === 'installments' ? 'Em várias datas' : 'Recorrente'}</span>
         <span className={series.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
-          {formatSignedMoney(series.total, series.entry_type)}
+          {withEstimate(formatSignedMoney(series.total, series.entry_type), series.amount_varies === true)}
         </span>
         {ended ? (
           <span aria-hidden="true" className={TOKENS.menu.placeholder} />

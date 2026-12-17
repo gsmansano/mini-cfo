@@ -19,6 +19,13 @@ export function paymentsMatchItems(items: GroupItem[], payments: GroupPayment[])
   return items.length > 0 && payments.length > 0 && sumCents(items) === sumCents(payments);
 }
 
+export const BILL_ONLY_METHOD = 'Boleto';
+
+export function paidAsBill(paymentDate: string | null | undefined, payments: { payment_method: string }[]): boolean {
+  const bill = BILL_ONLY_METHOD.toLowerCase();
+  return paymentDate != null && payments.some((line) => line.payment_method.trim().toLowerCase() === bill);
+}
+
 export function itemPaymentMethod(payments: GroupPayment[]): string | null {
   return payments.length === 1 ? payments[0].payment_method : null;
 }

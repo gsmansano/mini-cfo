@@ -47,6 +47,7 @@ export function toSeriesResponse(series: SeriesSummary) {
     end_date: series.end_date,
     count: series.occurrence_count,
     ended_on: series.ended_on,
+    amount_varies: series.amount_varies,
     paid_count: series.paid_count,
     open_count: series.open_count,
     next_open_date: series.next_open_date,
@@ -153,7 +154,7 @@ seriesRoute.patch('/:id', validateBody(updateSeriesSchema), async (c) => {
       );
     }
   }
-  await updateSeriesTemplate(user.businessId, check.id, user.userId, template);
+  await updateSeriesTemplate(user.businessId, check.id, user.userId, template, input.amount_varies ?? check.series.amount_varies);
   await rewriteOpenOccurrences(user.businessId, check.id, user.userId, template, serverToday());
   return respondWithSeries(c, user.businessId, check.id);
 });

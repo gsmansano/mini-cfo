@@ -4,6 +4,7 @@ import {
   checkInstallments,
   checkRecurrence,
   finiteOccurrences,
+  followPaidAmount,
   occurrenceDate,
   occurrencesBetween,
   recurringHorizon,
@@ -110,5 +111,27 @@ describe('checkInstallments', () => {
     expect(checkInstallments([], 0)).toBe('no_occurrence');
     const many = Array.from({ length: 361 }, () => ({ date: '2026-12-05', amount: 1 }));
     expect(checkInstallments(many, 36100)).toBe('too_many');
+  });
+});
+
+describe('followPaidAmount', () => {
+  const template = {
+    description: 'Conta de água',
+    items: [{ category_id: 'c1', amount: '150.00', expense_type: 'fixed' }],
+    payments: [{ payment_method: 'Boleto', amount: '150.00' }],
+  };
+
+  it('moves the guess to the amount just paid, keeping everything else', () => {
+    expect(followPaidAmount(template, 16347)).toEqual({
+      description: 'Conta de água',
+      items: [{ category_id: 'c1', amount: '163.47', expense_type: 'fixed' }],
+      payments: [{ payment_method: 'Boleto', amount: '163.47' }],
+    });
+  });
+
+  it('changes nothing for the same amount, a bad amount or a bill with several parts', () => {
+    expect(followPaidAmount(template, 15000)).toBeNull();
+    expect(followPaidAmount(template, 0)).toBeNull();
+    expect(followPaidAmount({ ...template, payments: [...template.payments, ...template.payments] }, 16000)).toBeNull();
   });
 });

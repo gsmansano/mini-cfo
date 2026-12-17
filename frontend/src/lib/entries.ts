@@ -14,6 +14,9 @@ export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
   exceptional: 'Excepcional',
 };
 
+export const EXPENSE_TYPE_HINT =
+  'Fixa: para manter o negócio aberto, mesmo sem clientes (aluguel, luz, internet). Variável: cresce com o movimento. Excepcional: fora do comum.';
+
 export interface EntryItemView {
   id: string;
   category_id: string;
@@ -43,6 +46,7 @@ export interface EntrySeriesTag {
   kind: SeriesKind;
   index: number;
   count: number | null;
+  amount_varies?: boolean;
 }
 
 export interface EntryGroupView {
@@ -84,7 +88,7 @@ export interface EntryPaymentPayload {
 export type Frequency = 'day' | 'week' | 'month' | 'year';
 
 export type SchedulePayload =
-  | { kind: 'recurring'; frequency: Frequency; interval: number; end_date?: string; count?: number }
+  | { kind: 'recurring'; frequency: Frequency; interval: number; end_date?: string; count?: number; amount_varies?: boolean }
   | { kind: 'installments'; installments: { date: string; amount: number }[] };
 
 export interface EntryPayload {
@@ -108,6 +112,10 @@ export const PAYMENT_METHODS = [
 ] as const;
 
 export const DEFAULT_PAYMENT_METHOD = PAYMENT_METHODS[0];
+
+export const BILL_ONLY_METHOD = 'Boleto';
+
+export const BILL_PAID_MESSAGE = 'Boleto é como a conta chega. Já pagou? Escolha como (Pix, dinheiro...). Ainda não? Deixe em aberto.';
 
 export const DEBIT_METHOD = 'Cartão de débito';
 export const CREDIT_METHOD = 'Cartão de crédito';
