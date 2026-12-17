@@ -13,6 +13,7 @@
     "dev:web": "docker compose --profile dev up web",
     "db:reset": "docker compose --profile dev rm -f -s -v db && docker compose --profile dev up -d db && sleep 3 && .venv/bin/python3 scripts/seed_historical_data.py",
     "test": "npm test -w backend && npm test -w frontend",
-    "test:db": "npm run test:db -w backend"
+    "test:db": "npm run test:db -w backend",
+    "deploy": "NEXT_PUBLIC_API_URL=/api npm run build -w frontend && npm run deploy -w backend"
   }
 }
