@@ -9,7 +9,7 @@ Staff enter every transaction in seconds without breaking anything, the owner ap
 
 **MVP:** five screens (quick entry, review, ledger, calendar, dashboard), approval flow, preset dashboard, validated entry, tenant isolation enforced by the API and by Postgres row-level security, and a lean login (username and password, step 16a). It is the smallest app the clinic can use daily. **Handover** (hosting, backups, the clinic's history) follows right after.
 
-**Status (2026-12-17):** every step up to 16a is merged to `main` (PR #5). Step 18 is done on `feat/handover-deploy`: one Cloudflare Worker serves the web pages and the API under `/api`, reaching Supabase through Hyperdrive, with a live login; parts of 19 to 21 were done along the way (see the notes under each). Repeating-bill polish from the clinic owner's demo (BACKLOG BILL-01) is on the same branch. Next: 19 to 23 as they now stand, the dry run 17 on the live app, then 24.
+**Status (2026-12-17):** every step up to 16a is merged to `main` (PR #5). Step 18 is done and merged to `main` (PR #6), deployed by the workflow: one Cloudflare Worker serves the web pages and the API under `/api`, reaching Supabase through Hyperdrive, with a live login; parts of 19 to 21 were done along the way (see the notes under each). Repeating-bill polish from the clinic owner's demo (BACKLOG BILL-01) went in with PR #6. Next: 19 to 23 as they now stand, the dry run 17 on the live app, then 24.
 
 **Rules of the road**
 - Work on the next step only. Anything else goes to `BACKLOG.md`, not into the branch.
