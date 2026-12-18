@@ -8,7 +8,7 @@ import { Input } from '@/design-system/Input';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
 import type { Frequency, SeriesKind } from '@/lib/entries';
-import type { EntryType } from '@/lib/format';
+import { formatDate, todayISO, type EntryType } from '@/lib/format';
 import {
   chooseInstallmentStep,
   chooseRecurringStep,
@@ -19,7 +19,8 @@ import {
   INSTALLMENT_UNIT_OPTIONS,
   installmentStepChoice,
   RECURRING_STEP_OPTIONS,
-  scheduleKindHint,
+  recurringPreview,
+  INSTALLMENTS_HINT,
   recurringStepChoice,
   installmentsDifference,
   installmentsMessage,
@@ -35,6 +36,8 @@ interface ScheduleFieldsProps {
   errors: ScheduleErrors;
   entryType: EntryType;
   totalCents: number | null;
+  startDate: string;
+  firstPaid: boolean;
   allowRecurring: boolean;
   disabled: boolean;
   onChange: (next: ScheduleState) => void;
@@ -48,6 +51,8 @@ export function ScheduleFields({
   errors,
   entryType,
   totalCents,
+  startDate,
+  firstPaid,
   allowRecurring,
   disabled,
   onChange,
@@ -63,6 +68,8 @@ export function ScheduleFields({
     });
   const balance = installmentsMessage(installmentsDifference(state.lines, totalCents));
   const paidWord = entryType === 'inflow' ? 'recebimento' : 'pagamento';
+  const preview =
+    state.kind === 'recurring' ? recurringPreview(state, { startDate, totalCents, entryType, firstPaid, today: todayISO() }) : null;
 
   const kindButton = (kind: SeriesKind, label: string) => (
     <Button
@@ -92,7 +99,7 @@ export function ScheduleFields({
           {kindButton('installments', 'Em várias datas')}
         </div>
       )}
-      {allowRecurring && <p className={TOKENS.schedule.hint}>{scheduleKindHint(state.kind)}</p>}
+      {allowRecurring && state.kind === 'installments' && <p className={TOKENS.schedule.hint}>{INSTALLMENTS_HINT}</p>}
 
       {errors.shape && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
@@ -256,11 +263,27 @@ export function ScheduleFields({
               </Field>
             )}
           </div>
-          <AmountVariesToggle value={state.amountVaries} disabled={disabled} onChange={(amountVaries) => set({ amountVaries })} />
-          <p className={TOKENS.schedule.hint}>
-            Cada vez vira um lançamento em aberto na sua data, a partir da data acima; a primeira segue a opção de {paidWord}.
-            {state.ends === 'never' ? ' Mostramos os próximos 12 meses e completamos com o tempo.' : ''}
-          </p>
+          <AmountVariesToggle
+            value={state.amountVaries}
+            showHint={false}
+            disabled={disabled}
+            onChange={(amountVaries) => set({ amountVaries })}
+          />
+          {preview && (
+            <div className={TOKENS.schedule.preview} aria-live="polite">
+              <p className={TOKENS.schedule.previewTitle}>Como vai ficar</p>
+              <ul className={TOKENS.schedule.planList}>
+                {preview.lines.map((line) => (
+                  <li key={line.date} className={TOKENS.schedule.planLine}>
+                    <span>{formatDate(line.date)}</span>
+                    <span className={`${TOKENS.status.base} ${TOKENS.status[line.status]}`}>{line.label}</span>
+                    <span className={TOKENS.schedule.planAmount}>{line.amount}</span>
+                  </li>
+                ))}
+              </ul>
+              {preview.more && <p className={TOKENS.schedule.previewMore}>{preview.more}</p>}
+            </div>
+          )}
         </>
       )}
     </fieldset>

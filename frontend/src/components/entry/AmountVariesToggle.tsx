@@ -6,11 +6,12 @@ import { AMOUNT_VARIES_HINT } from '@/lib/schedule';
 
 interface AmountVariesToggleProps {
   value: boolean;
+  showHint?: boolean;
   disabled: boolean;
   onChange: (value: boolean) => void;
 }
 
-export function AmountVariesToggle({ value, disabled, onChange }: AmountVariesToggleProps) {
+export function AmountVariesToggle({ value, showHint = true, disabled, onChange }: AmountVariesToggleProps) {
   const option = (varies: boolean, label: string) => (
     <Button
       type="button"
@@ -30,7 +31,7 @@ export function AmountVariesToggle({ value, disabled, onChange }: AmountVariesTo
         {option(false, 'Valor sempre igual')}
         {option(true, 'Valor muda a cada vez')}
       </div>
-      {value && <p className={TOKENS.schedule.hint}>{AMOUNT_VARIES_HINT}</p>}
+      {value && showHint && <p className={TOKENS.schedule.hint}>{AMOUNT_VARIES_HINT}</p>}
     </div>
   );
 }

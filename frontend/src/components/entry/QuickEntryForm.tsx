@@ -341,6 +341,8 @@ export function QuickEntryForm({
             errors={scheduleErrors}
             entryType={state.entryType}
             totalCents={totalCents}
+            startDate={state.date}
+            firstPaid={state.timing !== 'unpaid'}
             allowRecurring={allowRecurring}
             disabled={isSaving}
             onChange={changeSchedule}

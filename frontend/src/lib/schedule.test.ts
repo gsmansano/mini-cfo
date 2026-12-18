@@ -6,6 +6,8 @@ import {
   emptySchedule,
   installmentStepChoice,
   recurringStepChoice,
+  recurringPreview,
+  type PreviewInput,
   groupInstallmentPlans,
   planTotalCents,
   planVersion,
@@ -229,5 +231,66 @@ describe('bills whose amount changes', () => {
     expect(isEstimate({ payment_date: '2026-12-10', series: tag })).toBe(false);
     expect(isEstimate({ payment_date: null, series: { ...tag, amount_varies: false } })).toBe(false);
     expect(withEstimate('-R$ 150,00', true)).toBe('≈ -R$ 150,00');
+  });
+});
+
+describe('recurringPreview', () => {
+  const input: PreviewInput = { startDate: '2027-01-10', totalCents: 12000, entryType: 'outflow', firstPaid: false, today: '2027-01-05' };
+  const recurring = (patch: Partial<ReturnType<typeof emptySchedule>> = {}) => ({ ...emptySchedule('recurring'), ...patch });
+
+  it('shows the next three dates and says it keeps going when there is no end', () => {
+    expect(recurringPreview(recurring(), input)).toEqual({
+      lines: [
+        { date: '2027-01-10', amount: 'R$ 120,00', status: 'open', label: 'A pagar' },
+        { date: '2027-02-10', amount: 'R$ 120,00', status: 'open', label: 'A pagar' },
+        { date: '2027-03-10', amount: 'R$ 120,00', status: 'open', label: 'A pagar' },
+      ],
+      more: '… e continua todo mês',
+    });
+  });
+
+  it('keeps the start day at month ends, like the server', () => {
+    const dates = recurringPreview(recurring(), { ...input, startDate: '2027-01-31' })?.lines.map((line) => line.date);
+    expect(dates).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
+  });
+
+  it('steps by the chosen interval and unit', () => {
+    const preview = recurringPreview(recurring({ frequency: 'week', interval: '2', intervalCustom: true }), input);
+    expect(preview?.lines.map((line) => line.date)).toEqual(['2027-01-10', '2027-01-24', '2027-02-07']);
+    expect(preview?.more).toBe('… e continua a cada 2 semanas');
+  });
+
+  it('marks guessed amounts with ≈ but not the first one when it is already paid', () => {
+    const preview = recurringPreview(recurring({ amountVaries: true }), { ...input, firstPaid: true, entryType: 'inflow' });
+    expect(preview?.lines.map((line) => [line.amount, line.label])).toEqual([
+      ['R$ 120,00', 'Recebido'],
+      ['≈ R$ 120,00', 'A receber'],
+      ['≈ R$ 120,00', 'A receber'],
+    ]);
+  });
+
+  it('shows past open dates as overdue', () => {
+    const preview = recurringPreview(recurring(), { ...input, today: '2027-02-20' });
+    expect(preview?.lines.map((line) => line.status)).toEqual(['overdue', 'overdue', 'open']);
+  });
+
+  it('ends on the last time for a count or an end date', () => {
+    expect(recurringPreview(recurring({ ends: 'count', endCount: '6' }), input)?.more).toBe('… até 10/06/2027 (6 vezes)');
+    expect(recurringPreview(recurring({ ends: 'date', endDate: '2027-04-15' }), input)?.more).toBe('… até 10/04/2027 (4 vezes)');
+    const short = recurringPreview(recurring({ ends: 'count', endCount: '2' }), input);
+    expect(short?.lines).toHaveLength(2);
+    expect(short?.more).toBeNull();
+  });
+
+  it('says when an end date goes past the limit', () => {
+    const preview = recurringPreview(recurring({ frequency: 'day', ends: 'date', endDate: '2028-12-31' }), input);
+    expect(preview?.more).toBe('… mais de 360 vezes');
+  });
+
+  it('shows a dash before the amount is typed and nothing while a field is incomplete', () => {
+    expect(recurringPreview(recurring(), { ...input, totalCents: null })?.lines[0].amount).toBe('—');
+    expect(recurringPreview(recurring({ ends: 'count', endCount: '' }), input)).toBeNull();
+    expect(recurringPreview(recurring({ interval: '0', intervalCustom: true }), input)).toBeNull();
+    expect(recurringPreview(recurring({ ends: 'date', endDate: '2026-12-01' }), input)).toBeNull();
   });
 });
