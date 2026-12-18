@@ -37,6 +37,25 @@ API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `
 
 Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`.
 
+## ☁️ Deploy (live app)
+
+The live app is one Cloudflare Worker, `ellie`, on its `workers.dev` address (GitHub variable `APP_URL`). It serves the static web pages and the API under `/api`, and reaches the Supabase database (São Paulo) through Hyperdrive as `app_user`.
+
+- **Every merge to `main` deploys.** The Deploy workflow runs CI, builds the pages with `NEXT_PUBLIC_API_URL=/api`, deploys the Worker (`npm run deploy`) and checks the live site: pages 200, `/api/` running, `/api/auth/me` 401.
+- **Migrations are pushed by hand.** A merge that changes `supabase/migrations/` stops at the migration guard. Push them with `npx supabase db push --remote` (the CLI is linked to the project), then run Deploy by hand in GitHub Actions with "New migrations are already pushed to Supabase" ticked. Pushing a migration before its code is merged can break the live app if the change is not backward compatible.
+- **By hand from the PC:** `npm run deploy` from the root (needs `npx wrangler login`).
+- **Live logins:** `scripts/manage_users.py` with `DB_HOST`, `DB_PORT`, `DB_USER` and `DB_PASSWORD` set to Supabase's session pooler and the `postgres` admin. Fake data for the demo business: `make demo-seed BUSINESS=<id>` with the same settings; it refuses a business that is not a demo business.
+
+Where the secrets live (never in the repo):
+
+| Where | What |
+| --- | --- |
+| Cloudflare, Worker secrets | `SESSION_SECRET` (changing it logs everyone out), `KEEPALIVE_BUSINESS_ID`, `KEEPALIVE_USER_ID` (`npx wrangler secret put <name>` from `backend/`) |
+| Cloudflare, Hyperdrive | the database connection as `app_user` (its id in `wrangler.toml` is not a secret) |
+| GitHub, repository secrets and variables | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`; variable `APP_URL` |
+| Supabase | the `postgres` and `app_user` passwords; the CLI link lives in the gitignored `supabase/.temp/` |
+| The developer's PC | `~/.pg_service.conf`, `~/.pgpass` and the GPG key for backups (below) |
+
 ## 🛟 Backups and keep-alive (live database)
 
 Free Supabase projects pause after a week without database activity and have no backups, so two safety nets run outside the app:

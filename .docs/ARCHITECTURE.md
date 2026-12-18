@@ -53,7 +53,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 ## Data
 - PostgreSQL with soft deletes and full auditing columns on ledger, category and calendar tables. [built]
 - `business_id` on every business-owned table. Tables and columns: `schema.dbml`. [built]
-- Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake dev data tagged `source = 'demo'`); real spreadsheets are gitignored. [built]
+- Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake data tagged `source = 'demo'` for the dev business or any demo business, never a non-demo one); real spreadsheets are gitignored. [built]
 
 ## Security and privacy
 - Lean login: our own username and password (PBKDF2 hash in `user_credentials`, read only through a `SECURITY DEFINER` function), a signed `HttpOnly` session cookie carrying the user id and `session_version`, 5 wrong attempts lock a username for 15 minutes; logins are created and reset by `scripts/manage_users.py` (superuser), with no sign-up and no email. The middleware takes the user only from the cookie and the role from `memberships`; there are no identity headers. [built]

@@ -2,10 +2,11 @@ import { Hono } from 'hono';
 import { fetchBusinessProfile, fetchTeam } from '../db/auth';
 import { ownerOnly } from '../middleware/owner';
 import { createError } from '../utils/errors';
+import { businessDate } from '../utils/today';
 
 export const businessRoute = new Hono();
 
-const day = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
+const day = (value: Date | null) => (value ? businessDate(value) : null);
 
 businessRoute.get('/', ownerOnly, async (c) => {
   const { businessId } = c.get('user');

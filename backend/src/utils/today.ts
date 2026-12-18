@@ -5,12 +5,16 @@ export function appTimeZone(): string {
 }
 
 export function serverToday(now: Date = new Date(), timeZone: string = appTimeZone()): string {
+  return businessDate(now, timeZone);
+}
+
+export function businessDate(when: Date, timeZone: string = appTimeZone()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(now);
+  }).formatToParts(when);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

@@ -16,22 +16,24 @@ DB_USER = os.environ.get("DB_USER", "postgres")
 DB_PASS = os.environ.get("DB_PASSWORD", "postgres")
 DB_NAME = os.environ.get("DB_NAME", "postgres")
 
-BUSINESS = "00000000-0000-0000-0000-000000000001"
-OWNER = "22222222-bbbb-2222-bbbb-222222222222"
-STAFF = "33333333-cccc-3333-cccc-333333333333"
+DEV_BUSINESS = "00000000-0000-0000-0000-000000000001"
+DEV_OWNER = "22222222-bbbb-2222-bbbb-222222222222"
+DEV_STAFF = "33333333-cccc-3333-cccc-333333333333"
 SOURCE = "demo"
 MONTHS_BACK = 15
 MONTHS_AHEAD = 2
 HORIZON_MONTHS = 12
 LAST_DATE = date(2099, 12, 31)
 
-VENDAS = "11111111-1111-1111-1111-111111111111"
-INSUMOS = "22222222-2222-2222-2222-222222222222"
-SALARIOS = "33333333-3333-3333-3333-333333333333"
-SERVICOS = "44444444-4444-4444-4444-444444444444"
-ALUGUEL = "55555555-5555-5555-5555-555555555555"
+BASE_CATEGORY_DEFS = [
+    ("11111111-1111-1111-1111-111111111111", "Vendas", "inflow", "Faturamento", None, False),
+    ("22222222-2222-2222-2222-222222222222", "Insumos", "outflow", "Custos Variáveis", "variable", False),
+    ("33333333-3333-3333-3333-333333333333", "Salários", "outflow", "Despesas Fixas", "fixed", False),
+    ("44444444-4444-4444-4444-444444444444", "Serviços", "inflow", "Faturamento", None, False),
+    ("55555555-5555-5555-5555-555555555555", "Aluguel", "outflow", "Despesas Fixas", "fixed", False),
+]
 
-DEMO_CATEGORIES = [
+DEMO_CATEGORY_DEFS = [
     ("d0000000-0000-4000-8000-000000000001", "Atendimento", "inflow", "Faturamento", None, False),
     ("d0000000-0000-4000-8000-000000000002", "Pacotes", "inflow", "Faturamento", None, False),
     ("d0000000-0000-4000-8000-000000000003", "Energia", "outflow", "Contas da casa", "fixed", False),
@@ -47,42 +49,93 @@ DEMO_CATEGORIES = [
     ("d0000000-0000-4000-8000-00000000000d", "Brindes", "outflow", "Marketing", "variable", True),
     ("d0000000-0000-4000-8000-00000000000e", "Consultoria", "inflow", "Faturamento", None, True),
 ]
-(ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS, LIMPEZA, SOFTWARE,
- IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA) = (c[0] for c in DEMO_CATEGORIES)
-DEMO_CATEGORY_IDS = [c[0] for c in DEMO_CATEGORIES]
 DELETED_GROUPS = [("Marketing", "outflow")]
 EMPTY_GROUPS = [("Eventos", "outflow")]
-DEMO_GROUP_NAMES = sorted({c[3] for c in DEMO_CATEGORIES} | {name for name, _ in EMPTY_GROUPS})
 
 
 def series_id(number):
     return f"d1000000-0000-4000-8000-{number:012d}"
 
 
-RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES, PEST_SERIES, PERMIT_SERIES, \
-    WASTE_SERIES, SUBLET_SERIES, SOFTWARE_SERIES, CHAIR_PLAN, BATHROOM_PLAN, PACKAGE_PLAN, STAFF_PLAN = \
-    (series_id(n) for n in range(1, 15))
-DEMO_SERIES_IDS = [series_id(n) for n in range(1, 15)]
-
 FEES_ON_DAYS_AGO = 120
 CREDIT = "Cartão de crédito"
 DEBIT = "Cartão de débito"
-FEE_TABLES = [
+FEE_TABLE_DEFS = [
     ("d2000000-0000-4000-8000-000000000001", "Maquininha", Decimal("1.390"),
      ["3.150", "4.590", "5.290", "5.990", "6.690", "7.390", "8.090", "8.790", "9.490", "10.190", "10.890", "11.590"]),
     ("d2000000-0000-4000-8000-000000000002", "Link de pagamento", Decimal("1.990"),
      ["4.290", "5.390", "6.090", "6.790", "7.490", "8.190", "8.890", "9.590", "10.290", "10.990", "11.690", "12.390"]),
 ]
-DEMO_FEE_TABLE_IDS = [t[0] for t in FEE_TABLES]
 INSTALLMENT_WEIGHTS = [(1, 60), (2, 15), (3, 15), (6, 7), (10, 3)]
-SAVED_CARDS = [
+SAVED_CARD_DEFS = [
     ("d3000000-0000-4000-8000-000000000001", "Cartão roxo", "Nubank", "Mastercard", "credit", CREDIT),
     ("d3000000-0000-4000-8000-000000000002", "Cartão da conta", "Banco do Brasil", "Visa", "debit", DEBIT),
 ]
-DEMO_SAVED_CARD_IDS = [c[0] for c in SAVED_CARDS]
 
-SALE_CATEGORIES = [(ATENDIMENTO, 120, 280, 5), (SERVICOS, 80, 200, 3), (VENDAS, 30, 150, 3), (PACOTES, 400, 900, 1)]
 METHODS = [("Pix", 45), ("Cartão de crédito", 20), ("Cartão de débito", 15), ("Dinheiro", 15), ("Transferência", 5)]
+
+
+def configure(business, owner, staff):
+    global BUSINESS, OWNER, STAFF, VENDAS, INSUMOS, SALARIOS, SERVICOS, ALUGUEL, DEMO_CATEGORIES, SEEDED_CATEGORIES
+    global ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS, LIMPEZA, SOFTWARE
+    global IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA, DEMO_CATEGORY_IDS, DEMO_GROUP_NAMES, DEMO_SERIES_IDS
+    global RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES, PEST_SERIES, PERMIT_SERIES
+    global WASTE_SERIES, SUBLET_SERIES, SOFTWARE_SERIES, CHAIR_PLAN, BATHROOM_PLAN, PACKAGE_PLAN, STAFF_PLAN
+    global FEE_TABLES, DEMO_FEE_TABLE_IDS, SAVED_CARDS, DEMO_SAVED_CARD_IDS, SALE_CATEGORIES
+
+    dev = business == DEV_BUSINESS
+
+    def scoped(value):
+        return value if dev else str(uuid.uuid5(uuid.UUID(business), value))
+
+    def rekey(rows):
+        return [(scoped(row[0]),) + tuple(row[1:]) for row in rows]
+
+    BUSINESS, OWNER, STAFF = business, owner, staff
+    base = rekey(BASE_CATEGORY_DEFS)
+    VENDAS, INSUMOS, SALARIOS, SERVICOS, ALUGUEL = (c[0] for c in base)
+    DEMO_CATEGORIES = rekey(DEMO_CATEGORY_DEFS)
+    (ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS, LIMPEZA, SOFTWARE,
+     IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA) = (c[0] for c in DEMO_CATEGORIES)
+    SEEDED_CATEGORIES = DEMO_CATEGORIES if dev else base + DEMO_CATEGORIES
+    DEMO_CATEGORY_IDS = [c[0] for c in SEEDED_CATEGORIES]
+    DEMO_GROUP_NAMES = sorted({c[3] for c in SEEDED_CATEGORIES} | {name for name, _ in EMPTY_GROUPS})
+
+    DEMO_SERIES_IDS = [scoped(series_id(n)) for n in range(1, 15)]
+    (RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES, PEST_SERIES, PERMIT_SERIES,
+     WASTE_SERIES, SUBLET_SERIES, SOFTWARE_SERIES, CHAIR_PLAN, BATHROOM_PLAN, PACKAGE_PLAN, STAFF_PLAN) = DEMO_SERIES_IDS
+
+    FEE_TABLES = rekey(FEE_TABLE_DEFS)
+    DEMO_FEE_TABLE_IDS = [t[0] for t in FEE_TABLES]
+    SAVED_CARDS = rekey(SAVED_CARD_DEFS)
+    DEMO_SAVED_CARD_IDS = [c[0] for c in SAVED_CARDS]
+    SALE_CATEGORIES = [(ATENDIMENTO, 120, 280, 5), (SERVICOS, 80, 200, 3), (VENDAS, 30, 150, 3), (PACOTES, 400, 900, 1)]
+
+
+def fail(message):
+    print(f"Error: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def resolve_members(cursor, business):
+    cursor.execute("SELECT is_demo FROM businesses WHERE id = %s", (business,))
+    row = cursor.fetchone()
+    if row is None:
+        fail("no business with that id" + (" (run `make db-reset` for the dev business)" if business == DEV_BUSINESS else ""))
+    if not row[0]:
+        fail("fake data goes only into a demo business (manage_users.py set-demo)")
+    if business == DEV_BUSINESS:
+        return DEV_OWNER, DEV_STAFF
+    cursor.execute(
+        "SELECT user_id::text, role FROM memberships WHERE business_id = %s ORDER BY created_at, user_id",
+        (business,),
+    )
+    members = cursor.fetchall()
+    owner = next((user for user, role in members if role == "owner"), None)
+    staff = next((user for user, role in members if role == "staff"), None)
+    if owner is None or staff is None:
+        fail("the demo business needs an owner and a staff login (manage_users.py add-user --role staff)")
+    return owner, staff
 
 
 def connect():
@@ -151,8 +204,9 @@ class Builder:
         self.client = 0
         self.bills_paid = 0
 
-    def add(self, entry_type, items, competence, payment_date=None, payments=None, created_by=OWNER,
+    def add(self, entry_type, items, competence, payment_date=None, payments=None, created_by=None,
             status="approved", description=None, created_on=None, edit=None, deleted_by=None):
+        created_by = created_by or OWNER
         items = [item if len(item) == 3 else (item[0], item[1], None) for item in items]
         if payments is None:
             payments = [(self.method(), sum(amount for _, amount, _ in items))]
@@ -234,8 +288,9 @@ class Builder:
         })
         return occurrences
 
-    def installments(self, sid, entry_type, description, category, method, sale_date, parts, created_by=OWNER,
+    def installments(self, sid, entry_type, description, category, method, sale_date, parts, created_by=None,
                      status="approved"):
+        created_by = created_by or OWNER
         total = sum(amount for _, amount in parts)
         for index, (day, amount) in enumerate(parts):
             paid = day <= self.today and (index == 0 or day < self.today - timedelta(days=15))
@@ -491,7 +546,7 @@ def find_or_create_group(cursor, name, direction):
 
 
 def seed_categories(cursor):
-    for category_id, name, direction, group, expense_type, _ in DEMO_CATEGORIES:
+    for category_id, name, direction, group, expense_type, _ in SEEDED_CATEGORIES:
         cursor.execute(
             """INSERT INTO financial_categories (id, business_id, name, direction, group_id, expense_type,
                  created_by_user_id, approval_status, approved_by_user_id, approved_at)
@@ -502,7 +557,7 @@ def seed_categories(cursor):
         )
     for name, direction in EMPTY_GROUPS:
         find_or_create_group(cursor, name, direction)
-    deleted = [c[0] for c in DEMO_CATEGORIES if c[5]]
+    deleted = [c[0] for c in SEEDED_CATEGORIES if c[5]]
     cursor.execute(
         """UPDATE financial_categories SET deleted_at = now(), deleted_by_user_id = %s, updated_by_user_id = %s
            WHERE id = ANY(%s::uuid[]) AND deleted_at IS NULL""",
@@ -644,7 +699,7 @@ def seed_cards(cursor, today):
     cursor.execute("SELECT count(*) FROM card_fee_settings WHERE business_id = %s", (BUSINESS,))
     if cursor.fetchone()[0] > 0:
         cursor.execute("SELECT set_config('app.user_id', '', true)")
-        print("Card fees are already set up for the dev business; demo sales get no card fees.")
+        print("Card fees are already set up for this business; demo sales get no card fees.")
         return {"fees_on": None, "saved": saved}
 
     stamp = fees_on_stamp(today)
@@ -716,13 +771,8 @@ def seed(conn):
         (BUSINESS, SOURCE, DEMO_SERIES_IDS),
     )
     if cursor.fetchone()[0] > 0:
-        print("Demo data is already there. Run `make demo-clear` first to rebuild it.")
+        print("Demo data is already there. Run `make demo-clear` (with the same BUSINESS) first to rebuild it.")
         return
-    cursor.execute("SELECT count(*) FROM businesses WHERE id = %s", (BUSINESS,))
-    if cursor.fetchone()[0] == 0:
-        print("The dev business is missing. Run `make db-reset` first.")
-        return
-
     seed_categories(cursor)
     types = category_types(cursor)
     today = date.today()
@@ -782,11 +832,19 @@ def clear(conn):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Seed or clear fake demo data for the dev business.")
+    parser = argparse.ArgumentParser(description="Seed or clear fake demo data for a demo business.")
     parser.add_argument("--clear", action="store_true", help="remove the demo data instead of adding it")
+    parser.add_argument("--business", default=DEV_BUSINESS, help="demo business id; the local dev business by default")
     args = parser.parse_args()
+    try:
+        business = str(uuid.UUID(args.business))
+    except ValueError:
+        fail("the business id is not a valid id")
     conn = connect()
     try:
+        with conn.cursor() as cursor:
+            owner, staff = resolve_members(cursor, business)
+        configure(business, owner, staff)
         clear(conn) if args.clear else seed(conn)
     finally:
         conn.close()

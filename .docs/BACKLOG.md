@@ -52,12 +52,12 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 
 - SEC-02 | later | Supabase's advisor flags `app.current_user_id`, `app.current_business_id`, `app.can_change_entry_group` and `app.owns_installment_series` for not pinning `search_path`; none is `SECURITY DEFINER`, so the risk is low. Pin it in a migration. Ask first: migrations | Code
 - DEV-08 | later | Local Docker runs Postgres 15 while Supabase and CI run 17 (2026-12-17); move the `db` image to 17. Ask first: `docker-compose.yml` | Code
-- TZ-01 | later | `routes/business.ts` shows a business's creation day as the UTC date; use the business time zone like `serverToday` | Code
 - DEP-01 | later | The Cloudflare deploy token carries more Workers permissions than the deploy needs; trim it to Workers Scripts Edit, Account Settings Read, User Details Read and Memberships Read | Owner
 - BKP-01 | next | Reminder: backups live only in `~/ellie-backups` on the developer's PC (owner's choice, 2026-12-17). Copy the folder off the PC now and then (USB drive or a cloud folder; the files are encrypted), and keep a copy of the GPG private key apart from the backups. Revisit with a synced folder or Supabase Pro when a business pays | Owner
 - KEEP-01 | later | The daily keep-alive adds about 365 fake R$ 1,00 sales a year to the demo business ("Teste automático", `source = 'keepalive'`); add a cleanup (e.g. a `manage_users.py` or demo-clear option that soft-deletes old ones) if they clutter the demo's numbers | Code
 
 ## DONE
+- 2026-12-17 TZ-01: "Configurações > Empresa" shows the business's and members' start days in the business time zone (`businessDate` next to `serverToday`), with a route test.
 - 2026-12-17 HND-01 Supabase's `postgres` role has `BYPASSRLS` (not superuser), so `manage_users.py` and repairs work with RLS forced; checked on the live project, and a test login was created with the script.
 - 2026-12-16 BILL-01 repeating bills, from the clinic owner's demo: "Repete" is the owner's default with plain hints and amount labels, a "Tipo" explanation line, the "Pagar" sheet (date, real amount, how it was paid), Boleto kept only for open bills, `entry_series.amount_varies` with "≈" guesses that follow the last amount paid. The "Tipo" hint line covers part of POL-06's quick entry help.
 - 2026-12-16 TEST-DATE: `card_fees.db.test.ts` dated its recurring card sale from a fixed 2026-11-10, so "asks before a template edit..." failed after 10 December; it now starts 20 days before today and stays unpaid.

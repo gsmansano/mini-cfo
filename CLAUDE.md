@@ -36,7 +36,7 @@ Run from the repo root. `make help` lists everything.
 - Install: `make install` (`npm install`, all workspaces). Env: `cp .env.example .env`.
 - Dev stack (Docker, hot reload): `make dev` (db + api + web). Parts: `make dev-db`, `make dev-api`, `make dev-web`, `make dev+` (api + web). Stop: `make down`.
 - Reset and seed DB: `make db-reset` (purges the database, runs migrations, runs the Python seed using `.venv`).
-- Fake demo data: `make demo-seed` adds about 15 months of fake entries (plus two months ahead) to the dev business, tagged `source = 'demo'`; `make demo-clear` removes only those. Dev only.
+- Fake demo data: `make demo-seed` adds about 15 months of fake entries (plus two months ahead) to the dev business, tagged `source = 'demo'`; `make demo-clear` removes only those. `BUSINESS=<id>` targets another demo business (it refuses a non-demo business and needs an owner and a staff login); running it on the live database needs my approval.
 - Logins: `.venv/bin/python3 scripts/manage_users.py` (`add-business`, `add-user`, `reset-password`, `list` (`--ids`), `set-demo`; superuser, local database unless `DB_*` says otherwise). Fake dev logins: `dono` / `dono-local`, `equipe` / `equipe-local`.
 - Logs: `make logs`.
 - Build: `npm run build -w backend` (`tsc`), `npm run build -w frontend` (`next build`).
