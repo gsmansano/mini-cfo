@@ -57,6 +57,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - KEEP-01 | later | The daily keep-alive adds about 365 fake R$ 1,00 sales a year to the demo business ("Teste automático", `source = 'keepalive'`); add a cleanup (e.g. a `manage_users.py` or demo-clear option that soft-deletes old ones) if they clutter the demo's numbers | Code
 
 ## DONE
+- 2026-12-17 TZ-02 (found and fixed the same day): the dashboard dated the card fee switch (`fetchFeesTurnedOnDays`) by the database's UTC day, so a switch after 21:00 in Brazil counted on the next day and a CI run after 21:00 failed; it now uses `APP_TIME_ZONE`, with a database test independent of the clock.
 - 2026-12-17 TZ-01: "Configurações > Empresa" shows the business's and members' start days in the business time zone (`businessDate` next to `serverToday`), with a route test.
 - 2026-12-17 HND-01 Supabase's `postgres` role has `BYPASSRLS` (not superuser), so `manage_users.py` and repairs work with RLS forced; checked on the live project, and a test login was created with the script.
 - 2026-12-16 BILL-01 repeating bills, from the clinic owner's demo: "Repete" is the owner's default with plain hints and amount labels, a "Tipo" explanation line, the "Pagar" sheet (date, real amount, how it was paid), Boleto kept only for open bills, `entry_series.amount_varies` with "≈" guesses that follow the last amount paid. The "Tipo" hint line covers part of POL-06's quick entry help.
