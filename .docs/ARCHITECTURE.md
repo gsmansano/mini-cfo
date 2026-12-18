@@ -19,7 +19,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - CD: a push to `main` runs CI, then deploys the Worker and checks the live site (`.github/workflows/deploy.yml`); migrations are pushed by hand (`npx supabase db push --remote`), and the deploy stops when a push changes them. [built]
 - Local PostgreSQL mirrors Supabase; migrations live in `supabase/migrations/` (Supabase CLI layout) and run through `docker-entrypoint-initdb.d` when the `db` volume is fresh. [built]
 - Hosting: Supabase free plan for Postgres (São Paulo); one Cloudflare Worker on the free plan serves the static web export and the API under `/api`, so pages and API share one site and the session cookie works; the Worker reaches Postgres through Hyperdrive as `app_user`. Supabase Pro when a business pays. [built]
-- Free Supabase projects pause after a week idle, so a Worker cron and a startup script on the owner's PC run a real query daily; the PC script also takes an encrypted `pg_dump`, stored outside the repo. [target]
+- Free Supabase projects pause after a week idle, so a daily Worker cron writes one fake R$ 1,00 sale to the developer's demo business (never to a non-demo business), and a script on the developer's PC takes a GPG-encrypted `pg_dump`, kept in a local folder outside the repo; `scripts/restore_test.sh` checks a backup in a throwaway Postgres. [built]
 
 ## Backend
 - Hono API in layers `core/` (pure) → `routes/` (HTTP shell) → `db/` (data access); dependencies flow inward only. [built]
@@ -53,7 +53,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 ## Data
 - PostgreSQL with soft deletes and full auditing columns on ledger, category and calendar tables. [built]
 - `business_id` on every business-owned table. Tables and columns: `schema.dbml`. [built]
-- Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake dev data tagged `source = 'demo'`); real spreadsheets are gitignored. [built]
+- Seeds: `scripts/seed_historical_data.py` (mock history) and `scripts/seed_demo_data.py` (`make demo-seed`, fake data tagged `source = 'demo'` for the dev business or any demo business, never a non-demo one); real spreadsheets are gitignored. [built]
 
 ## Security and privacy
 - Lean login: our own username and password (PBKDF2 hash in `user_credentials`, read only through a `SECURITY DEFINER` function), a signed `HttpOnly` session cookie carrying the user id and `session_version`, 5 wrong attempts lock a username for 15 minutes; logins are created and reset by `scripts/manage_users.py` (superuser), with no sign-up and no email. The middleware takes the user only from the cookie and the role from `memberships`; there are no identity headers. [built]

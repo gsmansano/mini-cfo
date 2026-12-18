@@ -415,15 +415,16 @@ async function insertItemRow(
   userId: string,
   fields: GroupFields,
   item: GroupItemInput,
-  status: RowStatus
+  status: RowStatus,
+  source = 'manual'
 ): Promise<void> {
   await db().query(
     `INSERT INTO ledger_entries (
        business_id, entry_group_id, category_id, description, amount, entry_type, payment_method,
        competence_date, payment_date, approval_status, approved_by_user_id, approved_at,
-       created_by_user_id, expense_type, created_at
+       created_by_user_id, expense_type, source, created_at
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, clock_timestamp())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, clock_timestamp())`,
     [
       businessId,
       groupId,
@@ -439,6 +440,7 @@ async function insertItemRow(
       status.approvedAt,
       userId,
       item.expenseType,
+      source,
     ]
   );
 }
@@ -480,13 +482,14 @@ export type NewEntryGroup = {
   fields: GroupFields;
   items: GroupItemInput[];
   payments: GroupPaymentInput[];
+  source?: string;
 };
 
 export async function insertEntryGroup(group: NewEntryGroup): Promise<EntryGroupView> {
   const groupId = randomUUID();
   const status: RowStatus = { approvalStatus: group.approvalStatus, approvedByUserId: null, approvedAt: null };
   for (const item of group.items) {
-    await insertItemRow(group.businessId, groupId, group.userId, group.fields, item, status);
+    await insertItemRow(group.businessId, groupId, group.userId, group.fields, item, status, group.source);
   }
   await insertPayments(group.businessId, groupId, group.userId, group.payments);
   const created = await fetchEntryGroup(group.businessId, groupId);

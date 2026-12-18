@@ -71,3 +71,12 @@ describe('worker entry', () => {
     expect(assets.fetch).toHaveBeenCalledOnce();
   });
 });
+
+describe('daily keep-alive', () => {
+  it('fails the scheduled run when the demo business or owner is not set', async () => {
+    vi.stubEnv('KEEPALIVE_BUSINESS_ID', '');
+    vi.stubEnv('KEEPALIVE_USER_ID', ' ');
+    const env = { DATABASE_URL: 'postgresql://nobody@127.0.0.1:1/none' };
+    await expect(worker.scheduled({}, env)).rejects.toThrow(/KEEPALIVE_BUSINESS_ID and KEEPALIVE_USER_ID/);
+  });
+});

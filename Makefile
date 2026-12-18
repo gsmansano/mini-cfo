@@ -24,11 +24,11 @@ dev-web: ## Start only the Web container
 db-reset: ## Purge database, run migrations, and execute the python seed pipeline
 	npm run db:reset
 
-demo-seed: ## Add fake demo entries to the dev business (database must be up)
-	.venv/bin/python3 scripts/seed_demo_data.py
+demo-seed: ## Add fake demo entries to the dev business, or to the demo business BUSINESS=<id> (database must be up)
+	.venv/bin/python3 scripts/seed_demo_data.py $(if $(BUSINESS),--business $(BUSINESS))
 
-demo-clear: ## Remove only the fake demo entries and categories
-	.venv/bin/python3 scripts/seed_demo_data.py --clear
+demo-clear: ## Remove only the fake demo entries and categories (same BUSINESS=<id> as demo-seed)
+	.venv/bin/python3 scripts/seed_demo_data.py --clear $(if $(BUSINESS),--business $(BUSINESS))
 
 down: ## Stop and remove all containers and networks
 	docker compose --profile dev down
