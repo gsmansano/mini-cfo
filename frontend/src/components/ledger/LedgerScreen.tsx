@@ -150,7 +150,7 @@ export function LedgerScreen() {
   return (
     <>
       <PageHeader
-        title="Livro-caixa"
+        title="Histórico de lançamentos"
         description={
           seriesView
             ? 'Lançamentos que se repetem e vendas ou compras em várias datas.'
@@ -166,7 +166,7 @@ export function LedgerScreen() {
               onClick={toggleSeries}
               className={`${TOKENS.ledger.toggle} ${seriesView ? TOKENS.ledger.toggleOn : TOKENS.ledger.toggleOff}`}
             >
-              Recorrentes e em várias datas
+              Repetições e várias datas
             </button>
             <button
               type="button"

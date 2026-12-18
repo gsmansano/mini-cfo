@@ -437,8 +437,8 @@ export function duplicateWarning(count: number, payload: DuplicateFields, catego
 export function duplicateFlag(count: number): string | null {
   if (count < 1) return null;
   return count === 1
-    ? 'Possível duplicado: igual ou parecido com 1 lançamento.'
-    : `Possível duplicado: igual ou parecido com ${count} lançamentos.`;
+    ? 'Parece repetido: igual ou parecido com 1 lançamento.'
+    : `Parece repetido: igual ou parecido com ${count} lançamentos.`;
 }
 
 export interface EntryCategory extends CategoryOption {

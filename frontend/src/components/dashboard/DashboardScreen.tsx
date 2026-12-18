@@ -104,7 +104,7 @@ function Overview({ metrics, choice }: { metrics: FinancialMetrics; choice: Peri
                 </p>
               </div>
               <Link href={LEDGER_OPEN_PATH} className={TOKENS.dashboard.link}>
-                Ver no livro-caixa
+                Ver no histórico
               </Link>
             </StatCard>
           </div>

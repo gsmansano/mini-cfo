@@ -76,7 +76,7 @@ export function inUseMessage(details: Details): string {
   const parts = [
     details.recurring_count ? countLabel(details.recurring_count, 'repetição ativa', 'repetições ativas') : null,
     details.open_count ? countLabel(details.open_count, 'lançamento em aberto', 'lançamentos em aberto') : null,
-    details.pending_count ? countLabel(details.pending_count, 'lançamento esperando revisão', 'lançamentos esperando revisão') : null,
+    details.pending_count ? countLabel(details.pending_count, 'lançamento esperando aprovação', 'lançamentos esperando aprovação') : null,
   ].filter((part): part is string => part !== null);
   return `Esta categoria ainda está em uso: ${joinParts(parts)}. Encerre, pague ou mude a categoria deles antes de excluir.`;
 }

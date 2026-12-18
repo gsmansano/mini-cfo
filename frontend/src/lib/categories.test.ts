@@ -17,9 +17,9 @@ describe('inUseMessage', () => {
     expect(inUseMessage({ recurring_count: 1, open_count: 3, pending_count: 0 })).toBe(
       'Esta categoria ainda está em uso: 1 repetição ativa e 3 lançamentos em aberto. Encerre, pague ou mude a categoria deles antes de excluir.'
     );
-    expect(inUseMessage({ recurring_count: 0, open_count: 0, pending_count: 2 })).toContain('2 lançamentos esperando revisão.');
+    expect(inUseMessage({ recurring_count: 0, open_count: 0, pending_count: 2 })).toContain('2 lançamentos esperando aprovação.');
     expect(inUseMessage({ recurring_count: 2, open_count: 1, pending_count: 1 })).toContain(
-      '2 repetições ativas, 1 lançamento em aberto e 1 lançamento esperando revisão'
+      '2 repetições ativas, 1 lançamento em aberto e 1 lançamento esperando aprovação'
     );
   });
 });

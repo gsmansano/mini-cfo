@@ -2,11 +2,11 @@ import { ApiError } from './api';
 
 const MESSAGES: Record<string, string> = {
   VALIDATION_ERROR: 'Alguns campos não estão corretos. Confira e tente de novo.',
-  BAD_REQUEST: 'Não foi possível processar o pedido. Confira os dados.',
+  BAD_REQUEST: 'Não deu para salvar. Confira os dados.',
   UNAUTHORIZED: 'Sua sessão não é válida. Entre novamente.',
   FORBIDDEN: 'Você não tem acesso a esta área.',
-  NOT_FOUND: 'Não encontramos este registro.',
-  CONFLICT: 'Este registro mudou enquanto você olhava. Atualize a página e tente de novo.',
+  NOT_FOUND: 'Não encontramos isto. Talvez tenha sido excluído.',
+  CONFLICT: 'Isto mudou enquanto você olhava. Atualize a página e tente de novo.',
   INTERNAL_ERROR: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
   NETWORK_ERROR: 'Sem conexão com o servidor. Verifique a internet e tente de novo.',
   INVALID_RESPONSE: 'O servidor respondeu de um jeito inesperado. Tente de novo.',

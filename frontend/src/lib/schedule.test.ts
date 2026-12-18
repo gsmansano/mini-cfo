@@ -146,7 +146,7 @@ describe('labels', () => {
   it('names an occurrence', () => {
     expect(seriesTagLabel({ id: 's', kind: 'installments', index: 1, count: 3 }, 'inflow')).toBe('Recebimento 2 de 3');
     expect(seriesTagLabel({ id: 's', kind: 'installments', index: 1, count: 3 }, 'outflow')).toBe('Pagamento 2 de 3');
-    expect(seriesTagLabel({ id: 's', kind: 'recurring', index: 4, count: null }, 'inflow')).toBe('Recorrente');
+    expect(seriesTagLabel({ id: 's', kind: 'recurring', index: 4, count: null }, 'inflow')).toBe('Repete');
   });
 
   it('describes a rule in plain words', () => {

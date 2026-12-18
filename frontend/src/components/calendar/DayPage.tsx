@@ -126,7 +126,7 @@ export function DayPage({ day, categories, categoriesLoading, onDayChange, onCha
         {lines()}
 
         <div className={TOKENS.calendar.foot}>
-          {hasPending && <span className={TOKENS.calendar.footLabel}>Aguardando revisão não entra nos totais.</span>}
+          {hasPending && <span className={TOKENS.calendar.footLabel}>O que espera aprovação não entra nos totais.</span>}
           {totals.openCount > 0 && <span className={`${TOKENS.status.base} ${TOKENS.status.open}`}>{openLabel(totals.openCount)}</span>}
           <span>
             <span className={TOKENS.calendar.footLabel}>Entradas </span>

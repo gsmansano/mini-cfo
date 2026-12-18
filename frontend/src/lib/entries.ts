@@ -11,11 +11,11 @@ export const EXPENSE_TYPES: readonly ExpenseType[] = ['fixed', 'variable', 'exce
 export const EXPENSE_TYPE_LABELS: Record<ExpenseType, string> = {
   fixed: 'Fixa',
   variable: 'Variável',
-  exceptional: 'Excepcional',
+  exceptional: 'Fora do comum',
 };
 
 export const EXPENSE_TYPE_HINT =
-  'Fixa: para manter o negócio aberto, mesmo sem clientes (aluguel, luz, internet). Variável: cresce com o movimento. Excepcional: fora do comum.';
+  'Fixa: para manter o negócio aberto, mesmo sem clientes (aluguel, luz, internet). Variável: cresce com o movimento. Fora do comum: não se repete, como um conserto.';
 
 export interface EntryItemView {
   id: string;
@@ -127,7 +127,7 @@ export function cardKindOf(method: string): 'credit' | 'debit' | null {
 }
 
 export const STATUS_LABELS: Record<ApprovalStatus, string> = {
-  pending: 'Aguardando',
+  pending: 'Esperando aprovação',
   approved: 'Aprovado',
   rejected: 'Recusado',
 };

@@ -318,14 +318,14 @@ describe('duplicate check', () => {
     expect(duplicateWarning(1, payload, 'Consulta')).toBe(
       'Já existe 1 lançamento igual ou parecido de R$ 150,50 em Consulta no dia 01/12/2026. Salvar mesmo assim?',
     );
-    expect(duplicateFlag(1)).toBe('Possível duplicado: igual ou parecido com 1 lançamento.');
+    expect(duplicateFlag(1)).toBe('Parece repetido: igual ou parecido com 1 lançamento.');
   });
 
   it('uses the plural and the true count for more', () => {
     expect(duplicateWarning(3, { ...payload, entry_type: 'outflow' })).toBe(
       'Já existem 3 lançamentos iguais ou parecidos de R$ 150,50 no dia 01/12/2026. Salvar mesmo assim?',
     );
-    expect(duplicateFlag(12)).toBe('Possível duplicado: igual ou parecido com 12 lançamentos.');
+    expect(duplicateFlag(12)).toBe('Parece repetido: igual ou parecido com 12 lançamentos.');
   });
 
   it('describes a grouped entry by its total and item count', () => {

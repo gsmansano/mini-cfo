@@ -338,7 +338,7 @@ export function seriesTagLabel(tag: EntrySeriesTag, entryType: EntryType): strin
   if (tag.kind === 'installments') {
     return `${entryType === 'inflow' ? 'Recebimento' : 'Pagamento'} ${tag.index + 1} de ${tag.count ?? '?'}`;
   }
-  return 'Recorrente';
+  return 'Repete';
 }
 
 export interface SeriesPayment {
@@ -392,7 +392,7 @@ export function ruleLabel(series: Pick<SeriesView, 'kind' | 'frequency' | 'inter
 export function savedVerb(schedule: SchedulePayload | undefined): string {
   if (!schedule) return 'Lançamento salvo';
   if (schedule.kind === 'installments') return `Em ${schedule.installments.length} datas`;
-  return 'Recorrente salvo';
+  return 'Repetição salva';
 }
 
 export interface ReviewRow<T extends EntryGroupView> {
