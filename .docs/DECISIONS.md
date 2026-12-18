@@ -116,6 +116,8 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 
 - 2026-12-18 **Examples beat text (owner, after checking the repeating bills).** Where a control needs explaining, the screen shows what it will do with the person's own data before it adds a hint line or an "ⓘ": "Repete" shows its next three dates, statuses and amounts ("≈" when the amount changes) and how it ends, and three hint texts went away. The preview copies the server's date rule, so the two must change together. Considered: two or three fixed example entries such as internet or rent (they still have to be read and mapped onto the person's own bill). This orders the POL-06 help approach.
 
+- 2026-12-18 **Plain words in the UI (COPY-01, owner picks).** One word per idea across screens: what waits for the owner is "Esperando aprovação" (status, filter "Aprovação", calendar note); a repeating entry is "Repete" everywhere (tag, saved notice, ledger switch "Repetições e várias datas", "Parar de repetir", "Não repete mais"); the ledger is "Histórico" (short in the sidebar, "Histórico de lançamentos" as its title). "Painel", "Revisão" and "Saldo" stay (owner). The "Como funciona" page (HELP-01) and the ⓘ help wait; the order of work is now the PC backup setup, then the clinic's seed (step 23).
+
 ## Open
 - Calendar day notes or tags, and the future of `business_calendar_context`.
 - Approval flow validation with real business owners.
