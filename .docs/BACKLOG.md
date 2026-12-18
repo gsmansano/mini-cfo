@@ -51,6 +51,7 @@ Rule: finished items are never deleted; move them to DONE at the bottom with the
 - DEV-08 | later | Local Docker runs Postgres 15 while Supabase and CI run 17 (2026-12-17); move the `db` image to 17. Ask first: `docker-compose.yml` | Code
 - DEP-01 | later | The Cloudflare deploy token carries more Workers permissions than the deploy needs; trim it to Workers Scripts Edit, Account Settings Read, User Details Read and Memberships Read | Owner
 - BKP-01 | next | Reminder: backups live only in `~/ellie-backups` on the developer's PC (owner's choice, 2026-12-17). Copy the folder off the PC now and then (USB drive or a cloud folder; the files are encrypted), and keep a copy of the GPG private key apart from the backups. Revisit with a synced folder or Supabase Pro when a business pays | Owner
+- BKP-02 | next | Backup cadence (owner, 2026-12-18): one weekly Windows task "Ellie backup" (Monday 12:00, runs at the next log on after a missed start) while the live database holds only test data; switch it to daily before the clinic's real entries go in (step 23). The README's setup step 5 still describes two tasks (at log on and daily); update it to the single task with catch-up | Owner and docs
 - KEEP-01 | later | The daily keep-alive adds about 365 fake R$ 1,00 sales a year to the demo business ("Teste automático", `source = 'keepalive'`); add a cleanup (e.g. a `manage_users.py` or demo-clear option that soft-deletes old ones) if they clutter the demo's numbers | Code
 
 ## DONE

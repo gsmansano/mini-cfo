@@ -118,6 +118,8 @@ Dates marked "before 2026-08-26" are reconstructed from the old rules files; the
 
 - 2026-12-18 **Plain words in the UI (COPY-01, owner picks).** One word per idea across screens: what waits for the owner is "Esperando aprovação" (status, filter "Aprovação", calendar note); a repeating entry is "Repete" everywhere (tag, saved notice, ledger switch "Repetições e várias datas", "Parar de repetir", "Não repete mais"); the ledger is "Histórico" (short in the sidebar, "Histórico de lançamentos" as its title). "Painel", "Revisão" and "Saldo" stay (owner). The "Como funciona" page (HELP-01) and the ⓘ help wait; the order of work is now the PC backup setup, then the clinic's seed (step 23).
 
+- 2026-12-18 **Weekly backups until real data (owner).** The live database holds only test data, so one weekly backup is enough: a single Windows scheduled task (Monday 12:00) that runs at the next log on after a missed start, in place of the README's two tasks (at log on and daily). It becomes daily before the clinic's real entries go in (step 23). The script keeps the newest 30, so 30 weeks for now.
+
 ## Open
 - Calendar day notes or tags, and the future of `business_calendar_context`.
 - Approval flow validation with real business owners.
