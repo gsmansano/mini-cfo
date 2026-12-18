@@ -1,4 +1,5 @@
 import { db } from './client';
+import { appTimeZone } from '../utils/today';
 
 export type MetricItemRow = {
   entry_group_id: string;
@@ -110,14 +111,14 @@ export async function fetchMetricGroupFees(filter: MetricFactsFilter): Promise<M
 
 export async function fetchFeesTurnedOnDays(filter: Omit<MetricFactsFilter, 'today'>): Promise<string[]> {
   const result = await db().query<{ day: string }>(
-    `SELECT DISTINCT to_char(changed_at, 'YYYY-MM-DD') AS day
+    `SELECT DISTINCT to_char((changed_at AT TIME ZONE $4)::date, 'YYYY-MM-DD') AS day
      FROM card_fee_changes
      WHERE business_id = $1
        AND subject = 'settings'
        AND new_values->>'mode' <> 'off'
        AND coalesce(old_values->>'mode', 'off') = 'off'
-       AND changed_at::date BETWEEN $2::date AND $3::date`,
-    [filter.businessId, filter.from, filter.to]
+       AND (changed_at AT TIME ZONE $4)::date BETWEEN $2::date AND $3::date`,
+    [filter.businessId, filter.from, filter.to, appTimeZone()]
   );
   return result.rows.map((row) => row.day);
 }
