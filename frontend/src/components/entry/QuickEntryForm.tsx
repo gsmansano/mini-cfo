@@ -341,6 +341,8 @@ export function QuickEntryForm({
             errors={scheduleErrors}
             entryType={state.entryType}
             totalCents={totalCents}
+            startDate={state.date}
+            firstPaid={state.timing !== 'unpaid'}
             allowRecurring={allowRecurring}
             disabled={isSaving}
             onChange={changeSchedule}
@@ -371,6 +373,12 @@ export function QuickEntryForm({
       {duplicate && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.warning}`}>
           {duplicate}
+        </p>
+      )}
+
+      {errors.mixed && (
+        <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
+          {errors.mixed}
         </p>
       )}
 

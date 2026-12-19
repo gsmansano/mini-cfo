@@ -366,7 +366,7 @@ export async function countDuplicateGroups(check: DuplicateGroupCheck): Promise<
   return result.rows[0]?.count ?? 0;
 }
 
-export type ActiveCategory = { id: string; direction: string; expense_type: ExpenseType | null };
+export type ActiveCategory = { id: string; direction: string; expense_type: ExpenseType | null; group_name: string };
 
 export async function fetchActiveCategories(
   businessId: string,
@@ -374,10 +374,12 @@ export async function fetchActiveCategories(
   keptIds: string[] = []
 ): Promise<ActiveCategory[]> {
   const result = await db().query<ActiveCategory>(
-    `SELECT id, direction, expense_type FROM financial_categories
-     WHERE business_id = $1 AND id = ANY($2::uuid[])
-     AND approval_status = 'approved'
-     AND (deleted_at IS NULL OR id = ANY($3::uuid[]))`,
+    `SELECT c.id, c.direction, c.expense_type, g.name AS group_name
+     FROM financial_categories c
+     JOIN category_groups g ON g.business_id = c.business_id AND g.id = c.group_id
+     WHERE c.business_id = $1 AND c.id = ANY($2::uuid[])
+     AND c.approval_status = 'approved'
+     AND (c.deleted_at IS NULL OR c.id = ANY($3::uuid[]))`,
     [businessId, categoryIds, keptIds]
   );
   return result.rows;

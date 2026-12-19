@@ -39,7 +39,7 @@ export function QuickEntryScreen() {
   const savedText = (amount: number | string, entryType: EntryPayload['entry_type'], label: string, verb: string) => {
     const parts = [`${verb}: ${formatSignedMoney(amount, entryType)}`];
     if (label) parts.push(label);
-    const suffix = role === 'staff' ? ' Aguardando aprovação.' : '';
+    const suffix = role === 'staff' ? ' Esperando aprovação.' : '';
     return `${parts.join(' · ')}.${suffix}`;
   };
 

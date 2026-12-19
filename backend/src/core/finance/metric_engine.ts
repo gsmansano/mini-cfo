@@ -14,6 +14,7 @@ export type ItemFact = {
   categoryGroupId: string;
   categoryGroup: string;
   expenseType: ExpenseType | null;
+  personal?: boolean;
   cardFee?: boolean;
   cardFeeEstimated?: boolean;
 };

@@ -11,6 +11,7 @@ export interface Category {
   group_id: string;
   group_name: string;
   expense_type: ExpenseType | null;
+  personal?: boolean;
 }
 
 export function useCategories() {

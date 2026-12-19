@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActionMenu } from '@/design-system/ActionMenu';
 import { TOKENS } from '@/design-system/tokens';
 import { QuickEntryForm } from '@/components/entry/QuickEntryForm';
-import type { EntryCategory } from '@/lib/entryForm';
+import { isPersonalEntry, type EntryCategory } from '@/lib/entryForm';
 import { PaymentTag } from '@/components/entry/PaymentTag';
 import { SeriesTag } from '@/components/entry/SeriesTag';
 import { EntryIcons } from '@/components/entry/EntryIcons';
@@ -87,6 +87,9 @@ export function LedgerItem({
             <span className={TOKENS.ledger.deletedTag}>Excluído</span>
           ) : (
             <>
+              {isPersonalEntry(entry, categories) && (
+                <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>Pessoal</span>
+              )}
               <SeriesTag entry={entry} />
               <PaymentTag entry={entry} />
               <span className={`${TOKENS.status.base} ${TOKENS.status[entry.approval_status]}`}>

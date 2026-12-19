@@ -96,10 +96,50 @@ describe('GET /metrics', () => {
     ['/metrics?period=decade', 'unknown period'],
     ['/metrics?today=05/12/2026', 'bad today'],
     ['/metrics?startDate=2026-01-01', 'unknown parameter'],
+    ['/metrics?personal=only', 'bad personal switch'],
   ])('rejects %s (%s)', async (path) => {
     const res = await get(path);
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe('VALIDATION_ERROR');
     expect(fetchMetricItems).not.toHaveBeenCalled();
+  });
+
+  describe('personal spending', () => {
+    const personalItem = {
+      entry_group_id: 'g3',
+      entry_type: 'outflow' as const,
+      amount: '40.00',
+      date: '2026-06-03',
+      paid: true,
+      category_id: 'c3',
+      category_name: 'Casa',
+      category_group_id: 'grp3',
+      category_group: 'Pessoal',
+      expense_type: 'fixed' as const,
+    };
+
+    beforeEach(async () => {
+      const base = await vi.mocked(fetchMetricItems).getMockImplementation()!({} as never);
+      vi.mocked(fetchMetricItems).mockResolvedValue([...base, personalItem]);
+      vi.mocked(fetchMetricPayments).mockResolvedValue([
+        { entry_group_id: 'g1', entry_type: 'inflow', payment_method: 'Pix', amount: '150.10', date: '2026-06-01' },
+        { entry_group_id: 'g3', entry_type: 'outflow', payment_method: 'Dinheiro', amount: '40.00', date: '2026-06-03' },
+      ]);
+    });
+
+    it('counts it by default and reports it apart', async () => {
+      const body = await (await get('/metrics?period=month&year=2026&month=6&today=2026-12-05')).json();
+      expect(body.totals).toEqual({ inflow: '150.10', outflow: '40.30', net: '109.80' });
+      expect(body.personal).toEqual({ hidden: false, outflow: '40.00' });
+    });
+
+    it('leaves it out of every number when hidden, payments included', async () => {
+      const body = await (await get('/metrics?period=month&year=2026&month=6&today=2026-12-05&personal=hide')).json();
+      expect(body.totals).toEqual({ inflow: '150.10', outflow: '0.30', net: '149.80' });
+      expect(body.by_group).toEqual([{ key: 'grp2', label: 'Imóvel', value: '0.30' }]);
+      expect(body.by_payment_method.outflow).toEqual([]);
+      expect(body.fixed_costs).toEqual({ total: '0.30', average_per_month: '0.30' });
+      expect(body.personal).toEqual({ hidden: true, outflow: '40.00' });
+    });
   });
 });

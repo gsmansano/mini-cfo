@@ -4,12 +4,12 @@ An automated ledger notebook for very small businesses: type an entry, and quick
 
 ## 🏗️ Architecture
 
-- **Frontend:** Next.js 14, Tailwind CSS, TypeScript
-- **Backend:** Hono API, Node.js, TypeScript
-- **Database:** PostgreSQL (local container mapping to Supabase architecture)
-- **Infrastructure:** Docker Compose
+- **Frontend:** Next.js 14 (static export), Tailwind CSS, TypeScript
+- **Backend:** Hono API, TypeScript; runs on Node locally and as a Cloudflare Worker live
+- **Database:** PostgreSQL with row-level security; a local Docker container in development, Supabase (São Paulo) live
+- **Local stack:** Docker Compose (database, API, web app, pgAdmin)
 
-The project uses **npm workspaces** to manage dependencies in a unified monorepo.
+One git repo with **npm workspaces**: `backend/`, `frontend/`, `supabase/migrations/` (the schema) and `scripts/` (Python seeds, logins and backups). The rules behind the design are in `.docs/ARCHITECTURE.md`.
 
 ## 🚀 Getting Started
 
@@ -35,7 +35,15 @@ make dev
 ```
 API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `http://localhost:5050`. Stop with `make down`.
 
-Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`.
+Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`. `make demo-seed` adds about 15 months of fake entries to the dev business; `make demo-clear` removes them. A new business starts with no categories: `make categories BUSINESS=<id> FILE=<json>` adds groups and categories from a file (`scripts/categories/starter.json` is a generic set); it is a dry run unless `APPLY=1`. Every business has a fixed "Pessoal" expense group for the owner's personal spending, which the dashboard can hide; an owner login creates it, and `manage_users.py ensure-personal --business <id>` adds it to an older business.
+
+### 4. Run the checks
+```bash
+npm test                  # unit tests, backend then frontend, no database needed
+npm run test:db           # database tests; start the database first with make dev-db
+npm run build -w backend
+npm run lint -w frontend
+```
 
 ## ☁️ Deploy (live app)
 
@@ -69,7 +77,14 @@ One-time setup on the PC, nothing of it in the repo:
 2. A key pair: `gpg --quick-gen-key "Ellie backups" default default never`. Keep a copy of the private key off the PC (`gpg --export-secret-keys --armor "Ellie backups"`), or no backup can be opened.
 3. The connection, as the `postgres` admin through Supabase's session pooler: `~/.pg_service.conf` with a `[ellie-prod]` section (`host`, `port=5432`, `dbname=postgres`, `user=postgres.<project-ref>`, `sslmode=require`) and the password in `~/.pgpass` (`chmod 600`).
 4. Try it: `BACKUP_GPG_RECIPIENT="Ellie backups" scripts/backup_db.sh`.
-5. Windows Task Scheduler, triggered at log on and daily, action `wsl.exe -d <distro> -e bash -lc 'BACKUP_GPG_RECIPIENT="Ellie backups" ~/projects/personal-cfo/scripts/backup_db.sh'`.
+5. One Windows task, "Ellie backup", weekly on Monday at 12:00. "Run as soon as possible after a missed start" is set, so the backup runs at the next log on when the PC was off. Create it from PowerShell, because `schtasks.exe` cannot set the catch-up:
+   ```powershell
+   $action = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument "-d <distro> -e bash -lc 'BACKUP_GPG_RECIPIENT=""Ellie backups"" ~/projects/personal-cfo/scripts/backup_db.sh'"
+   $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At 12:00
+   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+   Register-ScheduledTask -TaskName 'Ellie backup' -Action $action -Trigger $trigger -Settings $settings
+   ```
+   Test it with `Start-ScheduledTask 'Ellie backup'`; a new file appears in `~/ellie-backups`. Weekly is enough while the live database holds only test data; switch the trigger to daily (`New-ScheduledTaskTrigger -Daily -At 12:00`, then `Set-ScheduledTask -TaskName 'Ellie backup' -Trigger $trigger`) before real data goes in.
 
 Check a backup with `scripts/restore_test.sh ~/ellie-backups/<file>.dump.gpg`: it decrypts the file (asks for the key's passphrase), restores it into a throwaway Postgres 17 container and prints the rows per table; the container is removed afterwards.
 
@@ -79,17 +94,18 @@ The full plan is `.docs/ROADMAP.md`; built vs. planned per rule is in `.docs/ARC
 
 - **Built (MVP, merged 2026-12-06):** quick entry (phone first, grouped items and split payments, unpaid and future entries, recurring and installment plans, card fees and saved cards), owner review of staff entries, ledger with an audit view, calendar, preset dashboard, categories and card settings; tenant isolation through scoped queries and Postgres row-level security; tests and CI on pull requests.
 - **Login:** username and password handed out by the developer (no sign-up, no email), a signed session cookie, and a demo business whose owner can switch to the staff view.
-- **Next:** the MVP dry run, then hosting, backups and the clinic's history import.
+- **Live (2026-12-17):** the Cloudflare Worker and the Supabase database, deployed on every merge to `main`, with a daily keep-alive and weekly encrypted backups on the developer's PC.
+- **Next:** the clinic's business and logins, the MVP dry run on the live app, the handover walkthrough, then the import of the clinic's history.
 
-## 🎨 Styling System
+## 🎨 Styling
 
-- **Design System Isolation:** All styles are strictly governed by a centralized `TOKENS` dictionary mapped to custom dynamic hex configurations (`tailwind.config.ts`). Raw Tailwind strings are prohibited in view layouts.
-- **Atomic Primitives:** UI layouts exclusively consume strictly-typed `<Card>` and `<Button>` components located in `frontend/src/design-system/`.
-- **Hydration Safety:** Zero FOUC (Flash of Unstyled Content) guarantee via an injected blocking local storage theme-resolution script before React hydration.
+- **Tokens only:** pages take every style from the `TOKENS` dictionary (`frontend/src/design-system/tokens.ts`) and the primitives next to it (`Card`, `Button`, `Input`, `Select`, `Field` and others). No raw Tailwind strings in page layouts.
+- **Colour roles:** colours are roles (`bg-page`, `bg-panel`, `text-muted`…) defined as CSS variables per theme in `frontend/src/app/globals.css`; `contrast.test.ts` keeps text at 4.5:1 and control borders at 3:1 in both themes.
+- **No theme flash:** a blocking script in `<head>` reads the saved theme from `localStorage` before React hydrates.
 
 ## 📚 Documentation & AI Engineering Rules
 
-This project follows the shared documentation structure from `_starter`. Everything below is tracked by Git so rules, state and history stay in sync across environments.
+Everything below is tracked by Git, so rules, state and history stay in sync across machines.
 
 - **`CLAUDE.md`**: Entry point. Hard rules, git flow, commands, conventions.
 - **`.docs/IN_DEVELOPMENT.md`**: Work in flight, repo state, active risks (loaded every session).
@@ -99,5 +115,5 @@ This project follows the shared documentation structure from `_starter`. Everyth
 - **`.docs/DECISIONS.md`**: Reasons and history (read on demand).
 - **`.docs/product_scope.md`**: Scope boundary contract.
 - **`.docs/spec_frontend.md`, `.docs/spec_backend.md`, `.docs/schema.dbml`**: Detailed UI spec, backend formulas and DBML schema.
-- **`.agents/logs/`**: One append-only entry per session (`YYYY-MM-DD.md`).
+- **`.agents/logs/`**: One append-only entry per session (`YYYY-MM-DD.md`, then `YYYY-MM-DD-2.md` and so on for later sessions that day).
 - **`.claude/commands/`**: `/catchup` (read-only start-of-session report) and `/wrap` (end-of-session log and doc updates).

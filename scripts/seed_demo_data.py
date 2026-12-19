@@ -25,6 +25,8 @@ MONTHS_AHEAD = 2
 HORIZON_MONTHS = 12
 LAST_DATE = date(2099, 12, 31)
 
+PERSONAL_GROUP = "Pessoal"
+
 BASE_CATEGORY_DEFS = [
     ("11111111-1111-1111-1111-111111111111", "Vendas", "inflow", "Faturamento", None, False),
     ("22222222-2222-2222-2222-222222222222", "Insumos", "outflow", "Custos Variáveis", "variable", False),
@@ -48,6 +50,8 @@ DEMO_CATEGORY_DEFS = [
     ("d0000000-0000-4000-8000-00000000000c", "Sublocação", "inflow", "Outras receitas", None, False),
     ("d0000000-0000-4000-8000-00000000000d", "Brindes", "outflow", "Marketing", "variable", True),
     ("d0000000-0000-4000-8000-00000000000e", "Consultoria", "inflow", "Faturamento", None, True),
+    ("d0000000-0000-4000-8000-00000000000f", "Casa", "outflow", PERSONAL_GROUP, "fixed", False),
+    ("d0000000-0000-4000-8000-000000000010", "Conta pessoal", "outflow", PERSONAL_GROUP, "variable", False),
 ]
 DELETED_GROUPS = [("Marketing", "outflow")]
 EMPTY_GROUPS = [("Eventos", "outflow")]
@@ -78,7 +82,7 @@ METHODS = [("Pix", 45), ("Cartão de crédito", 20), ("Cartão de débito", 15),
 def configure(business, owner, staff):
     global BUSINESS, OWNER, STAFF, VENDAS, INSUMOS, SALARIOS, SERVICOS, ALUGUEL, DEMO_CATEGORIES, SEEDED_CATEGORIES
     global ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS, LIMPEZA, SOFTWARE
-    global IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA, DEMO_CATEGORY_IDS, DEMO_GROUP_NAMES, DEMO_SERIES_IDS
+    global IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA, CASA, CONTA_PESSOAL, DEMO_CATEGORY_IDS, DEMO_GROUP_NAMES, DEMO_SERIES_IDS
     global RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES, PEST_SERIES, PERMIT_SERIES
     global WASTE_SERIES, SUBLET_SERIES, SOFTWARE_SERIES, CHAIR_PLAN, BATHROOM_PLAN, PACKAGE_PLAN, STAFF_PLAN
     global FEE_TABLES, DEMO_FEE_TABLE_IDS, SAVED_CARDS, DEMO_SAVED_CARD_IDS, SALE_CATEGORIES
@@ -96,10 +100,10 @@ def configure(business, owner, staff):
     VENDAS, INSUMOS, SALARIOS, SERVICOS, ALUGUEL = (c[0] for c in base)
     DEMO_CATEGORIES = rekey(DEMO_CATEGORY_DEFS)
     (ATENDIMENTO, PACOTES, ENERGIA, INTERNET, CONTADOR, TAXAS, MANUTENCAO, EQUIPAMENTOS, LIMPEZA, SOFTWARE,
-     IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA) = (c[0] for c in DEMO_CATEGORIES)
+     IMPOSTOS, SUBLOCACAO, BRINDES, CONSULTORIA, CASA, CONTA_PESSOAL) = (c[0] for c in DEMO_CATEGORIES)
     SEEDED_CATEGORIES = DEMO_CATEGORIES if dev else base + DEMO_CATEGORIES
     DEMO_CATEGORY_IDS = [c[0] for c in SEEDED_CATEGORIES]
-    DEMO_GROUP_NAMES = sorted({c[3] for c in SEEDED_CATEGORIES} | {name for name, _ in EMPTY_GROUPS})
+    DEMO_GROUP_NAMES = sorted(({c[3] for c in SEEDED_CATEGORIES} | {name for name, _ in EMPTY_GROUPS}) - {PERSONAL_GROUP})
 
     DEMO_SERIES_IDS = [scoped(series_id(n)) for n in range(1, 15)]
     (RENT_SERIES, SALARY_SERIES, INTERNET_SERIES, ACCOUNTANT_SERIES, CLEANING_SERIES, PEST_SERIES, PERMIT_SERIES,
@@ -403,6 +407,18 @@ class Builder:
             self.add("outflow", [(INSUMOS, amount)], day, paid_on, [(self.method(), amount)], description="Compra de insumos")
             day += timedelta(days=7)
 
+    def personal_spending(self, first):
+        due = clamp_day(first, 10)
+        if due <= self.today:
+            amount = money(self.rng, 600, 900)
+            self.add("outflow", [(CASA, amount)], due, due, [("Pix", amount)], description="Contas de casa")
+        for _ in range(self.rng.randint(1, 2)):
+            day = clamp_day(first, self.rng.randint(1, 28))
+            if day > self.today:
+                continue
+            amount = money(self.rng, 40, 250)
+            self.add("outflow", [(CONTA_PESSOAL, amount)], day, day, [(self.method(), amount)], description="Mercado de casa")
+
     def card_fees(self, first):
         due = clamp_day(first, 28)
         if due > self.today or due >= self.today - timedelta(days=FEES_ON_DAYS_AGO):
@@ -508,6 +524,7 @@ class Builder:
         month = first
         while month <= last_month:
             self.energy_bills(month)
+            self.personal_spending(month)
             self.card_fees(month)
             month = month_start(month, 1)
         self.sales(first, self.today)

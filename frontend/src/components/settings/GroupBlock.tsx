@@ -4,7 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import { ActionMenu } from '@/design-system/ActionMenu';
 import { Button } from '@/design-system/Button';
 import { TOKENS } from '@/design-system/tokens';
-import { countLabel, type ManagedCategory, type ManagedGroup } from '@/lib/categories';
+import { countLabel, PERSONAL_GROUP_HINT, sameSideGroups, type ManagedCategory, type ManagedGroup } from '@/lib/categories';
 import { EXPENSE_TYPE_LABELS } from '@/lib/entries';
 import { CategoryForm } from './CategoryForm';
 import { ConfirmBox } from './ConfirmBox';
@@ -74,7 +74,8 @@ function CategoryRow({ category, group, groups, manage, open, setOpen, notify }:
   );
 }
 
-export function GroupBlock({ group, groups, manage, open, setOpen, notify }: GroupBlockProps) {
+export function GroupBlock({ group, groups: allGroups, manage, open, setOpen, notify }: GroupBlockProps) {
+  const groups = sameSideGroups(allGroups, group.personal);
   const renaming = isOpen(open, 'renameGroup', group.id);
   const deleting = isOpen(open, 'deleteGroup', group.id);
   const adding = isOpen(open, 'newCategory', group.id);
@@ -107,15 +108,18 @@ export function GroupBlock({ group, groups, manage, open, setOpen, notify }: Gro
           </h3>
           <span className={TOKENS.settings.count}>{countLabel(count, 'categoria', 'categorias')}</span>
         </button>
-        <ActionMenu
-          label={`Ações para o grupo ${group.name}`}
-          disabled={renaming || deleting}
-          items={[
-            { label: 'Renomear grupo', onSelect: () => setOpen({ kind: 'renameGroup', id: group.id }) },
-            { label: 'Excluir grupo', danger: true, onSelect: () => setOpen({ kind: 'deleteGroup', id: group.id }) },
-          ]}
-        />
+        {!group.personal && (
+          <ActionMenu
+            label={`Ações para o grupo ${group.name}`}
+            disabled={renaming || deleting}
+            items={[
+              { label: 'Renomear grupo', onSelect: () => setOpen({ kind: 'renameGroup', id: group.id }) },
+              { label: 'Excluir grupo', danger: true, onSelect: () => setOpen({ kind: 'deleteGroup', id: group.id }) },
+            ]}
+          />
+        )}
       </div>
+      {group.personal && <p className={TOKENS.settings.hint}>{PERSONAL_GROUP_HINT}</p>}
       {renaming && (
         <NameForm
           label="Nome do grupo"

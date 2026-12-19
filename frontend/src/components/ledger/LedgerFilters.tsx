@@ -24,7 +24,7 @@ const typeOptions = [
 ];
 
 const statusOptions = [
-  { value: '', label: 'Todas as situações' },
+  { value: '', label: 'Todas' },
   ...(Object.keys(STATUS_LABELS) as ApprovalStatus[]).map((value) => ({ value, label: STATUS_LABELS[value] })),
 ];
 
@@ -85,7 +85,7 @@ export function LedgerFilters({ applied, categories, onApply }: LedgerFiltersPro
       <Field label="Categoria">
         <Select options={categoryOptions} value={draft.categoryId} onChange={(event) => set('categoryId', event.target.value)} />
       </Field>
-      <Field label="Situação">
+      <Field label="Aprovação">
         <Select
           options={statusOptions}
           value={draft.status}

@@ -133,11 +133,7 @@ export function itemAmountLabel(schedule: ScheduleState | null): string {
   return 'Valor (R$)';
 }
 
-export function scheduleKindHint(kind: SeriesKind): string {
-  return kind === 'recurring'
-    ? 'Uma conta que volta sempre, como internet ou aluguel. Digite acima o valor de uma vez, não o total do ano.'
-    : 'Um valor total dividido em partes, cada uma na sua data.';
-}
+export const INSTALLMENTS_HINT = 'Um valor total dividido em partes, cada uma na sua data.';
 
 export const AMOUNT_VARIES_HINT = 'Cada vez fica com ≈ este valor até ser paga. Na hora de pagar, você coloca o valor certo, e as próximas passam a usar esse valor.';
 
@@ -268,11 +264,81 @@ export function validateSchedule(state: ScheduleState, context: ScheduleContext)
   return state.kind === 'installments' ? validateInstallments(state, context) : validateRecurring(state, context);
 }
 
+export const PREVIEW_LINES = 3;
+
+export type PreviewStatus = 'paid' | 'open' | 'overdue';
+
+export interface PreviewLine {
+  date: string;
+  amount: string;
+  status: PreviewStatus;
+  label: string;
+}
+
+export interface RecurringPreview {
+  lines: PreviewLine[];
+  more: string | null;
+}
+
+export interface PreviewInput {
+  startDate: string;
+  totalCents: number | null;
+  entryType: EntryType;
+  firstPaid: boolean;
+  today: string;
+}
+
+function recurringDate(start: string, frequency: Frequency, steps: number): string {
+  if (frequency === 'month') return addMonths(start, steps);
+  if (frequency === 'year') return addMonths(start, steps * 12);
+  return addDays(start, frequency === 'week' ? steps * 7 : steps);
+}
+
+function previewStatus(index: number, date: string, input: PreviewInput): { status: PreviewStatus; label: string } {
+  const inflow = input.entryType === 'inflow';
+  if (index === 0 && input.firstPaid) return { status: 'paid', label: inflow ? 'Recebido' : 'Pago' };
+  if (date < input.today) return { status: 'overdue', label: inflow ? 'Atrasado' : 'Vencido' };
+  return { status: 'open', label: inflow ? 'A receber' : 'A pagar' };
+}
+
+function repeatPhrase(frequency: Frequency, interval: number): string {
+  return interval === 1 ? EVERY_ONE[frequency].toLowerCase() : `a cada ${interval} ${EVERY_MANY[frequency]}`;
+}
+
+export function recurringPreview(state: ScheduleState, input: PreviewInput, shown = PREVIEW_LINES): RecurringPreview | null {
+  const interval = wholeNumber(state.interval, 1, MAX_INTERVAL);
+  if (interval === null || !isValidISODate(input.startDate)) return null;
+  const endDate = state.ends === 'date' && isValidISODate(state.endDate) ? state.endDate : null;
+  const endCount = state.ends === 'count' ? wholeNumber(state.endCount, 1, MAX_OCCURRENCES) : null;
+  if ((state.ends === 'date' && endDate === null) || (state.ends === 'count' && endCount === null)) return null;
+
+  const dates: string[] = [];
+  const limit = state.ends === 'never' ? shown : (endCount ?? MAX_OCCURRENCES + 1);
+  for (let index = 0; index < limit; index += 1) {
+    const date = recurringDate(input.startDate, state.frequency, index * interval);
+    if (endDate !== null && date > endDate) break;
+    dates.push(date);
+  }
+  if (dates.length === 0) return null;
+
+  const lines = dates.slice(0, shown).map((date, index) => {
+    const { status, label } = previewStatus(index, date, input);
+    const amount = input.totalCents === null ? '—' : withEstimate(formatCents(input.totalCents), state.amountVaries && status !== 'paid');
+    return { date, amount, status, label };
+  });
+
+  let more: string | null = null;
+  if (state.ends === 'never') more = `… e continua ${repeatPhrase(state.frequency, interval)}`;
+  else if (dates.length > MAX_OCCURRENCES) more = `… mais de ${MAX_OCCURRENCES} vezes`;
+  else if (dates.length > shown) more = `… até ${formatDate(dates[dates.length - 1])} (${dates.length} vezes)`;
+  return { lines, more };
+}
+
 export function seriesTagLabel(tag: EntrySeriesTag, entryType: EntryType): string {
   if (tag.kind === 'installments') {
     return `${entryType === 'inflow' ? 'Recebimento' : 'Pagamento'} ${tag.index + 1} de ${tag.count ?? '?'}`;
   }
-  return 'Recorrente';
+  return 'Repete';
 }
 
 export interface SeriesPayment {
@@ -326,7 +392,7 @@ export function ruleLabel(series: Pick<SeriesView, 'kind' | 'frequency' | 'inter
 export function savedVerb(schedule: SchedulePayload | undefined): string {
   if (!schedule) return 'Lançamento salvo';
   if (schedule.kind === 'installments') return `Em ${schedule.installments.length} datas`;
-  return 'Recorrente salvo';
+  return 'Repetição salva';
 }
 
 export interface ReviewRow<T extends EntryGroupView> {

@@ -154,18 +154,18 @@ function EndForm({ series, onEnd, onCancel }: { series: SeriesView; onEnd: (date
   return (
     <form onSubmit={end} noValidate className={TOKENS.schedule.box}>
       <div className={TOKENS.ledger.payRow}>
-        <Field label="Encerrar depois de">
+        <Field label="Última vez em">
           <DateInput value={date} onChange={(value) => setDate(value)} disabled={saving} />
         </Field>
         <Button type="submit" variant="danger" size="sm" disabled={saving || !isValidISODate(date)}>
-          {saving ? 'Encerrando...' : 'Encerrar'}
+          {saving ? 'Parando...' : 'Parar de repetir'}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={saving}>
           Cancelar
         </Button>
       </div>
       <p className={TOKENS.schedule.hint}>
-        {`Removemos ${what} em aberto depois dessa data. As já pagas continuam no livro-caixa.`}
+        {`Removemos ${what} em aberto depois dessa data. As já pagas continuam no histórico.`}
       </p>
     </form>
   );
@@ -183,9 +183,9 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
         <span className={`${TOKENS.typography.body} ${TOKENS.ledger.description}`} title={series.description}>
           {series.description}
         </span>
-        <span className={TOKENS.ledger.meta}>{`${ruleLabel(series)} · ${ended ? 'Encerrado' : nextLabel(series)}`}</span>
+        <span className={TOKENS.ledger.meta}>{`${ruleLabel(series)} · ${ended ? 'Não repete mais' : nextLabel(series)}`}</span>
         <span className={TOKENS.ledger.spacer} />
-        <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>{series.kind === 'installments' ? 'Em várias datas' : 'Recorrente'}</span>
+        <span className={`${TOKENS.status.base} ${TOKENS.status.series}`}>{series.kind === 'installments' ? 'Em várias datas' : 'Repete'}</span>
         <span className={series.entry_type === 'inflow' ? TOKENS.entry.amountInflow : TOKENS.entry.amountOutflow}>
           {withEstimate(formatSignedMoney(series.total, series.entry_type), series.amount_varies === true)}
         </span>
@@ -197,12 +197,12 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
             disabled={mode !== 'view'}
             items={[
               ...(editable ? [{ label: 'Editar as próximas', onSelect: () => setMode('edit') }] : []),
-              { label: 'Encerrar', onSelect: () => setMode('end'), danger: true },
+              { label: 'Parar de repetir', onSelect: () => setMode('end'), danger: true },
             ]}
           />
         )}
       </div>
-      <p className={TOKENS.schedule.metaMobile}>{`${ruleLabel(series)} · ${ended ? 'Encerrado' : nextLabel(series)}`}</p>
+      <p className={TOKENS.schedule.metaMobile}>{`${ruleLabel(series)} · ${ended ? 'Não repete mais' : nextLabel(series)}`}</p>
       {mode === 'edit' &&
         (simple ? (
           <EditForm
@@ -217,7 +217,7 @@ export function SeriesItem({ series, categories, onUpdate, onEnd }: SeriesItemPr
         ) : (
           <div className={TOKENS.schedule.box}>
             <p className={TOKENS.schedule.hint}>
-              Esta repetição tem vários itens ou pagamento dividido. Edite as próximas vezes uma a uma no livro-caixa.
+              Esta repetição tem vários itens ou pagamento dividido. Edite as próximas vezes uma a uma no histórico.
             </p>
             <Button type="button" variant="outline" size="sm" onClick={() => setMode('view')}>
               Fechar

@@ -5,9 +5,9 @@ import { todayISO } from '@/lib/format';
 import { useRole } from '@/state/session';
 import { useApiQuery } from './useApiQuery';
 
-export function useFinancialMetrics(period: MetricsPeriod | null, today: string = todayISO()) {
+export function useFinancialMetrics(period: MetricsPeriod | null, today: string = todayISO(), hidePersonal = false) {
   const { role } = useRole();
-  const path = period ? metricsQuery(period, today) : '/metrics';
+  const path = period ? metricsQuery(period, today, hidePersonal) : '/metrics';
   const { data, error, isLoading, refetch } = useApiQuery<FinancialMetrics>(path, {
     enabled: role === 'owner' && period !== null,
   });

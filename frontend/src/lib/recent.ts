@@ -45,7 +45,7 @@ export function seriesRowTotalCents(row: Extract<RecentRow, { kind: 'series' }>)
 
 export function seriesRowLabel(row: Extract<RecentRow, { kind: 'series' }>): string {
   if (row.seriesKind === 'installments') return `Em ${row.count ?? row.entries.length} datas`;
-  return 'Recorrente';
+  return 'Repete';
 }
 
 export function seriesRowToggle(row: Extract<RecentRow, { kind: 'series' }>, open: boolean): string {

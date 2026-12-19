@@ -70,6 +70,7 @@ export interface EntryFormErrors {
   paymentDate?: string;
   description?: string;
   payments?: string;
+  mixed?: string;
   items?: Record<string, { amount?: string; categoryId?: string }>;
   paymentLines?: Record<string, { amount?: string; method?: string }>;
 }
@@ -79,6 +80,20 @@ export interface CategoryOption {
   name: string;
   direction: EntryType;
   expense_type?: ExpenseType | null;
+  personal?: boolean;
+}
+
+export const PERSONAL_MIXED_MESSAGE =
+  'Este lançamento mistura gasto pessoal com gasto do negócio. Se esse gasto foi misturado, faça dois lançamentos diferentes: um para o pessoal e outro para o negócio.';
+
+export function isPersonalEntry(entry: { items: { category_id: string }[] }, categories: CategoryOption[]): boolean {
+  const personal = new Set(categories.filter((category) => category.personal).map((category) => category.id.toLowerCase()));
+  return entry.items.some((item) => personal.has(item.category_id.toLowerCase()));
+}
+
+export function mixesPersonal(categories: (CategoryOption | undefined)[]): boolean {
+  const known = categories.filter((category): category is CategoryOption => category !== undefined);
+  return known.some((category) => category.personal) && known.some((category) => !category.personal);
 }
 
 export function categoryExpenseType(categoryId: string, categories: CategoryOption[]): ExpenseType | '' {
@@ -260,6 +275,7 @@ export function validateEntryForm(
     return { line, cents, category };
   });
   if (Object.keys(itemErrors).length > 0) errors.items = itemErrors;
+  if (mixesPersonal(items.map((item) => item.category))) errors.mixed = PERSONAL_MIXED_MESSAGE;
 
   const itemsCents = items.every((item) => item.cents !== null && item.cents > 0)
     ? items.reduce((total, item) => total + (item.cents as number), 0)
@@ -437,8 +453,8 @@ export function duplicateWarning(count: number, payload: DuplicateFields, catego
 export function duplicateFlag(count: number): string | null {
   if (count < 1) return null;
   return count === 1
-    ? 'Possível duplicado: igual ou parecido com 1 lançamento.'
-    : `Possível duplicado: igual ou parecido com ${count} lançamentos.`;
+    ? 'Parece repetido: igual ou parecido com 1 lançamento.'
+    : `Parece repetido: igual ou parecido com ${count} lançamentos.`;
 }
 
 export interface EntryCategory extends CategoryOption {

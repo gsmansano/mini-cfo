@@ -13,7 +13,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/entry', label: 'Lançar', icon: 'entry', roles: ['owner', 'staff'] },
   { href: '/review', label: 'Revisão', icon: 'review', roles: ['owner'] },
   { href: '/calendar', label: 'Calendário', icon: 'calendar', roles: ['owner'] },
-  { href: '/ledger', label: 'Livro-caixa', icon: 'ledger', roles: ['owner'] },
+  { href: '/ledger', label: 'Histórico', icon: 'ledger', roles: ['owner'] },
   { href: '/dashboard', label: 'Painel', icon: 'dashboard', roles: ['owner'] },
   { href: '/settings', label: 'Configurações', icon: 'settings', roles: ['owner'] },
 ];

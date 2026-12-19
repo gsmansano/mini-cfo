@@ -319,6 +319,9 @@ export const TOKENS = {
     planList: 'mt-1 flex flex-col gap-1 text-sm',
     planLine: 'flex flex-wrap items-center gap-2 tabular-nums',
     planAmount: 'ml-auto font-medium tabular-nums',
+    preview: 'flex flex-col gap-2 rounded-md p-3 bg-panel',
+    previewTitle: 'text-xs font-semibold tracking-wider uppercase text-muted',
+    previewMore: 'text-sm text-muted',
   },
   settings: {
     screen: 'space-y-6',

@@ -38,6 +38,9 @@ describe('period selection', () => {
     expect(metricsQuery({ period: 'month', year: 2026, month: 6 }, '2026-12-05')).toBe(
       '/metrics?today=2026-12-05&period=month&year=2026&month=6'
     );
+    expect(metricsQuery({ period: 'this_month' }, '2026-12-05', true)).toBe(
+      '/metrics?today=2026-12-05&period=this_month&personal=hide'
+    );
   });
 
   it('describes the resolved period', () => {
@@ -122,6 +125,16 @@ describe('breakdowns', () => {
       ['Sáb', 0],
       ['Dom', 0],
     ]);
+  });
+});
+
+describe('personal spending on the dashboard', () => {
+  it('says how much personal spending the numbers hide or include, and nothing when there is none', async () => {
+    const { personalNote } = await import('./dashboard');
+    expect(personalNote({ hidden: true, outflow: '1234.50' })).toBe('R$ 1.234,50 em gastos pessoais escondidos destes números.');
+    expect(personalNote({ hidden: false, outflow: '40.00' })).toBe('Estes números incluem R$ 40,00 em gastos pessoais.');
+    expect(personalNote({ hidden: true, outflow: '0.00' })).toBeNull();
+    expect(personalNote(undefined)).toBeNull();
   });
 });
 

@@ -45,7 +45,7 @@ export function ReviewScreen() {
     try {
       await update(entry, payload);
       setEditingId(null);
-      setNotice({ kind: 'success', text: 'Alterações salvas. O lançamento continua aguardando sua decisão.' });
+      setNotice({ kind: 'success', text: 'Alterações salvas. O lançamento continua esperando sua aprovação.' });
     } catch (cause) {
       if (!isStaleEntry(cause)) throw cause;
       setEditingId(null);
@@ -108,7 +108,7 @@ export function ReviewScreen() {
           </p>
         )}
       </div>
-      <Card title={rows.length > 0 ? `Aguardando (${rows.length})` : 'Aguardando'}>{body()}</Card>
+      <Card title={rows.length > 0 ? `Esperando aprovação (${rows.length})` : 'Esperando aprovação'}>{body()}</Card>
     </div>
   );
 }

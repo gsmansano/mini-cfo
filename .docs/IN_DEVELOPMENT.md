@@ -1,45 +1,51 @@
 # In development
 
-Updated: 2026-12-17. Work in flight only; loaded every session, keep it short.
-Plan: `ROADMAP.md` (Stage F: 18 done, 22 built and waiting for the owner's PC setup; 21 only lacks the phone check; 19 and 20 leftovers, 23, the dry run 17 on the live app, then 24). Backlog: `BACKLOG.md` (read only when asked).
+Updated: 2026-12-18. Work in flight only; loaded every session, keep it short.
+Plan: `ROADMAP.md` (Stage F: 18 done, 22 set up on the PC and waiting only for a second keep-alive day; 21 only lacks the phone check; 19 and 20 leftovers, 23, the dry run 17 on the live app, then 24). Owner's order now: merge PR #9, then the live seed (23); close 22 after the second keep-alive day. Backlog: `BACKLOG.md` (read only when asked).
 
 ## In progress
-- PR #8 (`feat/safety-nets`) open, waiting for CI and the owner's merge: ROADMAP 22 safety nets (daily keep-alive sale into the demo business "Teste", `scripts/backup_db.sh`, `scripts/restore_test.sh`, `manage_users.py set-demo` and `list --ids`), the demo seed for any demo business (`make demo-seed BUSINESS=<id>`), TZ-01 and the README deploy note. Live side done: "Teste" flagged as demo, Worker secrets `KEEPALIVE_BUSINESS_ID` and `KEEPALIVE_USER_ID` set. The cron starts with the merge.
-- The clinic owner's two requests (repeating bills, boleto paid by Pix or cash) are built and still waiting for the owner's browser check.
+- PR #9 (`feat/personal-spending`, pushed): the "Pessoal" group and dashboard switch, the category seed, and the earlier UX commits ("Repete" preview, plain words, README). Owner merges once CI passes; no migration, so Deploy runs through.
+- ROADMAP 23, the live seed (after the deploy, each live write with the owner's OK): the clinic (owner login for the clinic owner, one staff login per receptionist, `make categories` with `~/ellie-onboarding/clinic.json`), a demo business for teaching (owner and staff logins, `make demo-seed`), the owner's father's business (blank, owner and staff logins, `make categories` with `scripts/categories/starter.json`), and "Teste" (a staff login, `ensure-personal`). The owner runs `add-user` in their own terminal. TBD with the owner: the business names, the number of receptionists and the usernames.
+- ROADMAP 22: left, by the owner: a second keep-alive day (Cloudflare "Cron events", after 09:00 Brasília on 2026-12-19); then 22 is done. The first scheduled backup runs Monday 2026-12-21 at 12:00.
 
 ## Next up (max 3)
-- Merge PR #8 once CI passes (no migration, so the deploy runs on its own). Then the owner sets up the PC from the README (`pg_dump` 17, GPG key with a copy off the PC, `~/.pg_service.conf` and `~/.pgpass`, Task Scheduler), runs one restore test of a live backup, and checks two days of both keep-alives (Cloudflare "Cron events", `backup.log`) to close step 22.
-- Owner checks the bill changes in the browser (`make dev-db` then `make dev+`, login `dono`).
-- Then step 23: a staff login for "Teste" and the live demo seed run (both need the owner's OK), the clinic's business, logins and categories; the leftovers (phone check, database tests against a throwaway Supabase); the dry run 17 on the live app, then 24. TBD with the owner: the order.
+- Owner: merge PR #9, then step 23's live runs in the order above, then a login check per business (each sees only its own data).
+- The clinic's trial week: the clinic owner uses the app next to her spreadsheets and gives feedback; the father tries his blank business. Trial data may be wiped afterwards (BACKLOG TRIAL-01).
+- TBD with the owner: the database tests against a throwaway Supabase (20), the phone check (21), the dry run 17 on the live app, then 24; later the ⓘ help (POL-06) and "Como funciona" (HELP-01).
 
 ## Blocked
 - None.
 
 ## Done recently
-- 2026-12-17: demo seed takes `BUSINESS=<id>` (refuses non-demo businesses, ids derived per business, base categories), TZ-01 fixed, README deploy note with where the secrets live; bundled into PR #8.
-- 2026-12-17: ROADMAP 22 built (not closed): daily keep-alive sale, encrypted backup and restore-test scripts tested end to end on local fake data; "Teste" became the developer's demo business on the live app.
-- 2026-12-17: PR #6 squash-merged to `main` (`818586e`) and deployed by the workflow; ruleset "Protect main" active; PR #7 (docs) merged (`3406320`).
-- 2026-12-17: ROADMAP 18 done: Supabase project in São Paulo, one Worker `ellie` with static pages and `/api`, Hyperdrive, "today" in Brazil time, CI on Postgres 17, deploy on merge with a migration guard.
-- 2026-12-16: repeating bills after the clinic owner's demo (BILL-01): "Repete" default, the "Tipo" explanation, the "Pagar" sheet, Boleto only on open bills, `entry_series.amount_varies` with "≈" guesses.
-- 2026-12-15: the API split into `app.ts` with a Node entry and a Worker entry, `wrangler.toml`, Next static export, PBKDF2 at 15,000 rounds for new passwords (`2510541`).
+- 2026-12-18: "Pessoal" for personal spending (`cc2c814`, `cb95eb0`): a fixed expense group (no rename, delete or crossing), no mixed entries, "Esconder gastos pessoais" on the Painel, a "Pessoal" tag in the history, `manage_users.py ensure-personal`; screens checked by the owner. Branch renamed to `feat/personal-spending`; PR #9 opened.
+- 2026-12-18: category seed from a JSON file (`3ffd70e`, `make categories`, dry run by default) with a generic starter set; the clinic's draft lives outside the repo.
+- 2026-12-18: README brought up to date (`0f9008c`): the weekly backup task, checks, live stack.
+- 2026-12-18: PC backup set up; restore test passed; Windows task "Ellie backup" weekly on Monday at 12:00.
+- 2026-12-18: plain-words pass (COPY-01, `fb111f1`) and the "Repete" live preview (`2e49be3`).
+- 2026-12-17: PR #8 squash-merged (`d25d937`) and deployed: keep-alive cron, backup and restore-test scripts, demo seed for any demo business, TZ-01 and TZ-02.
 
 ## Repo state
-- `main` at `3406320` (PR #7 merged 2026-12-17). Working branch `feat/safety-nets`, pushed, PR #8 open: `3ec1c35`, `9488845`, plus this wrap's log commit.
-- Live: Worker `ellie` on its `workers.dev` address (GitHub variable `APP_URL`), deployed from `main` by the workflow; Supabase project in São Paulo with all 14 migrations. It holds only the demo business "Teste" (flagged demo 2026-12-17) with one owner login `teste`, no staff. Worker secrets: `SESSION_SECRET`, `KEEPALIVE_BUSINESS_ID`, `KEEPALIVE_USER_ID`.
-- `main` protected by the repository ruleset "Protect main" (active): PR required with 0 approvals, required checks "Tests, builds and lint" and "Database tests", linear history, no force-push or deletion, no bypass. Check it with `gh api repos/{owner}/{repo}/rulesets`, not the classic branch protection API.
-- Local database lives in an anonymous Docker volume (BACKLOG DEV-06); root-owned files in `frontend/.next` can break the frontend build (DEV-07). `make dev-db` runs in the foreground; for a detached start use `docker compose --profile dev up -d db`.
-- Checks on 2026-12-17: backend tests 232, frontend 275, database tests 131 of 131, backend build; frontend lint and build not rerun locally (no frontend change), CI runs them on PR #8.
-- Latest log: `.agents/logs/2026-12-17-4.md`.
+- `main` at `d25d937` (PR #8 squash-merged 2026-12-17). Working branch `feat/personal-spending` (renamed from `feat/bill-ux`), pushed, PR #9 open: from `a4c0918` (wrap docs) to `cb95eb0`, plus this wrap's docs commit.
+- Live: Worker `ellie` on its `workers.dev` address (GitHub variable `APP_URL`), deployed from `main` (last on 2026-12-17 at 21:32 Brasília, daily cron at 12:00 UTC); Supabase project in São Paulo with all 14 migrations. It holds only the demo business "Teste" (one owner login `teste`, no staff, no "Pessoal" group yet). Worker secrets: `SESSION_SECRET`, `KEEPALIVE_BUSINESS_ID`, `KEEPALIVE_USER_ID`.
+- `main` protected by the ruleset "Protect main" (PR required, checks "Tests, builds and lint" and "Database tests", linear history). Check it with `gh api repos/{owner}/{repo}/rulesets`.
+- Local database in an anonymous Docker volume (BACKLOG DEV-06); root-owned files in `frontend/.next` can break the frontend build (DEV-07). The local dev business now has the "Pessoal" group and fresh demo data.
+- Checks on 2026-12-18: backend tests 251, frontend 290, database tests 132 of 132, backend build, frontend typecheck and lint. The frontend `next build` was not run locally (CI runs it).
+- Latest log: `.agents/logs/2026-12-18-4.md`.
 
 ## Active risks
-- No live backup exists until the owner finishes the PC setup; until then a lost Supabase project loses everything live (only test data today).
-- Backups live only on the developer's PC (owner's choice); copy them off now and then and keep the GPG private key apart (BACKLOG BKP-01). Without the private key no backup opens.
-- The daily keep-alive adds about 365 R$ 1,00 sales a year to "Teste", which shifts its dashboard numbers (BACKLOG KEEP-01).
-- The site is public on `workers.dev`; only the login protects it. We own password safety (hashing, the lock after 5 failures, the session secret in Cloudflare).
-- Schema changes are manual: a merge with a new migration stops the deploy until the owner pushes it with `npx supabase db push --remote` and re-runs Deploy with the tick. Pushing a migration before merging can break the live code if the change is not backward compatible.
+- Until PR #9 is deployed, the live app has no "Pessoal" lock: seed nothing for real use before the deploy.
+- Backups stay weekly during the trial (owner, 2026-12-18) and run only when the PC is on; a week of the clinic's trial entries could be lost. Switch to daily before the clinic relies on the app (BACKLOG BKP-02).
+- Real data arrives with the trial: receptionists may type customers' names in descriptions. It is the clinic's own data, but it is real personal data on Supabase and in the backups; never copy it into logs, docs or chat.
+- Wiping a trial business needs a superuser script (deletes in the app are soft); old backups keep the data until they rotate out (BACKLOG TRIAL-01).
+- "Pessoal" is found by name: a business that lacks the group gets no personal split until `ensure-personal` or an owner login creates it.
+- Tests that depend on the clock can fail in CI after 21:00 Brasília (TZ-02); SQL that turns a timestamp into a date must use `APP_TIME_ZONE`.
+- Backups live only on the developer's PC; copy them off now and then and keep the GPG private key apart (BACKLOG BKP-01).
+- The daily keep-alive adds about 365 R$ 1,00 sales a year to "Teste" (BACKLOG KEEP-01).
+- The site is public on `workers.dev`; only the login protects it.
+- Schema changes are manual: a merge with a new migration stops the deploy until the owner pushes it and re-runs Deploy.
 - The Cloudflare token has more Workers permissions than the deploy needs (BACKLOG DEP-01).
 - Local Docker runs Postgres 15 while Supabase and CI run 17 (BACKLOG DEV-08).
-- Existing paid entries with "Boleto" (none in real data yet) need the real method before any other edit is saved.
+- The "Repete" preview copies the backend's date rule (`occurrenceDate`); a change to one must change the other.
 - An item the owner adds to a staff member's pending group is invisible to that staff member (BACKLOG GRP-01).
 - Open-ended recurring entries are topped up only when the owner opens a screen.
 - Unique category and group names rely on `app.normalize_name` over `unaccent`; an extension upgrade may need a `REINDEX`.

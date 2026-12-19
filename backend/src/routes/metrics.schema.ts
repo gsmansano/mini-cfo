@@ -11,6 +11,7 @@ export const metricsQuerySchema = z
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
     today: z.iso.date().optional(),
+    personal: z.enum(['show', 'hide']).default('show'),
   })
   .superRefine((query, ctx) => {
     const require = (field: 'year' | 'month' | 'from' | 'to') => {

@@ -13,6 +13,7 @@ export interface ManagedCategory {
   group_name: string;
   expense_type: ExpenseType | null;
   updated_at: string;
+  personal?: boolean;
 }
 
 export interface DeletedCategory extends ManagedCategory {
@@ -25,7 +26,15 @@ export interface ManagedGroup {
   name: string;
   direction: EntryType;
   updated_at: string;
+  personal?: boolean;
   categories: ManagedCategory[];
+}
+
+export const PERSONAL_GROUP_HINT =
+  'Gastos pessoais do dono. Este grupo não pode ser renomeado nem excluído, e o Painel pode esconder esses gastos dos números do negócio.';
+
+export function sameSideGroups(groups: ManagedGroup[], personal: boolean | undefined): ManagedGroup[] {
+  return groups.filter((group) => Boolean(group.personal) === Boolean(personal));
 }
 
 export interface CategoryTree {
@@ -76,7 +85,7 @@ export function inUseMessage(details: Details): string {
   const parts = [
     details.recurring_count ? countLabel(details.recurring_count, 'repetição ativa', 'repetições ativas') : null,
     details.open_count ? countLabel(details.open_count, 'lançamento em aberto', 'lançamentos em aberto') : null,
-    details.pending_count ? countLabel(details.pending_count, 'lançamento esperando revisão', 'lançamentos esperando revisão') : null,
+    details.pending_count ? countLabel(details.pending_count, 'lançamento esperando aprovação', 'lançamentos esperando aprovação') : null,
   ].filter((part): part is string => part !== null);
   return `Esta categoria ainda está em uso: ${joinParts(parts)}. Encerre, pague ou mude a categoria deles antes de excluir.`;
 }
@@ -107,6 +116,10 @@ export function categoryErrorMessage(error: unknown, subject: Subject): string {
       return 'Esse grupo não está mais disponível. A lista foi atualizada.';
     case 'missing':
       return 'Escolha o tipo da despesa.';
+    case 'personal_group':
+      return subject === 'group'
+        ? 'O grupo Pessoal não pode ser renomeado nem excluído, e nenhum outro grupo de saída pode se chamar Pessoal.'
+        : 'Uma categoria não pode entrar nem sair do grupo Pessoal. Crie uma nova categoria no grupo certo.';
   }
   if (isStale(error)) return STALE_MESSAGE;
   return describeError(error);

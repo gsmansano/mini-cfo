@@ -109,6 +109,7 @@ describe('expense type rules in the database', () => {
   it('gives the API each category default type', async () => {
     const found = await asOwner(() => fetchActiveCategories(ids.business, [ids.rent, ids.sales]));
     expect(Object.fromEntries(found.map((row) => [row.id, row.expense_type]))).toEqual({ [ids.rent]: 'fixed', [ids.sales]: null });
+    expect(found.every((row) => typeof row.group_name === 'string' && row.group_name.length > 0)).toBe(true);
   });
 });
 

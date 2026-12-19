@@ -70,7 +70,7 @@ export function SeriesPanel({ categories, onChanged }: { categories: EntryCatego
               try {
                 await endSeries(target, endDate);
                 onChanged();
-                setNotice({ kind: 'success', text: `Encerrado depois de ${formatDate(endDate)}: ${target.description}.` });
+                setNotice({ kind: 'success', text: `Não repete mais depois de ${formatDate(endDate)}: ${target.description}.` });
               } catch (cause) {
                 setNotice(failure(cause));
                 throw cause;

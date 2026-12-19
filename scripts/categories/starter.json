@@ -1,0 +1,44 @@
+{
+  "groups": [
+    {
+      "name": "Faturamento",
+      "direction": "inflow",
+      "categories": ["Vendas", "Serviços"]
+    },
+    {
+      "name": "Outras receitas",
+      "direction": "inflow",
+      "categories": ["Outras entradas"]
+    },
+    {
+      "name": "Despesas fixas",
+      "direction": "outflow",
+      "expense_type": "fixed",
+      "categories": ["Aluguel", "Salários", "Contador", "Software"]
+    },
+    {
+      "name": "Contas da casa",
+      "direction": "outflow",
+      "expense_type": "fixed",
+      "categories": ["Energia", "Água", "Internet e telefone"]
+    },
+    {
+      "name": "Custos variáveis",
+      "direction": "outflow",
+      "expense_type": "variable",
+      "categories": ["Mercadorias", "Insumos", "Taxas de cartão", "Entregas"]
+    },
+    {
+      "name": "Impostos",
+      "direction": "outflow",
+      "expense_type": "fixed",
+      "categories": ["Impostos e taxas"]
+    },
+    {
+      "name": "Outras despesas",
+      "direction": "outflow",
+      "expense_type": "exceptional",
+      "categories": ["Manutenção", "Equipamentos", {"name": "Outras saídas", "expense_type": "variable"}]
+    }
+  ]
+}

@@ -6,12 +6,12 @@ import { Card } from '@/design-system/Card';
 import { Field } from '@/design-system/Field';
 import { Select } from '@/design-system/Select';
 import { TOKENS } from '@/design-system/tokens';
-import { categoryErrorMessage, groupsOf, needsGroupChoice, SECTION_TITLES, type DeletedCategory } from '@/lib/categories';
+import { categoryErrorMessage, groupsOf, needsGroupChoice, sameSideGroups, SECTION_TITLES, type DeletedCategory } from '@/lib/categories';
 import { isOpen } from './openForm';
 import type { PanelProps } from './types';
 
 function RestoreRow({ category, manage, open, setOpen, notify }: PanelProps & { category: DeletedCategory }) {
-  const groups = groupsOf(manage.tree, category.direction);
+  const groups = sameSideGroups(groupsOf(manage.tree, category.direction), category.personal);
   const choosing = isOpen(open, 'restore', category.id);
   const [groupId, setGroupId] = useState('');
   const [error, setError] = useState<string | null>(null);
