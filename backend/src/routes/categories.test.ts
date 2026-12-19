@@ -33,6 +33,7 @@ import {
   insertGroup,
   lockCategory,
   lockGroup,
+  renameGroup,
   restoreCategory,
   shareLiveGroup,
   softDeleteCategory,
@@ -95,8 +96,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(fetchCategory).mockResolvedValue(view as never);
   vi.mocked(insertCategory).mockResolvedValue(CATEGORY_ID);
-  vi.mocked(shareLiveGroup).mockResolvedValue({ id: GROUP_ID, direction: 'outflow' });
+  vi.mocked(shareLiveGroup).mockResolvedValue({ id: GROUP_ID, name: 'Contas', direction: 'outflow' });
   vi.mocked(lockCategory).mockResolvedValue(lockedCategory() as never);
+  vi.mocked(fetchGroup).mockResolvedValue({ id: GROUP_ID, name: 'Contas', direction: 'outflow', updated_at: UPDATED });
   vi.mocked(fetchCategoryUsage).mockResolvedValue(noUsage);
 });
 
@@ -132,6 +134,19 @@ describe('GET /categories/manage', () => {
     expect(body.groups[1].categories).toEqual([]);
     expect(body.deleted.map((c: { name: string }) => c.name)).toEqual(['Telefone']);
   });
+
+  it('marks the personal group and its categories', async () => {
+    vi.mocked(fetchLiveGroups).mockResolvedValue([
+      { id: GROUP_ID, name: 'Pessoal', direction: 'outflow', updated_at: UPDATED },
+      { id: OTHER_GROUP_ID, name: 'Pessoal', direction: 'inflow', updated_at: UPDATED },
+    ]);
+    vi.mocked(fetchManagedCategories).mockResolvedValue([
+      { ...view, group_name: 'Pessoal', deleted_at: null, group_deleted: false },
+    ] as never);
+    const body = await (await call('GET', '/categories/manage')).json();
+    expect(body.groups.map((g: { personal: boolean }) => g.personal)).toEqual([true, false]);
+    expect(body.groups[0].categories[0].personal).toBe(true);
+  });
 });
 
 describe('POST /categories', () => {
@@ -153,7 +168,7 @@ describe('POST /categories', () => {
     expect(missing.status).toBe(400);
     expect((await missing.json()).error.details.reason).toBe('missing');
 
-    vi.mocked(shareLiveGroup).mockResolvedValue({ id: GROUP_ID, direction: 'inflow' });
+    vi.mocked(shareLiveGroup).mockResolvedValue({ id: GROUP_ID, name: 'Contas', direction: 'inflow' });
     const notAllowed = await call('POST', '/categories', { name: 'Consulta', group_id: GROUP_ID, expense_type: 'fixed' });
     expect(notAllowed.status).toBe(400);
     expect((await notAllowed.json()).error.details.reason).toBe('not_allowed');
@@ -198,7 +213,7 @@ describe('PATCH /categories/:id', () => {
   });
 
   it('refuses a group of the other kind', async () => {
-    vi.mocked(shareLiveGroup).mockResolvedValue({ id: OTHER_GROUP_ID, direction: 'inflow' });
+    vi.mocked(shareLiveGroup).mockResolvedValue({ id: OTHER_GROUP_ID, name: 'Contas', direction: 'inflow' });
     const response = await call('PATCH', `/categories/${CATEGORY_ID}`, edit);
     expect(response.status).toBe(400);
     expect((await response.json()).error.details.reason).toBe('group_kind');
@@ -237,6 +252,48 @@ describe('DELETE /categories/:id', () => {
       pending_count: 0,
     });
     expect(softDeleteCategory).not.toHaveBeenCalled();
+  });
+});
+
+describe('the personal group boundary', () => {
+  const pessoal = (id: string) => ({ id, name: 'Pessoal', direction: 'outflow' as const });
+  const contas = (id: string) => ({ id, name: 'Contas', direction: 'outflow' as const });
+  const move = { name: 'Luz', group_id: OTHER_GROUP_ID, updated_at: VERSION };
+
+  async function expectPersonalRefusal(response: Response) {
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.details).toEqual({ field: 'group_id', reason: 'personal_group' });
+  }
+
+  it('refuses to move a category into the personal group', async () => {
+    vi.mocked(shareLiveGroup).mockResolvedValue(pessoal(OTHER_GROUP_ID));
+    vi.mocked(fetchGroup).mockResolvedValue({ ...contas(GROUP_ID), updated_at: UPDATED });
+    await expectPersonalRefusal(await call('PATCH', `/categories/${CATEGORY_ID}`, move));
+    expect(updateCategory).not.toHaveBeenCalled();
+  });
+
+  it('refuses to move a personal category out', async () => {
+    vi.mocked(shareLiveGroup).mockResolvedValue(contas(OTHER_GROUP_ID));
+    vi.mocked(fetchGroup).mockResolvedValue({ ...pessoal(GROUP_ID), updated_at: UPDATED });
+    await expectPersonalRefusal(await call('PATCH', `/categories/${CATEGORY_ID}`, move));
+    expect(updateCategory).not.toHaveBeenCalled();
+  });
+
+  it('lets a personal category be renamed in place', async () => {
+    vi.mocked(shareLiveGroup).mockResolvedValue(pessoal(GROUP_ID));
+    const response = await call('PATCH', `/categories/${CATEGORY_ID}`, { ...move, group_id: GROUP_ID });
+    expect(response.status).toBe(200);
+    expect(fetchGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses to restore a category into a group on the other side', async () => {
+    vi.mocked(lockCategory).mockResolvedValue(lockedCategory({ deleted_at: UPDATED }) as never);
+    vi.mocked(shareLiveGroup).mockResolvedValue(pessoal(OTHER_GROUP_ID));
+    vi.mocked(fetchGroup).mockResolvedValue({ ...contas(GROUP_ID), updated_at: UPDATED });
+    await expectPersonalRefusal(
+      await call('POST', `/categories/${CATEGORY_ID}/restore`, { updated_at: VERSION, group_id: OTHER_GROUP_ID })
+    );
+    expect(restoreCategory).not.toHaveBeenCalled();
   });
 });
 
@@ -318,6 +375,26 @@ describe('/category-groups', () => {
 
     expect((await call('DELETE', `/category-groups/${GROUP_ID}`, { updated_at: VERSION })).status).toBe(200);
     expect(softDeleteGroup).toHaveBeenCalledWith(BUSINESS_ID, GROUP_ID, OWNER_ID);
+  });
+
+  it('never renames or deletes the personal group', async () => {
+    vi.mocked(lockGroup).mockResolvedValue(lockedGroup({ name: 'Pessoal' }) as never);
+    const rename = await call('PATCH', `/category-groups/${GROUP_ID}`, { name: 'Casa', updated_at: VERSION });
+    expect(rename.status).toBe(409);
+    expect((await rename.json()).error.details).toEqual({ reason: 'personal_group' });
+    const remove = await call('DELETE', `/category-groups/${GROUP_ID}`, { updated_at: VERSION });
+    expect(remove.status).toBe(409);
+    expect(renameGroup).not.toHaveBeenCalled();
+    expect(softDeleteGroup).not.toHaveBeenCalled();
+  });
+
+  it('refuses to give an expense group the personal name, but not an income group', async () => {
+    const refused = await call('PATCH', `/category-groups/${GROUP_ID}`, { name: ' pessoal ', updated_at: VERSION });
+    expect(refused.status).toBe(409);
+    expect(renameGroup).not.toHaveBeenCalled();
+
+    vi.mocked(lockGroup).mockResolvedValue(lockedGroup({ direction: 'inflow' }) as never);
+    expect((await call('PATCH', `/category-groups/${GROUP_ID}`, { name: 'Pessoal', updated_at: VERSION })).status).toBe(200);
   });
 
   it('answers 404 for a deleted group', async () => {

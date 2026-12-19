@@ -139,7 +139,7 @@ function lockedGroup(overrides: Partial<LockedGroup> = {}): LockedGroup {
 beforeEach(() => {
   vi.mocked(fetchActiveCategories)
     .mockReset()
-    .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, direction: 'inflow', expense_type: null })));
+    .mockImplementation(async (_businessId, ids) => ids.map((id) => ({ id, group_name: 'Contas', direction: 'inflow', expense_type: null })));
   vi.mocked(insertEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
   vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
   vi.mocked(lockEntryGroup).mockReset().mockResolvedValue(lockedGroup());
@@ -220,7 +220,7 @@ describe('POST /ledgers totals and categories', () => {
   });
 
   it('rejects a category from another business or not active', async () => {
-    vi.mocked(fetchActiveCategories).mockResolvedValue([{ id: CATEGORY_ID, direction: 'inflow' }]);
+    vi.mocked(fetchActiveCategories).mockResolvedValue([{ id: CATEGORY_ID, group_name: 'Contas', direction: 'inflow' }]);
     await expectError(await post(splitBody), 400, 'VALIDATION_ERROR');
     expect(fetchActiveCategories).toHaveBeenCalledWith(BUSINESS_ID, [CATEGORY_ID, OTHER_CATEGORY_ID], []);
     expect(insertEntryGroup).not.toHaveBeenCalled();
@@ -228,17 +228,44 @@ describe('POST /ledgers totals and categories', () => {
 
   it('rejects an item whose category direction does not match the entry type', async () => {
     vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
-      ids.map((id) => ({ id, direction: id === OTHER_CATEGORY_ID ? 'outflow' : 'inflow' }))
+      ids.map((id) => ({ id, group_name: 'Contas', direction: id === OTHER_CATEGORY_ID ? 'outflow' : 'inflow' }))
     );
     await expectError(await post(splitBody), 400, 'VALIDATION_ERROR');
     expect(insertEntryGroup).not.toHaveBeenCalled();
   });
 });
 
+describe('POST /ledgers personal spending', () => {
+  const expenseBody = {
+    ...splitBody,
+    entry_type: 'outflow',
+    items: [
+      { category_id: CATEGORY_ID, amount: 120 },
+      { category_id: OTHER_CATEGORY_ID, amount: 50 },
+    ],
+  };
+
+  it('refuses an entry that mixes personal and business items', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
+      ids.map((id) => ({ id, group_name: id === CATEGORY_ID ? 'Pessoal' : 'Contas', direction: 'outflow', expense_type: 'fixed' }))
+    );
+    const json = await expectError(await post(expenseBody), 400, 'VALIDATION_ERROR');
+    expect(json.error.details).toEqual({ field: 'items', reason: 'personal_mixed' });
+    expect(insertEntryGroup).not.toHaveBeenCalled();
+  });
+
+  it('accepts an entry with only personal items, from staff too', async () => {
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
+      ids.map((id) => ({ id, group_name: 'Pessoal', direction: 'outflow', expense_type: 'variable' }))
+    );
+    expect((await post(expenseBody, 'staff')).status).toBe(201);
+  });
+});
+
 describe('POST /ledgers insert', () => {
   it('gives each expense item its category type unless the item sets its own', async () => {
     vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
-      ids.map((id) => ({ id, direction: 'outflow', expense_type: id === CATEGORY_ID ? 'fixed' : 'variable' }))
+      ids.map((id) => ({ id, group_name: 'Contas', direction: 'outflow', expense_type: id === CATEGORY_ID ? 'fixed' : 'variable' }))
     );
     const body = {
       ...splitBody,
@@ -624,7 +651,7 @@ describe('PATCH /ledgers/:id', () => {
 
   it('keeps an expense item type the owner changed on edit', async () => {
     vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) =>
-      ids.map((id) => ({ id, direction: 'outflow', expense_type: 'variable' }))
+      ids.map((id) => ({ id, group_name: 'Contas', direction: 'outflow', expense_type: 'variable' }))
     );
     const body = {
       ...editBody,
@@ -639,7 +666,7 @@ describe('PATCH /ledgers/:id', () => {
   });
 
   it('checks every category against the entry type', async () => {
-    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) => ids.map((id) => ({ id, direction: 'outflow' })));
+    vi.mocked(fetchActiveCategories).mockImplementation(async (_b, ids) => ids.map((id) => ({ id, group_name: 'Contas', direction: 'outflow' })));
     await expectError(await edit(editBody), 400, 'VALIDATION_ERROR');
     expect(replaceEntryGroup).not.toHaveBeenCalled();
   });

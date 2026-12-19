@@ -9,6 +9,7 @@ import {
   softDeleteGroup,
 } from '../db/categories';
 import { collapseSpaces } from '../core/finance/categories';
+import { isPersonalGroup } from '../core/finance/personal';
 import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
@@ -29,6 +30,10 @@ categoryGroupsRoute.use('*', ownerOnly);
 
 
 const groupNotFound = (): Failure => ({ status: 404, body: createError('NOT_FOUND', 'Group not found') });
+const personalGroup = (message: string): Failure => ({
+  status: 409,
+  body: createError('CONFLICT', message, { reason: 'personal_group' }),
+});
 const nameTaken = (): Failure => ({
   status: 409,
   body: createError('CONFLICT', 'A group with this name already exists', { field: 'name', reason: 'name_taken' }),
@@ -37,7 +42,7 @@ const nameTaken = (): Failure => ({
 
 async function respondWithGroup(c: Context, businessId: string, id: string, status: 200 | 201 = 200) {
   const group = await fetchGroup(businessId, id);
-  return group ? c.json(group, status) : fail(c, groupNotFound());
+  return group ? c.json({ ...group, personal: isPersonalGroup(group) }, status) : fail(c, groupNotFound());
 }
 
 async function lockLiveGroup(c: Context, businessId: string, version: string) {
@@ -58,7 +63,7 @@ async function lockLiveGroup(c: Context, businessId: string, version: string) {
       },
     };
   }
-  return { ok: true as const, id: locked.row.id };
+  return { ok: true as const, id: locked.row.id, personal: isPersonalGroup(locked.row), direction: locked.row.direction };
 }
 
 categoryGroupsRoute.post('/', validateBody(createGroupSchema), async (c) => {
@@ -87,6 +92,12 @@ categoryGroupsRoute.patch('/:id', validateBody(renameGroupSchema), async (c) => 
   if (!locked.ok) {
     return fail(c, locked.failure);
   }
+  if (locked.personal) {
+    return fail(c, personalGroup('The personal group cannot be renamed'));
+  }
+  if (isPersonalGroup({ name: input.name, direction: locked.direction })) {
+    return fail(c, personalGroup('Another group cannot take the personal group name'));
+  }
   try {
     await renameGroup(user.businessId, locked.id, user.userId, collapseSpaces(input.name));
     return respondWithGroup(c, user.businessId, locked.id);
@@ -104,6 +115,9 @@ categoryGroupsRoute.delete('/:id', validateBody(versionOnlySchema), async (c) =>
   const locked = await lockLiveGroup(c, user.businessId, input.updated_at);
   if (!locked.ok) {
     return fail(c, locked.failure);
+  }
+  if (locked.personal) {
+    return fail(c, personalGroup('The personal group cannot be deleted'));
   }
   const categoryCount = await countLiveCategories(user.businessId, locked.id);
   if (categoryCount > 0) {

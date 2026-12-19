@@ -123,7 +123,7 @@ beforeEach(() => {
   vi.mocked(fetchActiveCategories)
     .mockReset()
     .mockImplementation(async (_businessId, ids) =>
-      ids.map((id) => ({ id, direction: 'outflow', expense_type: 'fixed' as const }))
+      ids.map((id) => ({ id, group_name: 'Contas', direction: 'outflow', expense_type: 'fixed' as const }))
     );
   vi.mocked(insertEntryGroup).mockReset();
   vi.mocked(fetchEntryGroup).mockReset().mockResolvedValue({ entry_group_id: GROUP_ID, payments: [] } as never);
@@ -195,7 +195,7 @@ describe('POST /ledgers with a recurring schedule', () => {
 describe('POST /ledgers with installments', () => {
   beforeEach(() => {
     vi.mocked(fetchActiveCategories).mockImplementation(async (_businessId, ids) =>
-      ids.map((id) => ({ id, direction: 'inflow', expense_type: null }))
+      ids.map((id) => ({ id, group_name: 'Contas', direction: 'inflow', expense_type: null }))
     );
   });
 

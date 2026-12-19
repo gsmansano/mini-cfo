@@ -3,6 +3,7 @@ import {
   fetchCategories,
   fetchCategory,
   fetchCategoryUsage,
+  fetchGroup,
   fetchLiveGroups,
   fetchManagedCategories,
   insertCategory,
@@ -14,6 +15,7 @@ import {
   updateCategory,
 } from '../db/categories';
 import { collapseSpaces, isCategoryInUse, resolveCategoryExpenseType, type Direction } from '../core/finance/categories';
+import { isPersonalGroup } from '../core/finance/personal';
 import { ownerOnly } from '../middleware/owner';
 import { isId } from '../utils/ids';
 import { validateBody } from '../middleware/validate';
@@ -49,6 +51,13 @@ const nameTaken = (): Failure => ({
   status: 409,
   body: createError('CONFLICT', 'A category with this name already exists', { field: 'name', reason: 'name_taken' }),
 });
+const personalSwap = (): Failure => ({
+  status: 409,
+  body: createError('CONFLICT', 'A category cannot move into or out of the personal group', {
+    field: 'group_id',
+    reason: 'personal_group',
+  }),
+});
 const changed = (updatedAt: Date): Failure => ({
   status: 409,
   body: createError('CONFLICT', 'Category changed since it was loaded', { reason: 'changed', updated_at: updatedAt }),
@@ -59,7 +68,7 @@ async function checkGroup(
   businessId: string,
   groupId: string,
   direction?: Direction
-): Promise<Checked<{ direction: Direction }>> {
+): Promise<Checked<{ direction: Direction; personal: boolean }>> {
   const group = await shareLiveGroup(businessId, groupId);
   if (!group) {
     return { ok: false, failure: groupNotFound() };
@@ -67,7 +76,15 @@ async function checkGroup(
   if (direction && group.direction !== direction) {
     return { ok: false, failure: otherKindGroup() };
   }
-  return { ok: true, direction: group.direction };
+  return { ok: true, direction: group.direction, personal: isPersonalGroup(group) };
+}
+
+async function staysOnItsSide(businessId: string, fromGroupId: string, toGroupId: string, toPersonal: boolean) {
+  if (fromGroupId.toLowerCase() === toGroupId.toLowerCase()) {
+    return true;
+  }
+  const from = await fetchGroup(businessId, fromGroupId);
+  return from !== null && isPersonalGroup(from) === toPersonal;
 }
 
 function expenseTypeFailure(reason: 'missing' | 'not_allowed'): Failure {
@@ -75,9 +92,13 @@ function expenseTypeFailure(reason: 'missing' | 'not_allowed'): Failure {
   return { status: 400, body: createError('VALIDATION_ERROR', message, { field: 'expense_type', reason }) };
 }
 
+function withPersonal<T extends { group_name: string; direction: Direction }>(category: T): T & { personal: boolean } {
+  return { ...category, personal: isPersonalGroup({ name: category.group_name, direction: category.direction }) };
+}
+
 async function respondWithCategory(c: Context, businessId: string, id: string, status: 200 | 201 = 200) {
   const category = await fetchCategory(businessId, id);
-  return category ? c.json(category, status) : fail(c, categoryNotFound());
+  return category ? c.json(withPersonal(category), status) : fail(c, categoryNotFound());
 }
 
 async function withNameCheck(c: Context, write: () => Promise<Response>): Promise<Response> {
@@ -92,7 +113,7 @@ async function withNameCheck(c: Context, write: () => Promise<Response>): Promis
 }
 
 categoriesRoute.get('/', async (c) => {
-  return c.json(await fetchCategories(c.get('user').businessId));
+  return c.json((await fetchCategories(c.get('user').businessId)).map(withPersonal));
 });
 
 categoriesRoute.get('/manage', ownerOnly, async (c) => {
@@ -102,11 +123,12 @@ categoriesRoute.get('/manage', ownerOnly, async (c) => {
   return c.json({
     groups: groups.map((group) => ({
       ...group,
+      personal: isPersonalGroup(group),
       categories: live
         .filter((category) => category.group_id === group.id)
-        .map(({ deleted_at, group_deleted, ...category }) => category),
+        .map(({ deleted_at, group_deleted, ...category }) => withPersonal(category)),
     })),
-    deleted: categories.filter((category) => category.deleted_at !== null),
+    deleted: categories.filter((category) => category.deleted_at !== null).map(withPersonal),
   });
 });
 
@@ -151,6 +173,9 @@ categoriesRoute.patch('/:id', ownerOnly, validateBody(updateCategorySchema), asy
   const group = await checkGroup(user.businessId, input.group_id, locked.row.direction);
   if (!group.ok) {
     return fail(c, group.failure);
+  }
+  if (!(await staysOnItsSide(user.businessId, locked.row.group_id, input.group_id, group.personal))) {
+    return fail(c, personalSwap());
   }
   const expenseType = resolveCategoryExpenseType(locked.row.direction, input.expense_type, locked.row.expense_type);
   if (!expenseType.ok) {
@@ -216,6 +241,9 @@ categoriesRoute.post('/:id/restore', ownerOnly, validateBody(restoreCategorySche
       });
     }
     return fail(c, group.failure);
+  }
+  if (!(await staysOnItsSide(user.businessId, locked.row.group_id, groupId, group.personal))) {
+    return fail(c, personalSwap());
   }
 
   return withNameCheck(c, async () => {

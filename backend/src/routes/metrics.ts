@@ -14,6 +14,7 @@ import type { MetricBucket, MetricFacts } from '../core/finance/metric_engine';
 import { canReadReports } from '../core/finance/permissions';
 import { buildDashboard, type Dashboard, type Extremes, type OpenTotal, type SeriesRow } from '../core/finance/presets';
 import { resolvePeriod } from '../core/finance/periods';
+import { isPersonalGroup, personalOutflow, splitPersonal } from '../core/finance/personal';
 import { validateQuery } from '../middleware/validate';
 import { createError } from '../utils/errors';
 import { serverToday } from '../utils/today';
@@ -42,6 +43,7 @@ function baseFacts(items: MetricItemRow[], payments: MetricPaymentRow[]): Metric
       categoryGroupId: row.category_group_id,
       categoryGroup: row.category_group,
       expenseType: row.expense_type,
+      personal: isPersonalGroup({ name: row.category_group, direction: row.entry_type }),
     })),
     payments: payments.map((row) => ({
       entryGroupId: row.entry_group_id,
@@ -67,7 +69,7 @@ const extreme = (value: Extremes) =>
     lowest: { key: value.lowest.key, value: money(value.lowest.value) },
   };
 
-function toResponse(dashboard: Dashboard) {
+function toResponse(dashboard: Dashboard, personal: { hidden: boolean; outflow: number }) {
   return {
     period: { from: dashboard.period.from, to: dashboard.period.to, elapsed_to: dashboard.period.elapsedTo },
     totals: {
@@ -108,6 +110,7 @@ function toResponse(dashboard: Dashboard) {
       estimated: dashboard.cardFees.estimated,
       turned_on: dashboard.cardFees.turnedOn,
     },
+    personal: { hidden: personal.hidden, outflow: money(personal.outflow) },
   };
 }
 
@@ -128,5 +131,10 @@ metricsRoute.get('/', validateQuery(metricsQuerySchema), async (c) => {
   const payments = await fetchMetricPayments(range);
   const fees = await fetchMetricGroupFees({ ...range, today });
   const turnedOn = await fetchFeesTurnedOnDays(range);
-  return c.json(toResponse(buildDashboard(toFacts(items, payments, fees), period, today, turnedOn)));
+  const facts = toFacts(items, payments, fees);
+  const hidden = query.personal === 'hide';
+  const shown = hidden ? splitPersonal(facts).business : facts;
+  return c.json(
+    toResponse(buildDashboard(shown, period, today, turnedOn), { hidden, outflow: personalOutflow(facts, period) })
+  );
 });

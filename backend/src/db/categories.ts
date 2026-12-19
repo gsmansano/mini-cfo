@@ -105,9 +105,11 @@ export async function fetchGroup(businessId: string, id: string): Promise<GroupV
   return result.rows[0] ?? null;
 }
 
-export async function shareLiveGroup(businessId: string, id: string): Promise<{ id: string; direction: Direction } | null> {
-  const result = await db().query<{ id: string; direction: Direction }>(
-    `SELECT id, direction FROM category_groups
+export type SharedGroup = { id: string; name: string; direction: Direction };
+
+export async function shareLiveGroup(businessId: string, id: string): Promise<SharedGroup | null> {
+  const result = await db().query<SharedGroup>(
+    `SELECT id, name, direction FROM category_groups
      WHERE business_id = $1 AND id = $2 AND deleted_at IS NULL
      FOR SHARE`,
     [businessId, id]

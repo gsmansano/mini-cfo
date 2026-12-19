@@ -8,6 +8,7 @@ import {
   type ExpenseType,
   type TypedItem,
 } from '../core/finance/entry_group';
+import { isPersonalGroup, mixesPersonal } from '../core/finance/personal';
 import { createError } from '../utils/errors';
 import type { Checked, Failure } from '../utils/failure';
 
@@ -38,6 +39,18 @@ export async function checkCategories(
         status: 400,
         body: createError('VALIDATION_ERROR', 'Entry type does not match the category direction', {
           field: 'entry_type',
+        }),
+      },
+    };
+  }
+  if (mixesPersonal(found.map((category) => isPersonalGroup({ name: category.group_name, direction: category.direction })))) {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        body: createError('VALIDATION_ERROR', 'Personal and business items cannot share an entry', {
+          field: 'items',
+          reason: 'personal_mixed',
         }),
       },
     };
