@@ -10,6 +10,7 @@ import psycopg2
 from passwords import generate_password, hash_password
 
 USERNAME = re.compile(r"^[a-z0-9._-]{3,40}$")
+PERSONAL_GROUP = "Pessoal"
 MIN_PASSWORD = 8
 
 
@@ -57,6 +58,38 @@ def add_business(cursor, args):
     print(f"Business created: {business_id}{' (demo)' if args.demo else ''}")
 
 
+def ensure_personal_group(cursor, business, owner):
+    cursor.execute(
+        """SELECT 1 FROM category_groups
+           WHERE business_id = %s AND direction = 'outflow' AND deleted_at IS NULL
+             AND app.normalize_name(name) = app.normalize_name(%s)""",
+        (business, PERSONAL_GROUP),
+    )
+    if cursor.fetchone() is not None:
+        return False
+    cursor.execute(
+        "INSERT INTO category_groups (business_id, name, direction, created_by_user_id) VALUES (%s, %s, 'outflow', %s)",
+        (business, PERSONAL_GROUP, owner),
+    )
+    return True
+
+
+def ensure_personal(cursor, args):
+    cursor.execute("SELECT name FROM businesses WHERE id = %s", (args.business,))
+    row = cursor.fetchone()
+    if row is None:
+        fail("no business with that id")
+    cursor.execute(
+        "SELECT user_id::text FROM memberships WHERE business_id = %s AND role = 'owner' ORDER BY created_at, user_id",
+        (args.business,),
+    )
+    owner = cursor.fetchone()
+    if owner is None:
+        fail("the business needs an owner login first (add-user --role owner)")
+    created = ensure_personal_group(cursor, args.business, owner[0])
+    print(f"{row[0]}: group {PERSONAL_GROUP} {'created' if created else 'already there'}")
+
+
 def add_user(cursor, args):
     username = clean_username(args.username)
     cursor.execute("SELECT name FROM businesses WHERE id = %s", (args.business,))
@@ -81,6 +114,8 @@ def add_user(cursor, args):
         (user_id, username, hash_password(password)),
     )
     print(f"Login created: {username} ({args.role})")
+    if args.role == "owner" and ensure_personal_group(cursor, args.business, user_id):
+        print(f"Group {PERSONAL_GROUP} created for personal spending")
 
 
 def reset_password(cursor, args):
@@ -163,6 +198,10 @@ def parser():
     demo.add_argument("--business", required=True, help="business id")
     demo.add_argument("--off", action="store_true")
     demo.set_defaults(run=set_demo)
+
+    personal = commands.add_parser("ensure-personal", help="create the fixed Pessoal expense group when the business lacks it")
+    personal.add_argument("--business", required=True, help="business id")
+    personal.set_defaults(run=ensure_personal)
     return root
 
 

@@ -45,6 +45,16 @@ export interface FinancialMetrics {
   open: { to_pay: OpenTotal; to_receive: OpenTotal; overdue: { to_pay: OpenTotal; to_receive: OpenTotal } };
   fixed_costs: { total: string; average_per_month: string };
   card_fees?: { total: string; estimated: boolean; turned_on: string | null };
+  personal?: { hidden: boolean; outflow: string };
+}
+
+export function personalNote(personal: FinancialMetrics['personal']): string | null {
+  const cents = toCents(personal?.outflow ?? '0') ?? 0;
+  if (!personal || cents <= 0) return null;
+  const amount = formatCents(cents);
+  return personal.hidden
+    ? `${amount} em gastos pessoais escondidos destes números.`
+    : `Estes números incluem ${amount} em gastos pessoais.`;
 }
 
 export type CardNames = Map<string, string>;
@@ -117,11 +127,12 @@ export function toMetricsPeriod(selection: PeriodSelection): MetricsPeriod | nul
   }
 }
 
-export function metricsQuery(period: MetricsPeriod, today: string): string {
+export function metricsQuery(period: MetricsPeriod, today: string, hidePersonal = false): string {
   const params = new URLSearchParams({ today });
   for (const [key, value] of Object.entries(period)) {
     params.set(key, String(value));
   }
+  if (hidePersonal) params.set('personal', 'hide');
   return `/metrics?${params.toString()}`;
 }
 

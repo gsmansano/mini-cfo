@@ -376,6 +376,12 @@ export function QuickEntryForm({
         </p>
       )}
 
+      {errors.mixed && (
+        <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
+          {errors.mixed}
+        </p>
+      )}
+
       {formError && (
         <p role="alert" className={`${TOKENS.feedback.base} ${TOKENS.feedback.error}`}>
           {formError}

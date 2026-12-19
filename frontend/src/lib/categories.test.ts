@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
-import { categoryErrorMessage, groupsOf, inUseMessage, isStale, keptCategoryOptions, needsGroupChoice, STALE_MESSAGE, validateName, type CategoryTree } from './categories';
+import { categoryErrorMessage, groupsOf, sameSideGroups, inUseMessage, isStale, keptCategoryOptions, needsGroupChoice, STALE_MESSAGE, validateName, type CategoryTree } from './categories';
 
 const conflict = (details: Record<string, unknown>) => new ApiError(409, 'CONFLICT', 'conflict', details);
 
@@ -42,6 +42,11 @@ describe('categoryErrorMessage', () => {
     expect(isStale(conflict({ reason: 'in_use' }))).toBe(false);
   });
 
+  it('explains the fixed personal group', () => {
+    expect(categoryErrorMessage(conflict({ reason: 'personal_group' }), 'group')).toContain('grupo Pessoal não pode ser renomeado');
+    expect(categoryErrorMessage(conflict({ reason: 'personal_group' }), 'category')).toContain('não pode entrar nem sair do grupo Pessoal');
+  });
+
   it('falls back to the generic messages', () => {
     expect(categoryErrorMessage(new ApiError(0, 'NETWORK_ERROR', 'down'), 'category')).toContain('Sem conexão');
   });
@@ -77,5 +82,15 @@ describe('keptCategoryOptions', () => {
     ];
     expect(keptCategoryOptions(items, new Set(['b']))).toEqual([{ value: 'A', label: 'Telefone (excluída)' }]);
     expect(keptCategoryOptions(items, new Set(['a', 'b']))).toEqual([]);
+  });
+});
+
+describe('sameSideGroups', () => {
+  const group = (id: string, personal?: boolean) => ({ id, name: id, direction: 'outflow' as const, updated_at: '', personal, categories: [] });
+
+  it('offers a personal category only the personal group, and other categories every other group', () => {
+    const groups = [group('pessoal', true), group('contas', false), group('casa')];
+    expect(sameSideGroups(groups, true).map((g) => g.id)).toEqual(['pessoal']);
+    expect(sameSideGroups(groups, undefined).map((g) => g.id)).toEqual(['contas', 'casa']);
   });
 });

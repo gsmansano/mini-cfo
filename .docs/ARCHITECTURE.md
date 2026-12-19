@@ -32,6 +32,7 @@ Feature mechanics, endpoints and screens live elsewhere: `spec_backend.md` (role
 - Staff edit or delete only their own `pending` entries; the owner edits or deletes any entry of the business and it stays `approved`. Staff never change an approved entry; there is no auto-approve. [built]
 - Every owner write that can race (review, edit, delete, mark paid, series, categories, card fee settings) is version-checked: the client sends the row's `updated_at` and gets 409 on a mismatch. [built]
 - Deletes are soft (`deleted_at`, `deleted_by_user_id`); the API's database role has no `DELETE` grant on business data. [built]
+- Personal spending stays in the one money pool: the fixed expense group "Pessoal" (cannot be renamed or deleted, no category crosses into or out of it) marks it, an entry never mixes personal and business items, and the dashboard can leave it out (`?personal=hide`). [built]
 - Every change to a ledger entry keeps its old values in `ledger_entry_history` (database trigger); only the owner reads it. [built]
 - Every transaction carries `business_id` and an auditing user id; queries filter by the caller's business, and another business's id returns 404. [built]
 - Staff get `403` on analytics, calendar, ledger lists, review, series and category or card fee management; owner-only data such as card fee rates is stripped from staff responses. [built]

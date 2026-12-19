@@ -14,7 +14,9 @@ import {
   emptyPaymentLine,
   entryToFormState,
   futurePaidHint,
+  isPersonalEntry,
   isSameEntry,
+  PERSONAL_MIXED_MESSAGE,
   paymentDateLabel,
   paymentBalance,
   paymentMethodsFor,
@@ -422,5 +424,37 @@ describe('payment timing', () => {
     expect(paidOnLabel({ ...stored, payment_date: null })).toBeNull();
     expect(paidOnLabel({ ...stored, entry_type: 'outflow', payment_date: '2026-12-05' })).toBe('Pago em 05/12/2026');
     expect(paidOnLabel({ ...stored, payment_date: '2026-12-05' })).toBe('Recebido em 05/12/2026');
+  });
+});
+
+describe('personal spending in an entry', () => {
+  const withPersonal = [
+    ...categories,
+    { id: 'cat-home', name: 'Casa', direction: 'outflow' as const, expense_type: 'fixed' as const, personal: true },
+    { id: 'cat-school', name: 'Pós', direction: 'outflow' as const, expense_type: 'fixed' as const, personal: true },
+  ];
+  const lines = (...ids: string[]): EntryFormState => {
+    const base = emptyEntryForm('2026-12-02');
+    return {
+      ...base,
+      entryType: 'outflow',
+      items: ids.map((categoryId) => ({ ...emptyItemLine(), categoryId, amount: '10,00' })),
+    };
+  };
+
+  it('stops an entry that mixes personal and business items before it is sent', () => {
+    const result = validateEntryForm(lines('cat-home', 'cat-out'), withPersonal);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.mixed).toBe(PERSONAL_MIXED_MESSAGE);
+  });
+
+  it('lets an entry hold several personal items, or only business ones', () => {
+    expect(validateEntryForm(lines('cat-home', 'cat-school'), withPersonal).ok).toBe(true);
+    expect(validateEntryForm(lines('cat-out', 'cat-out-2'), withPersonal).ok).toBe(true);
+  });
+
+  it('tags an entry as personal from its categories', () => {
+    expect(isPersonalEntry({ items: [{ category_id: 'CAT-HOME' }] }, withPersonal)).toBe(true);
+    expect(isPersonalEntry({ items: [{ category_id: 'cat-out' }] }, withPersonal)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
 import { entryFormErrorOf } from './entryErrors';
+import { PERSONAL_MIXED_MESSAGE } from './entryForm';
 import { groupCategories, itemsTotal, submitLabel, type EntryCategory } from './entryForm';
 
 const category = (id: string, name: string, group: string, direction: 'inflow' | 'outflow' = 'outflow'): EntryCategory => ({
@@ -61,6 +62,13 @@ describe('entryFormErrorOf', () => {
       message: 'Uma das categorias não está mais disponível. Escolha outra.',
     });
     expect(entryFormErrorOf(validation({ field: 'schedule' })).kind).toBe('form');
+  });
+
+  it('asks for two entries when personal and business spending were mixed', () => {
+    expect(entryFormErrorOf(validation({ field: 'items', reason: 'personal_mixed' }))).toEqual({
+      kind: 'form',
+      message: PERSONAL_MIXED_MESSAGE,
+    });
   });
 
   it('puts payment problems on the payment lines', () => {

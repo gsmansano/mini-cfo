@@ -1,5 +1,6 @@
 import { ApiError } from './api';
 import { BILL_PAID_MESSAGE } from './entries';
+import { PERSONAL_MIXED_MESSAGE } from './entryForm';
 import { describeError } from './errors';
 import { formatMoney } from './format';
 
@@ -51,6 +52,9 @@ export function entryFormErrorOf(error: unknown): EntryFormError {
       field?: string;
       reason?: string;
     };
+    if (details.reason === 'personal_mixed') {
+      return { kind: 'form', message: PERSONAL_MIXED_MESSAGE };
+    }
     if (details.field === 'items' || details.field === 'entry_type') {
       return { kind: 'form', message: 'Uma das categorias não está mais disponível. Escolha outra.' };
     }

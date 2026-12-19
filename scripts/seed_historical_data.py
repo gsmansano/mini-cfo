@@ -71,6 +71,7 @@ def main():
         ('aaaaaaaa-0000-4000-8000-000000000001', 'Faturamento', 'inflow'),
         ('aaaaaaaa-0000-4000-8000-000000000002', 'Custos Variáveis', 'outflow'),
         ('aaaaaaaa-0000-4000-8000-000000000003', 'Despesas Fixas', 'outflow'),
+        ('aaaaaaaa-0000-4000-8000-000000000004', 'Pessoal', 'outflow'),
     ]
     for group_id, name, direction in groups:
         cursor.execute("""

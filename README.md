@@ -35,7 +35,7 @@ make dev
 ```
 API on `http://localhost:8000`, web app on `http://localhost:3000`, pgAdmin on `http://localhost:5050`. Stop with `make down`.
 
-Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`. `make demo-seed` adds about 15 months of fake entries to the dev business; `make demo-clear` removes them. A new business starts with no categories: `make categories BUSINESS=<id> FILE=<json>` adds groups and categories from a file (`scripts/categories/starter.json` is a generic set); it is a dry run unless `APPLY=1`.
+Log in with a fake dev login: `dono` / `dono-local` (owner) or `equipe` / `equipe-local` (staff). The dev business is a demo business, so an owner can switch to the staff view in the sidebar. Create businesses and logins, or reset a password, with `.venv/bin/python3 scripts/manage_users.py --help`. `make demo-seed` adds about 15 months of fake entries to the dev business; `make demo-clear` removes them. A new business starts with no categories: `make categories BUSINESS=<id> FILE=<json>` adds groups and categories from a file (`scripts/categories/starter.json` is a generic set); it is a dry run unless `APPLY=1`. Every business has a fixed "Pessoal" expense group for the owner's personal spending, which the dashboard can hide; an owner login creates it, and `manage_users.py ensure-personal --business <id>` adds it to an older business.
 
 ### 4. Run the checks
 ```bash
